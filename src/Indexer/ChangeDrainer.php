@@ -69,8 +69,10 @@ final class ChangeDrainer
                     return $count;
                 }
                 try {
-                    $rows = $journal->pending(50);
-                    $snapshot = $this->indexer->snapshot(array_column($rows, 'item_id'));
+                    // Distinct items, so the copies of one save are applied
+                    // once; acknowledged below up to this snapshot's newest row.
+                    $batch = $journal->batch(50);
+                    $snapshot = $this->indexer->snapshot($batch['items']);
                 } catch (\Throwable $e) {
                     $lock->release();
                     throw $e;
@@ -79,12 +81,11 @@ final class ChangeDrainer
                 $mutation->release();
             }
             try {
-                if ($rows === []) {
+                if ($batch['items'] === []) {
                     break;
                 }
                 $this->indexer->applySnapshot($snapshot, tolerateRejected: true);
-                $journal->acknowledge(array_column($rows, 'id'));
-                $count += count($rows);
+                $count += $journal->acknowledgeThrough($batch['items'], $batch['through']);
             } finally {
                 $lock->release();
             }

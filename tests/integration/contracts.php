@@ -180,10 +180,42 @@ check($ops->document('iwac_index_current', '10') === null, 'deleted authority re
 check(!str_contains(json_encode($ops->document('iwac_current', '1')), 'Renamed authority'), 'delete tombstone refreshes former referrers');
 check($journal->status()['pending'] === 0, 'successful journal rows acknowledged');
 $journal->append([1]);
-$rows = $journal->pending();
+$batch = $journal->batch();
 $journal->append([1]);
-$journal->acknowledge(array_column($rows, 'id'));
-check($journal->status()['pending'] === 1, 'acknowledgment cannot swallow a concurrent update');
+check($journal->acknowledgeThrough($batch['items'], $batch['through']) === 1 && $journal->status()['pending'] === 1, 'acknowledgment cannot swallow a concurrent update');
+$db->executeStatement('UPDATE iwac_search_change SET processed = 1');
+
+// #133: a save journals each item before and after the write; a batch takes
+// distinct items and acknowledges both copies, so none is applied twice.
+$journal->append(range(1001, 1030));
+$journal->append(range(1001, 1030));
+$batch = $journal->batch(50);
+check($batch['items'] === range(1001, 1030) && $journal->acknowledgeThrough($batch['items'], $batch['through']) === 60 && $journal->status()['pending'] === 0, 'a batch takes distinct items and acknowledges every copy');
+
+// #133: members index only their sets' IDs, so editing a set journals the
+// resources that link it as a value, not its members; removing it does both.
+$db->insert('resource', ['id' => 50, 'resource_type' => Omeka\Entity\ItemSet::class, 'title' => 'Press', 'is_public' => 1, 'created' => '2026-01-01 00:00:00']);
+$db->insert('item_set', ['id' => 50, 'is_open' => 0]);
+$db->insert('item_item_set', ['item_id' => 1, 'item_set_id' => 50]);
+value(2, 2, null, true, 50);
+$setUpdate = (new Omeka\Api\Request('update', 'item_sets'))->setId(50);
+$setUpdateEvent = new Laminas\EventManager\Event('api.execute.pre', null, ['request' => $setUpdate]);
+$listener->onBeforeWrite($setUpdateEvent, 'item_sets');
+$listener->onAfterWrite($setUpdateEvent, 'item_sets');
+$queued = array_column($journal->pending(), 'item_id');
+check(in_array(2, $queued, true) && !in_array(1, $queued, true), 'an item set update journals its referrers, not its members');
+$db->executeStatement('UPDATE iwac_search_change SET processed = 1');
+$setDelete = (new Omeka\Api\Request('delete', 'item_sets'))->setId(50);
+$setDeleteEvent = new Laminas\EventManager\Event('api.execute.pre', null, ['request' => $setDelete]);
+$listener->onBeforeWrite($setDeleteEvent, 'item_sets');
+$db->executeStatement('DELETE FROM item_item_set WHERE item_set_id = 50');
+$db->executeStatement('DELETE FROM `value` WHERE value_resource_id = 50');
+$db->executeStatement('DELETE FROM item_set WHERE id = 50');
+$db->executeStatement('DELETE FROM resource WHERE id = 50');
+$listener->onAfterWrite($setDeleteEvent, 'item_sets');
+$queued = array_column($journal->pending(), 'item_id');
+check(in_array(1, $queued, true) && in_array(2, $queued, true), 'an item set delete journals its members and referrers');
+$db->executeStatement('UPDATE iwac_search_change SET processed = 1');
 
 $lock = new DatabaseLock($db, 'rebuild');
 $lock->acquire();
