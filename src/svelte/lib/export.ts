@@ -120,10 +120,15 @@ function pageRange(d: IwacDoc): [string, string] {
   return [m[0] ?? '', m[1] ?? ''];
 }
 
-/** Epoch seconds → [YYYY, MM, DD] (UTC), or null. */
+/**
+ * Epoch seconds → [YYYY, MM, DD] (UTC), or null when the record is undated.
+ * Zero and negative epochs are real dates (1970-01-01 and anything earlier):
+ * an undated record has no `date` field at all, never a 0.
+ */
 function dateParts(d: IwacDoc): [string, string, string] | null {
-  if (!d.date || d.date <= 0) return null;
+  if (typeof d.date !== 'number' || !Number.isFinite(d.date)) return null;
   const dt = new Date(d.date * 1000);
+  if (Number.isNaN(dt.getTime())) return null;
   const pad = (n: number): string => String(n).padStart(2, '0');
   return [String(dt.getUTCFullYear()), pad(dt.getUTCMonth() + 1), pad(dt.getUTCDate())];
 }

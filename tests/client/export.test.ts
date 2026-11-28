@@ -94,6 +94,22 @@ describe('result export serializers', () => {
     expect(ris).not.toContain('N1  - ');
   });
 
+  /**
+   * #132: an epoch before 1970 is negative and 1970-01-01 is 0. Both are
+   * dates (an undated record has no `date` field), so both keep their DA.
+   */
+  it('writes the RIS DA for 1965-05-12 and 1970-01-01', () => {
+    const early: IwacDoc = { ...publication, date: Date.UTC(1965, 4, 12) / 1000 };
+    const epochDay: IwacDoc = { ...publication, date: 0 };
+    const ris = serialize('ris', [early, epochDay], meta, 'fr');
+    expect(ris).toContain('DA  - 1965/05/12');
+    expect(ris).toContain('PY  - 1965');
+    expect(ris).toContain('DA  - 1970/01/01');
+    expect(ris).toContain('PY  - 1970');
+    const undated: IwacDoc = { ...publication, date: undefined };
+    expect(serialize('ris', [undated], meta, 'fr')).not.toContain('DA  - ');
+  });
+
   /** The card marks an AI body with the EU label; the export must not launder it. */
   it('notes an AI-written abstract next to it in RIS', () => {
     const summarised: IwacDoc = { ...publication, abstract_ai: true };

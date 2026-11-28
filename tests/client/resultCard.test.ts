@@ -382,11 +382,24 @@ describe('formatDate', () => {
 
   it('falls back to the year when there is no usable epoch', () => {
     expect(formatDate('en', undefined, 2016)).toBe('2016');
-    expect(formatDate('en', 0, 2016)).toBe('2016');
+    expect(formatDate('en', Number.NaN, 2016)).toBe('2016');
   });
 
-  it('is empty when the document is undated, rather than showing 1970', () => {
-    expect(formatDate('en', 0, undefined)).toBe('');
+  /**
+   * #132: the indexer stores strtotime() of the day, negative before 1970 and
+   * 0 on 1970-01-01. An undated record has no `date` field at all, so neither
+   * value means "undated" and both keep their day and month.
+   */
+  it('prints the full date before 1970 and on 1970-01-01', () => {
+    const before = Date.UTC(1965, 4, 12) / 1000;
+    expect(before).toBeLessThan(0);
+    expect(formatDate('en', before, 1965)).toBe('May 12, 1965');
+    expect(formatDate('fr', before, 1965)).toBe('12 mai 1965');
+    expect(formatDate('en', 0, 1970)).toBe('January 1, 1970');
+  });
+
+  it('is empty when the document is undated', () => {
+    expect(formatDate('en', undefined, undefined)).toBe('');
     expect(formatDate('en')).toBe('');
   });
 });
@@ -400,7 +413,13 @@ describe('isoDate', () => {
   it('is the year alone where the card shows only a year, and undefined when undated', () => {
     expect(isoDate(626140800, 1989, true)).toBe('1989');
     expect(isoDate(undefined, 2016)).toBe('2016');
-    expect(isoDate(0, undefined)).toBeUndefined();
+    expect(isoDate(undefined, undefined)).toBeUndefined();
+  });
+
+  it('keeps the day for 1970-01-01 and earlier (#132)', () => {
+    expect(isoDate(Date.UTC(1965, 4, 12) / 1000, 1965)).toBe('1965-05-12');
+    expect(isoDate(0, 1970)).toBe('1970-01-01');
+    expect(isoDate(Date.UTC(1965, 4, 12) / 1000, 1965, true)).toBe('1965');
   });
 });
 
