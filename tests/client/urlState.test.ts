@@ -384,6 +384,20 @@ describe('createUrlSync', () => {
     expect(window.location.search).toBe('?q=coran');
     expect(window.history.state).toEqual({ owner: 'theme', scroll: 420 });
   });
+
+  /** #137: the first write used to rebuild the URL from path + query alone. */
+  it('keeps the #hash through a replace and a push', () => {
+    window.history.replaceState({}, '', '/search?b7.q=keep#resultats');
+    const sync = createUrlSync('', FALLBACK_SORT);
+
+    sync.push(state({ q: 'islam' })); // first write: replace
+    expect(window.location.search).toBe('?b7.q=keep&q=islam');
+    expect(window.location.hash).toBe('#resultats');
+
+    sync.push(state({ q: 'coran' })); // new query: push
+    expect(window.location.search).toBe('?b7.q=keep&q=coran');
+    expect(window.location.hash).toBe('#resultats');
+  });
 });
 
 /**

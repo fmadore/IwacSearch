@@ -72,12 +72,18 @@
       : Array.from(new Set([...PAGE_SIZES, perPage])).sort((a, b) => a - b),
   );
 
-  let jumpValue = $state('');
+  // `bind:value` on a number input yields a number, or null while the field
+  // is empty (or holds something the browser could not read as a number).
+  let jumpValue = $state<number | string | null>(null);
   function submitJump(e: SubmitEvent): void {
     e.preventDefault();
-    const n = Number(jumpValue);
+    // An empty field is "no page asked for", not page 0: Number('') and
+    // Number(null) are both 0, which the clamp below turned into page 1.
+    const raw = jumpValue === null ? '' : String(jumpValue).trim();
+    if (raw === '') return;
+    const n = Number(raw);
     if (!Number.isFinite(n)) return;
-    jumpValue = '';
+    jumpValue = null;
     go(Math.max(1, Math.min(totalPages, Math.trunc(n))));
   }
 </script>

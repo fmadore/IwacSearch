@@ -300,6 +300,12 @@ export function pickIdentifierLinks(d: IwacDoc): IdentifierLink[] {
  * reader's zone printed the day before for everyone west of Greenwich —
  * 1989-11-04 read "3 novembre 1989" in New York — while the exports, which
  * read the getUTC* parts, said the 4th. The card and the export now agree.
+ *
+ * Any finite epoch is a date, zero and negatives included: the indexer stores
+ * `strtotime()` of the day, so 1965-05-12 is negative and 1970-01-01 is 0,
+ * and an undated record carries no `date` field at all (it is optional in the
+ * schema and AbstractMapper::addDateFields() leaves it out). The old
+ * `epoch > 0` guard printed the year alone for every record before 1970.
  */
 export function formatDate(
   locale: Locale,
@@ -307,9 +313,10 @@ export function formatDate(
   year?: number,
   yearOnly = false,
 ): string {
-  if (!yearOnly && epoch && epoch > 0) {
+  const date = yearOnly ? null : epochDate(epoch);
+  if (date) {
     try {
-      return new Date(epoch * 1000).toLocaleDateString(locale, {
+      return date.toLocaleDateString(locale, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -328,8 +335,21 @@ export function formatDate(
  * card shows only a year. Undefined for an undated record.
  */
 export function isoDate(epoch?: number, year?: number, yearOnly = false): string | undefined {
-  if (!yearOnly && epoch && epoch > 0) return new Date(epoch * 1000).toISOString().slice(0, 10);
+  const date = yearOnly ? null : epochDate(epoch);
+  if (date) return date.toISOString().slice(0, 10);
   return year ? String(year).padStart(4, '0') : undefined;
+}
+
+/**
+ * Epoch seconds → Date, or null when there is no usable epoch. Zero and
+ * negative values are real dates (1970-01-01, anything earlier); only a
+ * missing or non-finite value, or one outside what Date can hold (which
+ * `toISOString()` would throw on), is "no date".
+ */
+function epochDate(epoch?: number): Date | null {
+  if (typeof epoch !== 'number' || !Number.isFinite(epoch)) return null;
+  const date = new Date(epoch * 1000);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /** The mention span an entity card shows as its eyebrow: "1989 – 2004". */
