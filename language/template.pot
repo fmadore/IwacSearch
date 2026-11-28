@@ -212,6 +212,10 @@ msgid "%1$s Track progress: %2$sjob #%3$d%4$s"
 msgstr ""
 
 #: src/Search/FilterExpression.php
+msgid "The locked filter is longer than 1000 characters."
+msgstr ""
+
+#: src/Search/FilterExpression.php
 msgid "The locked filter is not valid UTF-8."
 msgstr ""
 

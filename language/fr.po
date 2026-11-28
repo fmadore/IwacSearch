@@ -155,6 +155,9 @@ msgid "IWAC Search database setup is unavailable. Open the maintenance page for 
 msgstr "La configuration de la base de données de Recherche IWAC est indisponible. Ouvrez la page de maintenance pour connaître la marche à suivre avant de réessayer."
 
 # Locked filter refused on save (src/Search/FilterExpression.php)
+msgid "The locked filter is longer than 1000 characters."
+msgstr "Le filtre verrouillé dépasse 1 000 caractères."
+
 msgid "The locked filter is not valid UTF-8."
 msgstr "Le filtre verrouillé n'est pas en UTF-8 valide."
 
