@@ -4,6 +4,7 @@ import FacetGroup from '../../src/svelte/components/FacetGroup.svelte';
 import type { IwacFacetCount } from '../../src/svelte/lib/types';
 import { defined } from './defined';
 import { facetProps } from './facetProps.svelte';
+import FacetGroupEnHarness from './FacetGroupEnHarness.svelte';
 
 /**
  * A facet's value search, when the facet holds more values than were loaded:
@@ -90,5 +91,78 @@ describe('FacetGroup value search', () => {
     flushSync();
     expect(regions()).toEqual(before); // the same node, not a new one
     expect(live()).toMatch(/1/);
+  });
+});
+
+/**
+ * The search box matches what a row shows, not only what is indexed: the
+ * English site lists "French" for the stored "Français", and typing "French"
+ * found nothing (#137).
+ */
+describe('FacetGroup value search on translated labels', () => {
+  const languages: IwacFacetCount[] = [
+    { value: 'Français', count: 900 },
+    { value: 'Arabe', count: 40 },
+    { value: 'Anglais', count: 12 },
+  ];
+
+  function mountEn(
+    extra: {
+      totalValues?: number;
+      onFacetSearch?: (field: string, text: string) => Promise<IwacFacetCount[]>;
+    } = {},
+  ): HTMLInputElement {
+    vi.useFakeTimers();
+    app = mount(FacetGroupEnHarness, {
+      target: document.body,
+      props: {
+        field: 'language_ss',
+        counts: languages,
+        selected: [],
+        searchThreshold: 0,
+        onToggle: () => {},
+        ...extra,
+      },
+    });
+    flushSync();
+    return defined(
+      document.querySelector<HTMLInputElement>('.iwac-facet__search input'),
+      'the value search box',
+    );
+  }
+
+  const rows = (): string[] =>
+    [...document.querySelectorAll('.iwac-facet__value')].map((el) => el.textContent ?? '');
+
+  it('finds a value by its displayed label', async () => {
+    const box = mountEn();
+    expect(rows()).toContain('French');
+    await typeAndSettle(box, 'french');
+    expect(rows()).toEqual(['French']);
+  });
+
+  it('still finds a value by its indexed spelling', async () => {
+    const box = mountEn();
+    await typeAndSettle(box, 'arabe');
+    expect(rows()).toEqual(['Arabic']);
+  });
+
+  it('keeps the loaded label matches beside the server search results', async () => {
+    // facet_query matches the indexed value, so "english" finds nothing there;
+    // the loaded "Anglais" still answers.
+    const onFacetSearch = vi.fn(async (): Promise<IwacFacetCount[]> => []);
+    const box = mountEn({ totalValues: 80, onFacetSearch });
+    await typeAndSettle(box, 'english');
+    expect(onFacetSearch).toHaveBeenCalledWith('language_ss', 'english');
+    expect(rows()).toEqual(['English']);
+    expect(document.body.textContent).not.toContain('No matches');
+  });
+
+  it('does not list a value twice when the server also returned it', async () => {
+    const onFacetSearch = vi.fn(async () => [{ value: 'Arabe', count: 41 }]);
+    const box = mountEn({ totalValues: 80, onFacetSearch });
+    await typeAndSettle(box, 'arab');
+    expect(rows()).toEqual(['Arabic']);
+    expect(document.querySelector('.iwac-facet__count')?.textContent).toBe('41');
   });
 });
