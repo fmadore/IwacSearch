@@ -312,6 +312,9 @@
     }
   });
 
+  /** The search box, so Back/Forward can cancel its pending commit (as App does). */
+  let searchInput: ReturnType<typeof SearchInput> | null = $state(null);
+
   // Back / forward → re-hydrate query + tab from the URL.
   $effect(() => {
     if (typeof window === 'undefined') return;
@@ -321,6 +324,9 @@
       if (q !== query) unionPage = 1;
       query = q;
       inputValue = q;
+      // Cancels a commit still pending from typing just before Back: within
+      // the debounce window it used to land after this and undo the pop.
+      searchInput?.reset(q);
       seed.end();
       activeTab = focusTab = readTabFromUrl();
     };
@@ -442,6 +448,7 @@
     onkeydown={(e) => e.key === 'Enter' && typingBurst.end()}
   >
     <SearchInput
+      bind:this={searchInput}
       value={inputValue}
       placeholder={t('search_everything')}
       ariaLabel={t('search_everything')}

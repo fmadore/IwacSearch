@@ -144,4 +144,28 @@ describe('FederatedApp', () => {
       expect(document.activeElement?.closest('.iwac-search__semantic-banner')).not.toBeNull();
     });
   });
+
+  it('Back within the debounce is not undone by the query being typed', async () => {
+    serve();
+    start('', '?tab=all');
+    const input = document.querySelector<HTMLInputElement>('.iwac-input__field');
+    if (!input) throw new Error('no search box');
+
+    input.value = 'nig';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync(); // a keystroke and Back are separate tasks: the box renders between
+    // Back, before the 250 ms debounce commits "nig", to an entry with the
+    // same (empty) query: the box's `value` does not change, so only a reset
+    // cancels the pending commit, which used to land and push q=nig.
+    window.history.replaceState(null, '', '/search/everything?tab=content');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    flushSync();
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    flushSync();
+    expect(input.value).toBe('');
+    const url = new URL(window.location.href);
+    expect(url.searchParams.get('q')).toBeNull();
+    expect(url.searchParams.get('tab')).toBe('content');
+  });
 });
