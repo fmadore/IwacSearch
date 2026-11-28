@@ -18,6 +18,14 @@ final class ChangeJournal
      */
     public const HIDDEN_LIMIT = 250;
 
+    /** {@see batch()}; the unit suite runs these two against SQLite. */
+    private const BATCH_SQL = 'SELECT item_id, MAX(id) AS newest FROM iwac_search_change WHERE processed = 0'
+        . ' GROUP BY item_id ORDER BY MIN(id) LIMIT %d';
+
+    /** {@see acknowledgeThrough()} */
+    private const ACKNOWLEDGE_SQL = 'UPDATE iwac_search_change SET processed = 1'
+        . ' WHERE processed = 0 AND item_id IN (?) AND id <= ?';
+
     public function __construct(private readonly Connection $connection)
     {
     }
@@ -89,18 +97,50 @@ final class ChangeJournal
     }
 
     /**
-     * Acknowledge exactly the rows read, never a concurrently appended update.
-     * @param list<int> $ids
+     * The next drain batch: up to $limit DISTINCT pending items, oldest change
+     * first, and `through`, the newest journal row among them.
+     *
+     * Items, not rows: a save journals each item twice (before and after the
+     * write, see ItemEventListener), and an item edited again is journaled
+     * once more. Reading raw rows let the copies of a write touching more
+     * than half a batch fall into later batches, each item read, embedded and
+     * written once per copy.
+     *
+     * Call it while holding the whole mutation gate, as the snapshot: no save
+     * is then between its pre and post events, so every row up to `through`
+     * was journaled before the snapshot read the catalog, and every row
+     * journaled after it gets a higher id. {@see acknowledgeThrough()} relies
+     * on that.
+     *
+     * @return array{items: list<int>, through: int}
      */
-    public function acknowledge(array $ids): void
+    public function batch(int $limit = 50): array
     {
-        if ($ids !== []) {
-            $this->connection->executeStatement(
-                'UPDATE iwac_search_change SET processed = 1 WHERE id IN (?)',
-                [$ids],
-                [Connection::PARAM_INT_ARRAY]
-            );
+        $rows = $this->connection->executeQuery(sprintf(self::BATCH_SQL, max(1, min(200, $limit))))->fetchAllAssociative();
+        return [
+            'items' => array_values(array_map(static fn (array $row): int => (int) $row['item_id'], $rows)),
+            'through' => $rows === [] ? 0 : max(array_map(static fn (array $row): int => (int) $row['newest'], $rows)),
+        ];
+    }
+
+    /**
+     * Acknowledge every pending row of $items up to `through` from
+     * {@see batch()} — all the copies the snapshot covered, never a row a
+     * save appended after it (a concurrent update stays pending).
+     *
+     * @param  list<int> $items
+     * @return int rows acknowledged
+     */
+    public function acknowledgeThrough(array $items, int $through): int
+    {
+        if ($items === []) {
+            return 0;
         }
+        return (int) $this->connection->executeStatement(
+            self::ACKNOWLEDGE_SQL,
+            [$items, $through],
+            [Connection::PARAM_INT_ARRAY]
+        );
     }
 
     /**
