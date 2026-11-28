@@ -9,6 +9,7 @@ Versions that were never published (tagged and released) are folded into the nex
 ### Changed
 
 - The integration harness checks the Omeka S zip and the Typesense server tarball against pinned sha256 hashes and retries failed downloads, and the integration CI job runs on PHP 8.5, like production. Upgrading either download in `tests/integration/setup-local.sh` now means updating its hash there too (#142).
+- Compact and results-only search blocks no longer request facet counts they never display (#136).
 
 ### Fixed
 
@@ -22,6 +23,8 @@ Versions that were never published (tagged and released) are folded into the nex
 - The header search drops its pending suggestions when the panel closes (Escape, clicking elsewhere, leaving the box), so a screen reader no longer hears "No matches" from a closed panel, and returning to the box shortly after leaving it no longer closes the panel a moment later (#122).
 - An edit that touched more than 25 items indexed each of them twice, once for each journal entry a save writes; each item is now applied once per drain (#133).
 - Editing an item set (its title or description, for example) no longer queues every item in the set for reindexing, hidden from public search until the queue drains; for the press set that was about 16,700 articles. Members are requeued only when the set is deleted, and items that link the set as a value are requeued on any change to it (#133).
+- The search pages' browser title no longer repeats the collection name, nor puts it in English on the French site. Old search and browse URLs on the French site redirect to `/recherche` and `/recherche/tout` instead of the English `/search` pages, and a malformed `?q[]=` on `/search/everything` no longer logs a PHP warning and searches for the word "Array" (#135).
+- A search block set to the Entity index ignores the value pickers the entity collection does not have, instead of failing every search; the block form still shows those pickers, and a save now drops them. A Custom block saved before a facet was retired no longer fails on its first interaction (#136).
 - The reindex job's flash message on the Maintenance page no longer drops the word "<timestamp>" from the collection name it describes, and the block form's "locked filter is too long" error is translated into French like the other locked-filter errors (#124).
 - The release zip no longer ships `playwright.config.ts`, and its leak check also catches `src/svelte-shared` (#142).
 
