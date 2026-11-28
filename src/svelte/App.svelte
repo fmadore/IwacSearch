@@ -15,7 +15,7 @@
   import { createTypeahead, dismissOnOutsidePointer, slashShortcut } from './lib/typeahead.svelte';
   import { clampYearRange, resolveYearBounds, sameYearRange } from './lib/yearBounds';
   import { untrack } from 'svelte';
-  import { landOnResults, refocus } from './lib/refocus';
+  import { landOnResults, refocus, refocusAfterResponse } from './lib/refocus';
   import SearchInput from './components/SearchInput.svelte';
   import SuggestDropdown from './components/SuggestDropdown.svelte';
   import ResultsList from './components/ResultsList.svelte';
@@ -248,9 +248,18 @@
   /** The surface's root, for finding where focus lands after a swap. */
   let rootEl: HTMLElement | null = $state(null);
 
-  /** The offer and the banner are different buttons: focus follows to the other one. */
+  /**
+   * The offer and the banner are different buttons: focus follows to the
+   * other one — once the search the click starts has answered, since the
+   * banner only exists then (lib/refocus.ts, refocusAfterResponse). Failing
+   * that, the results landmark.
+   */
+  const semanticRefocus = refocusAfterResponse(
+    () => rootEl?.querySelector<HTMLElement>('.iwac-search__semantic-btn'),
+    () => resultsRegion ?? compactRegion,
+  );
   function focusSemanticToggle(): void {
-    void refocus(() => rootEl?.querySelector<HTMLElement>('.iwac-search__semantic-btn'));
+    semanticRefocus.arm(results.isLoading);
   }
 
   // A different population: its pages are not this one's.
@@ -377,6 +386,7 @@
       perPage: perPageChoice,
     }),
   );
+  $effect(() => semanticRefocus.settle(results.isLoading));
 
   // Map data: when the Map view is active, every geo-tagged entity matching
   // the current query + filters (year range included — unlike the histogram,
