@@ -325,6 +325,8 @@ export function writeUrlState(
  * Reads the LIVE window.location.search each call so a block merges against
  * whatever sibling blocks have already written this tick.
  *
+ * The `#hash` is kept, as FederatedApp keeps it.
+ *
  * The entry's `history.state` is carried over, not replaced. It belongs to
  * the page, not to this surface: the theme, another script or a sibling
  * surface may keep its own data there, and writing `{}` on every keystroke
@@ -338,8 +340,11 @@ export function syncToUrl(
   pathname: string = window.location.pathname,
 ): void {
   const qs = writeUrlState(next, prefix, window.location.search, defaultSort);
-  const newUrl = `${pathname}${qs}`;
-  if (newUrl === window.location.pathname + window.location.search) {
+  // The fragment is the page's, not this surface's: an anchor the reader
+  // arrived on (or the theme set) used to vanish on the first interaction.
+  const { hash } = window.location;
+  const newUrl = `${pathname}${qs}${hash}`;
+  if (newUrl === window.location.pathname + window.location.search + hash) {
     return;
   }
   const onlyPaginationChanged =
