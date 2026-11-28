@@ -221,6 +221,46 @@ final class ScopeFilters
     }
 
     /**
+     * The pickers a block whose Scope targets $card's collection may apply.
+     *
+     * Every picker field exists in the content collection, but the entity
+     * index declares only a few of them (`country_ss`, today): a filter on a
+     * field the collection lacks makes Typesense refuse the whole search, so
+     * an Entity index block with a content picker ticked rendered nothing.
+     * The entity collection's facetable fields are already listed once, as
+     * the facet stack of the scopes that target it ({@see PresetCatalog}),
+     * so they are read from there rather than restated; ScopeFiltersTest
+     * holds both sets to the schema YAMLs, which stay the contract.
+     *
+     * @return list<string>
+     */
+    public static function fieldsFor(string $card): array
+    {
+        if ($card !== PresetCatalog::CARD_ENTITY) {
+            return self::FIELDS;
+        }
+        $facets = [];
+        foreach (PresetCatalog::all() as $preset) {
+            if ($preset->card === $card) {
+                $facets = [...$facets, ...$preset->facets];
+            }
+        }
+        return array_values(array_intersect(self::FIELDS, $facets));
+    }
+
+    /**
+     * Drop the fields of a normalised selection that $card's collection does
+     * not have ({@see fieldsFor}). Order and values are kept.
+     *
+     * @param  array<string, list<string>> $filterValues
+     * @return array<string, list<string>>
+     */
+    public static function forCard(array $filterValues, string $card): array
+    {
+        return array_intersect_key($filterValues, array_flip(self::fieldsFor($card)));
+    }
+
+    /**
      * Filter admin-submitted selections down to well-formed state, so
      * nothing invalid can reach `site_page_block.data`. Applied on save by
      * IwacSearchBlock::onHydrate().

@@ -281,6 +281,25 @@ final class InitialResponseRendererTest extends TestCase
         self::assertSame('country_ss', $this->sent->entries[0]['searches'][0]['facet_by']);
     }
 
+    public function testOnlyAFullModeSurfaceAsksForFacetCounts(): void
+    {
+        // Compact and results-only blocks mount no facet panel, and the
+        // client drops their facet_by the same way: a snapshot carrying one
+        // would cost counts nobody reads.
+        $this->renderer([['results' => [self::page()]]])->renderMany([
+            self::bootstrap(['mode' => 'full']),
+            self::bootstrap(['mode' => 'compact']),
+            self::bootstrap(['mode' => 'results-only']),
+            self::bootstrap(),
+        ]);
+
+        $searches = $this->sent->entries[0]['searches'];
+        self::assertSame('country_ss', $searches[0]['facet_by']);
+        self::assertArrayNotHasKey('facet_by', $searches[1]);
+        self::assertArrayNotHasKey('facet_by', $searches[2]);
+        self::assertSame('country_ss', $searches[3]['facet_by'], 'a bootstrap without a mode is full');
+    }
+
     public function testTheEntityCollectionKeepsItsOwnQueryBy(): void
     {
         // The entity schema has no ocr_text / abstract / embedding — passing
