@@ -160,6 +160,8 @@ export class HeaderSearch {
   private highlighted = 0;
   private isOpen = false;
   private debounceTimer: number | null = null;
+  /** The blur's deferred close: a refocus inside BLUR_CLOSE_MS cancels it. */
+  private blurTimer: number | null = null;
   private inflight = 0;
   /**
    * Suggestions for the current text are on their way (the debounce or the
@@ -170,6 +172,8 @@ export class HeaderSearch {
   private pending = false;
   /** The request a newer keystroke supersedes: aborted, not merely ignored. */
   private request: AbortController | null = null;
+  /** A close cancelled the fetch for the text in the box: its rows are not its answer. */
+  private unanswered = false;
 
   constructor(
     private readonly form: HTMLFormElement,
@@ -246,11 +250,22 @@ export class HeaderSearch {
     this.input.addEventListener('input', () => this.onInput());
     this.input.addEventListener('keydown', (e) => this.onKeydown(e));
     this.input.addEventListener('focus', () => {
-      if (this.input.value.trim().length >= MIN_CHARS) this.open();
+      // Back before the blur's close fired: keep the panel, rather than
+      // reopening it here and letting that timer shut it a moment later.
+      if (this.blurTimer !== null) clearTimeout(this.blurTimer);
+      this.blurTimer = null;
+      if (this.input.value.trim().length < MIN_CHARS) return;
+      // A close that cut the fetch short left the rows of no answer: fetch again.
+      if (this.unanswered) this.onInput();
+      else this.open();
     });
     this.input.addEventListener('blur', () => {
       // Defer so a click on a row lands before the dropdown is hidden.
-      window.setTimeout(() => this.close(), BLUR_CLOSE_MS);
+      if (this.blurTimer !== null) clearTimeout(this.blurTimer);
+      this.blurTimer = window.setTimeout(() => {
+        this.blurTimer = null;
+        this.close();
+      }, BLUR_CLOSE_MS);
     });
     // A pointer press that isn't for the typeahead closes it immediately —
     // including one on the panel's own dead space, which is where a reader
@@ -288,18 +303,26 @@ export class HeaderSearch {
     });
   }
 
-  private onInput(): void {
-    const q = this.input.value.trim();
-    if (this.debounceTimer !== null) {
-      clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-    }
-    // The token guard below already keeps a stale answer off the screen;
-    // aborting also spares the request it would have wasted.
+  /**
+   * Drop the suggestions on their way: the debounce, the request (aborted),
+   * and through the token any answer already in flight. A newer keystroke
+   * supersedes them, and so does a close — an answer reaching a closed panel
+   * used to write "No matches" into its live region.
+   */
+  private cancel(): void {
+    if (this.debounceTimer !== null) clearTimeout(this.debounceTimer);
+    this.debounceTimer = null;
     this.request?.abort();
     this.request = null;
+    this.inflight++;
+    this.pending = false;
+  }
+
+  private onInput(): void {
+    const q = this.input.value.trim();
+    this.cancel();
+    this.unanswered = false;
     if (q.length < MIN_CHARS) {
-      this.pending = false;
       this.rows = [];
       this.close();
       return;
@@ -342,7 +365,9 @@ export class HeaderSearch {
     this.rows.forEach((row, i) => this.listbox.appendChild(this.renderRow(row, i, q)));
     const hasSuggestions = this.rows.some((r) => r.kind !== 'search');
     this.status.textContent =
-      hasSuggestions || this.pending ? '' : translateSuggest(this.locale, 'no_matches');
+      hasSuggestions || this.pending || !this.isOpen
+        ? ''
+        : translateSuggest(this.locale, 'no_matches');
     this.renderHighlight();
     // Row content (and therefore the panel's width) just changed — re-clamp.
     if (this.isOpen) this.clampHorizontal();
@@ -492,8 +517,12 @@ export class HeaderSearch {
   }
 
   private close(): void {
+    if (this.pending) this.unanswered = true;
+    this.cancel();
     if (!this.isOpen) return;
     this.isOpen = false;
+    // A closed panel has nothing to report.
+    this.status.textContent = '';
     this.panel.classList.remove('iwac-header-suggest--open');
     this.input.setAttribute('aria-expanded', 'false');
     // A pointer at an option nobody can see would be read out as current.
