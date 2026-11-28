@@ -127,6 +127,20 @@ describe('combobox wiring', () => {
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
   });
 
+  it('closes on blur, unless focus comes back before the deferred close', async () => {
+    const { input } = mount();
+    await typeAndSettle(input, 'Ouaga');
+    input.dispatchEvent(new Event('blur'));
+    await vi.advanceTimersByTimeAsync(50);
+    input.dispatchEvent(new Event('focus')); // back within BLUR_CLOSE_MS
+    await vi.advanceTimersByTimeAsync(500);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+
+    input.dispatchEvent(new Event('blur'));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('keeps every row out of the Tab order', async () => {
     const { input } = mount();
     await typeAndSettle(input, 'Ouaga');
@@ -200,6 +214,53 @@ describe('fetching', () => {
     expect(second.aborted).toBe(false);
     type(input, 'O'); // below the minimum: nothing left to wait for
     expect(second.aborted).toBe(true);
+  });
+
+  it('drops the fetch on Escape: no request, no answer, nothing announced', async () => {
+    const { input } = mount();
+    const status = document.querySelector('[role="status"]')!;
+    type(input, 'zzz');
+    key(input, 'Escape'); // inside the debounce
+    await vi.advanceTimersByTimeAsync(200);
+    expect(runSuggest).not.toHaveBeenCalled();
+    expect(status.textContent).toBe('');
+  });
+
+  it('says nothing when an answer reaches a panel closed while it was out', async () => {
+    let resolve!: (r: SuggestResult) => void;
+    runSuggest.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    const { input } = mount();
+    const status = document.querySelector('[role="status"]')!;
+    type(input, 'zzz');
+    await vi.advanceTimersByTimeAsync(200); // request sent
+    const signal = runSuggest.mock.calls[0]?.[3] as AbortSignal;
+    key(input, 'Escape');
+    expect(signal.aborted).toBe(true);
+    resolve({ articles: [], entities: [] }); // lands anyway
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status.textContent).toBe('');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('clears its status line when the panel closes', async () => {
+    runSuggest.mockResolvedValue({ articles: [], entities: [] });
+    const { input } = mount();
+    const status = document.querySelector('[role="status"]')!;
+    await typeAndSettle(input, 'zzzz');
+    expect(status.textContent).toBe('Aucune correspondance.');
+    key(input, 'Escape');
+    expect(status.textContent).toBe('');
+  });
+
+  it('fetches again on refocus when a close cut the last fetch short', async () => {
+    const { input } = mount();
+    type(input, 'Ouaga');
+    key(input, 'Escape'); // before the answer
+    input.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(runSuggest).toHaveBeenCalledTimes(1);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(options()).toHaveLength(3);
   });
 
   it('stays closed below two characters', async () => {

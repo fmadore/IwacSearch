@@ -74,8 +74,17 @@
   let trackEl: HTMLDivElement | null = $state(null);
   /** Which thumb is currently being dragged (null = no drag in flight). */
   let dragging: 'from' | 'to' | null = $state(null);
+  /**
+   * The press landed on two thumbs at the same year: which one it drags is
+   * decided by the first move's direction. The `to` thumb, later in the DOM,
+   * always took the press and cannot go below `from`, so at the top of the
+   * span the range could not be widened by dragging at all.
+   */
+  let undecided = false;
 
   function emit(): void {
+    // A commit of the current handles: a key commit still waiting is moot.
+    cancelKeyCommit();
     const lo = Math.max(min, Math.min(fromHandle, toHandle));
     const hi = Math.min(max, Math.max(fromHandle, toHandle));
     fromHandle = lo;
@@ -94,6 +103,8 @@
   function valueFromClientX(clientX: number): number {
     if (!trackEl) return min;
     const rect = trackEl.getBoundingClientRect();
+    // A track with no width (not laid out) would make every ratio NaN.
+    if (rect.width <= 0) return min;
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     return Math.round(min + ratio * (max - min));
   }
@@ -101,6 +112,11 @@
   /** Move the dragged thumb to the year that corresponds to the cursor. */
   function moveDraggedThumb(clientX: number): void {
     const v = valueFromClientX(clientX);
+    if (undecided) {
+      if (v === fromHandle) return; // no direction yet
+      dragging = v < fromHandle ? 'from' : 'to';
+      undecided = false;
+    }
     if (dragging === 'from') {
       fromHandle = Math.min(v, toHandle);
     } else if (dragging === 'to') {
@@ -109,9 +125,12 @@
   }
 
   function startDrag(which: 'from' | 'to', e: PointerEvent): void {
+    cancelKeyCommit();
     dragging = which;
+    undecided = fromHandle === toHandle;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    moveDraggedThumb(e.clientX);
+    // Overlapping thumbs wait for a direction; a press alone moves neither.
+    if (!undecided) moveDraggedThumb(e.clientX);
     e.preventDefault();
   }
 
@@ -127,6 +146,7 @@
       target.releasePointerCapture(e.pointerId);
     }
     dragging = null;
+    undecided = false;
     emit();
   }
 
@@ -143,16 +163,17 @@
     keyTimer = window.setTimeout(flushKeyCommit, KEY_COMMIT_MS);
   }
 
-  function flushKeyCommit(): void {
-    if (keyTimer === null) return;
-    clearTimeout(keyTimer);
+  function cancelKeyCommit(): void {
+    if (keyTimer !== null) clearTimeout(keyTimer);
     keyTimer = null;
-    emit();
   }
 
-  $effect(() => () => {
-    if (keyTimer !== null) clearTimeout(keyTimer);
-  });
+  function flushKeyCommit(): void {
+    if (keyTimer === null) return;
+    emit(); // cancels the timer
+  }
+
+  $effect(() => cancelKeyCommit);
 
   /**
    * Keyboard controls — match the native <input type="range"> shortcuts

@@ -51,7 +51,11 @@
    *     value beyond the loaded top-N — e.g. an author past the first 50 — is
    *     still findable. Otherwise typing filters the loaded values
    *     client-side using diacritic-insensitive substring matching, so "cote"
-   *     finds "Côte d'Ivoire". Selected values stay visible regardless.
+   *     finds "Côte d'Ivoire". Both match the displayed label as well as the
+   *     indexed value ("French" finds "Français" on the English site); the
+   *     server's facet_query sees only the value, so the loaded values whose
+   *     label matches are merged into its results. Selected values stay
+   *     visible regardless.
    *   - "Show more" reveals the rest of the loaded values. With a query
    *     active, the show-more affordance is replaced by a match-count hint.
    *   - Counts come from Typesense's facet_counts response — they're
@@ -183,11 +187,18 @@
   const sorted = $derived(orderValues(counts));
 
   // Client-side filter over the loaded values. Selected values always pass so
-  // unchecking one mid-search doesn't lose the row.
+  // unchecking one mid-search doesn't lose the row. A value matches on what
+  // the row SHOWS as well as on what is indexed: the English site lists
+  // "French" for the stored "Français", and typing "French" found nothing.
   const localFiltered = $derived.by(() => {
     const q = fold(filterText.trim());
     if (!q) return sorted;
-    return sorted.filter((fc) => selectedSet.has(fc.value) || fold(fc.value).includes(q));
+    return sorted.filter(
+      (fc) =>
+        selectedSet.has(fc.value) ||
+        fold(fc.value).includes(q) ||
+        fold(facetValueLabel(field, fc.value, locale)).includes(q),
+    );
   });
 
   const isFiltering = $derived(filterText.trim() !== '');
@@ -240,10 +251,20 @@
     return () => clearTimeout(timer);
   });
 
-  const serverSorted = $derived(orderValues(serverCounts ?? []));
+  // The server's facet_query matches the indexed value only, so the loaded
+  // values the local filter keeps (a translated label's match, a selected
+  // value) join its results; their counts come from the same search. A value
+  // the server returned keeps the server's entry. Shown while the request is
+  // out, too, rather than an empty "searching" line.
+  const serverSorted = $derived.by(() => {
+    const found = serverCounts ?? [];
+    const seen = new Set(found.map((fc) => fc.value));
+    return orderValues([...found, ...localFiltered.filter((fc) => !seen.has(fc.value))]);
+  });
 
-  // When the server search is active, its results replace the local list
-  // entirely (they already span the whole field, not just the loaded top-N).
+  // When the server search is active, its results (with the local matches
+  // above) replace the local list: they span the whole field, not just the
+  // loaded top-N.
   const usingServerResults = $derived(useServerSearch && isFiltering);
   const visible = $derived.by(() => {
     if (usingServerResults) return serverSorted;
