@@ -7,7 +7,7 @@
   import { ssrTabCounts } from '../lib/federatedCounts';
   import { semanticView } from '../lib/semanticFallback';
   import { resultAnnouncement } from '../lib/announce';
-  import { landOnResults, refocus } from '../lib/refocus';
+  import { landOnResults, refocusAfterResponse } from '../lib/refocus';
   import { provideI18n, normalizeLocale, type Locale } from '../lib/i18n';
   import { provideHeadingLevel, type HeadingLevel } from '../lib/headings';
   import App from '../App.svelte';
@@ -231,11 +231,21 @@
     landOnResults(unionListEl);
   }
 
-  /** The offer and the banner are different buttons: focus follows to the other one. */
+  /**
+   * The offer and the banner are different buttons: focus follows to the
+   * other one once the union has answered (the banner only exists then), or
+   * else to the merged list.
+   */
+  const unionSemanticRefocus = refocusAfterResponse(
+    () => rootEl?.querySelector<HTMLElement>('.iwac-search__semantic-btn'),
+    () => unionListEl,
+  );
+  $effect(() => unionSemanticRefocus.settle(unionLoading));
+
   function setUnionSemantic(optIn: boolean): void {
+    unionSemanticRefocus.arm(unionLoading);
     unionSemanticOptInFor = optIn ? query : null;
     unionPage = 1;
-    void refocus(() => rootEl?.querySelector<HTMLElement>('.iwac-search__semantic-btn'));
   }
 
   /** The union tab's sentence for the live region — App speaks for the other tabs. */
@@ -302,6 +312,9 @@
     }
   });
 
+  /** The search box, so Back/Forward can cancel its pending commit (as App does). */
+  let searchInput: ReturnType<typeof SearchInput> | null = $state(null);
+
   // Back / forward → re-hydrate query + tab from the URL.
   $effect(() => {
     if (typeof window === 'undefined') return;
@@ -311,6 +324,9 @@
       if (q !== query) unionPage = 1;
       query = q;
       inputValue = q;
+      // Cancels a commit still pending from typing just before Back: within
+      // the debounce window it used to land after this and undo the pop.
+      searchInput?.reset(q);
       seed.end();
       activeTab = focusTab = readTabFromUrl();
     };
@@ -432,6 +448,7 @@
     onkeydown={(e) => e.key === 'Enter' && typingBurst.end()}
   >
     <SearchInput
+      bind:this={searchInput}
       value={inputValue}
       placeholder={t('search_everything')}
       ariaLabel={t('search_everything')}
