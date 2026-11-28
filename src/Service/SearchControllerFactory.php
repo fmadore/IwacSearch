@@ -13,6 +13,7 @@ use IwacSearch\Search\HealthProbe;
 use IwacSearch\Search\InitialResponseRenderer;
 use IwacSearch\Search\TypesenseSearchKeyProvider;
 use Laminas\ServiceManager\Factory\FactoryInterface;
+use Laminas\View\Renderer\PhpRenderer;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -25,6 +26,7 @@ use Psr\Container\ContainerInterface;
  *   - HealthProbe                — /discovery/health: its own short-timeout
  *                                  client and the change journal's backlog
  *   - module config              — typesense conn + scoped-key constraints
+ *   - the iwacLocale() helper    — lazily, for the redirects into a site
  *
  * The TypesenseClient itself is not injected into the controller — the
  * key provider, the SSR renderer and the health probe own every
@@ -114,6 +116,12 @@ class SearchControllerFactory implements FactoryInterface
             config:             $config,
             logger:             $logger,
             health:             $health,
+            // Resolved only when a legacy URL is redirected into a site, so
+            // the redirect lands on that site's own-language route.
+            locale:             static function () use ($container): string {
+                $view = $container->get('ViewRenderer');
+                return $view instanceof PhpRenderer ? $view->iwacLocale() : 'fr';
+            },
         );
     }
 }

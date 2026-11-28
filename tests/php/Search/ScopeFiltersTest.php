@@ -9,6 +9,7 @@ use IwacSearch\Search\PresetCatalog;
 use IwacSearch\Search\ScopeFilters;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * The page block's value pickers: what an admin's tick-boxes become.
@@ -98,6 +99,51 @@ final class ScopeFiltersTest extends TestCase
                 );
             }
         }
+    }
+
+    // ── Which pickers each collection has ────────────────────────────────
+
+    /**
+     * The field names a schema YAML declares — the contract fieldsFor() is
+     * held to.
+     *
+     * @return list<string>
+     */
+    private static function schemaFields(string $file): array
+    {
+        $schema = Yaml::parseFile(dirname(__DIR__, 3) . '/data/' . $file);
+        self::assertIsArray($schema);
+        self::assertIsArray($schema['fields'] ?? null);
+        return array_values(array_map(
+            static fn(mixed $field): string => is_array($field) && is_string($field['name'] ?? null) ? $field['name'] : '',
+            $schema['fields']
+        ));
+    }
+
+    public function testEachCollectionOffersExactlyThePickersItsSchemaDeclares(): void
+    {
+        foreach ([PresetCatalog::CARD_CONTENT => 'schema.yaml', PresetCatalog::CARD_ENTITY => 'schema-index.yaml'] as $card => $file) {
+            self::assertSame(
+                array_values(array_intersect(ScopeFilters::FIELDS, self::schemaFields($file))),
+                ScopeFilters::fieldsFor($card),
+                $file
+            );
+        }
+        // Spelled out once, so a schema change that widens or empties the
+        // entity set is a decision rather than a side effect.
+        self::assertSame(['country_ss'], ScopeFilters::fieldsFor(PresetCatalog::CARD_ENTITY));
+    }
+
+    public function testForCardDropsTheFieldsTheCollectionLacksAndKeepsTheRest(): void
+    {
+        $selection = ['type_s' => ['article'], 'country_ss' => ['Bénin', 'Togo'], 'language_ss' => ['Français']];
+
+        self::assertSame($selection, ScopeFilters::forCard($selection, PresetCatalog::CARD_CONTENT));
+        self::assertSame(
+            ['country_ss' => ['Bénin', 'Togo']],
+            ScopeFilters::forCard($selection, PresetCatalog::CARD_ENTITY)
+        );
+        self::assertSame([], ScopeFilters::forCard(['type_s' => ['article']], PresetCatalog::CARD_ENTITY));
     }
 
     // ── normalise() ──────────────────────────────────────────────────────

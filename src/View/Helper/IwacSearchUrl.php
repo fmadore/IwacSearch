@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IwacSearch\View\Helper;
 
+use IwacSearch\Site\PublicRoutes;
 use Laminas\View\Helper\AbstractHelper;
 use Laminas\View\Renderer\PhpRenderer;
 use Throwable;
@@ -57,9 +58,8 @@ final class IwacSearchUrl extends AbstractHelper
             // Helper missing/failed — default to French, the primary audience.
         }
 
-        $routeName = $locale === 'en'
-            ? 'site/iwac-search-everything'
-            : 'site/iwac-recherche-tout';
+        // The same choice SearchController's redirects make (PublicRoutes).
+        $routeName = PublicRoutes::siteRoute('iwac-search-everything', $locale);
 
         try {
             return (string) $view->url($routeName, ['site-slug' => $site->slug()]);

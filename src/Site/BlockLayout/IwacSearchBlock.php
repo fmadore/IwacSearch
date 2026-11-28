@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace IwacSearch\Site\BlockLayout;
 
 use IwacSearch\Asset\SvelteAssets;
-use IwacSearch\Browse\FacetCatalog;
 use IwacSearch\IwacInstance;
 use IwacSearch\Search\FacetValueLookup;
 use IwacSearch\Search\FilterExpression;
@@ -61,8 +60,10 @@ use Omeka\Stdlib\HtmlPurifier;
  * labels at once ({@see ScopeFilters}). Unlike locked_filters it applies to
  * EVERY scope, ANDed onto whatever that scope already locks, so "Bénin + Togo"
  * is a whole-corpus scope with two countries ticked rather than a preset that
- * can only ever hold one. Absent key → empty clause → the block behaves exactly
- * as it did before this existed.
+ * can only ever hold one. Only the pickers the scope's collection declares
+ * apply: the entity index has `country_ss` and none of the others, and a
+ * filter on a field it lacks would fail the block's every search. Absent key →
+ * empty clause → the block behaves exactly as it did before this existed.
  *
  * locked_filters uses Typesense filter_by syntax directly. NOTE: they are
  * COSMETIC scoping only — the client applies them to every query this block
@@ -100,8 +101,9 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
      * the public page, so it MUST be purified on save — page-edit rights are
      * much broader than global admin, and an unpurified value is stored XSS.
      *
-     * Every OTHER field is normalised against its catalog here too, so
-     * invalid state can never reach the database: render() would defend
+     * Every OTHER field is normalised against its catalog here too
+     * ({@see BlockSettings}, which render() reads it through), so invalid
+     * state can never reach the database: render() would defend
      * against a bad `preset` / `default_sort` anyway, but `mode` used to flow
      * unvalidated into the bootstrap, and half-validating on save meant a
      * stale value could sit in block data misbehaving only at render time.
@@ -127,37 +129,9 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
         }
         $data['locked_filters'] = $lockedFilters;
 
-        $data['prominent_facets'] = FacetCatalog::normaliseFacets(
-            is_iterable($data['prominent_facets'] ?? null) ? $data['prominent_facets'] : []
-        );
-
-        // Value pickers: structural normalisation only (known fields, non-empty
-        // string values, numeric fields numeric). Deliberately NOT checked
-        // against the live index — a save made while Typesense is down, or a
-        // newspaper that has left the corpus, must not silently strip a
-        // curated block's scope.
-        $data['filter_values'] = ScopeFilters::normalise($data['filter_values'] ?? null);
-
-        $perPage = (int) ($data['results_per_page'] ?? 10);
-        $data['results_per_page'] = max(1, min(50, $perPage));
-
-        // Scope: a catalog key or the `custom` sentinel; anything else
-        // (a renamed preset, a hand-posted value) degrades to custom, which
-        // is exactly how render() treats an unresolvable preset.
-        $preset = (string) ($data['preset'] ?? PresetCatalog::CUSTOM);
-        $data['preset'] = PresetCatalog::get($preset) !== null ? $preset : PresetCatalog::CUSTOM;
-
-        // Render mode drives which chrome the client mounts; an unknown value
-        // silently rendered as a degraded "not full" surface.
-        $mode = (string) ($data['mode'] ?? 'full');
-        $data['mode'] = isset(FacetCatalog::RENDER_MODES[$mode]) ? $mode : 'full';
-
-        // Default sort: '' means "use the scope's own default". A non-empty
-        // value must be valid for the scope's collection — the same check
-        // render() applies, done once on save so stored data stays truthful.
-        $sort = (string) ($data['default_sort'] ?? '');
-        $card = PresetCatalog::get($data['preset'])?->card ?? PresetCatalog::CARD_CONTENT;
-        $data['default_sort'] = ($sort !== '' && FacetCatalog::isValidSortFor($card, $sort)) ? $sort : '';
+        // Every catalogued field (scope, facets, value pickers, page size,
+        // mode, sort) is normalised by the same rules render() reads it with.
+        $data = BlockSettings::normalise($data);
 
         $block->setData($data);
     }
@@ -252,50 +226,12 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
             : self::TEMPLATE;
         $data = $block->data();
 
-        // Resolve the block's Scope. A preset (whole corpus, one country,
-        // references, or the entity index) drives the collection, locked
-        // filter, facet set, and default sort. Blocks saved before the Scope
-        // dropdown existed have no `preset` key → Custom, preserving their
-        // stored locked_filters / facets / sort against the content collection.
-        $presetKey = $data['preset'] ?? PresetCatalog::CUSTOM;
-        $preset = $presetKey === PresetCatalog::CUSTOM
-            ? null
-            : PresetCatalog::get($presetKey);
-
-        if ($preset !== null) {
-            $card             = $preset->card;
-            $lockedFilters    = $preset->lockedFilters;
-            $prominentFacets  = $preset->facets;
-            $scopeDefaultSort = $preset->defaultSort;
-            $hideCountry      = $preset->hideCountry;
-        } else {
-            $card             = PresetCatalog::CARD_CONTENT;
-            $lockedFilters    = (string) ($data['locked_filters'] ?? '');
-            $prominentFacets  = (array) ($data['prominent_facets'] ?? []);
-            $scopeDefaultSort = '_text_match:desc';
-            // Custom blocks expose country however the editor configured it.
-            $hideCountry      = false;
-        }
-
-        // The value pickers apply to EVERY scope, ANDed onto whatever that
-        // scope already locks — which is what makes "Bénin + Togo" possible at
-        // all (the country presets can only ever hold one). A block with no
-        // filter_values compiles to '' and combine() drops it, so the string
-        // handed to the client is byte-identical to what it was before.
-        $lockedFilters = ScopeFilters::combine(
-            $lockedFilters,
-            ScopeFilters::compile(ScopeFilters::normalise($data['filter_values'] ?? null))
-        );
-
-        // The admin's Default-sort choice (any scope) wins when it's a valid
-        // order for this scope's collection — content vs the entity index;
-        // otherwise fall back to the scope's own default. Empty / mismatched
-        // (e.g. a stale content sort left on an Entity index block) → scope
-        // default, so the bootstrap sort always matches what SortSelect offers.
-        $adminSort   = (string) ($data['default_sort'] ?? '');
-        $defaultSort = ($adminSort !== '' && FacetCatalog::isValidSortFor($card, $adminSort))
-            ? $adminSort
-            : $scopeDefaultSort;
+        // Resolve the block's Scope (collection, locked filter with the value
+        // pickers ANDed on, facets, sort) by the rules onHydrate() saved it
+        // with, so a block stored before a rule existed renders as if saved
+        // now: a facet retired since, or a content picker left on an Entity
+        // index block, never reaches the client's request.
+        $scope = BlockSettings::resolve($data);
 
         // The bootstrap config the Svelte client reads on mount. Same builder
         // — and therefore the same shape — as the /search and
@@ -307,16 +243,16 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
         // grid ("latest from Sidwaya") wants raw relevance order, not MMR.
         $bootstrap = SurfaceBootstrap::build(
             blockId:         (int) $block->id(),
-            card:            $card,
+            card:            $scope['card'],
             contentAlias:    $this->contentAlias,
             indexAlias:      $this->indexAlias,
-            prominentFacets: array_values(array_filter($prominentFacets, 'is_string')),
-            defaultSort:     $defaultSort,
-            mode:            (string) ($data['mode'] ?? 'full'),
-            lockedFilters:   $lockedFilters,
-            resultsPerPage:  (int) ($data['results_per_page'] ?? 10),
+            prominentFacets: $scope['prominentFacets'],
+            defaultSort:     $scope['defaultSort'],
+            mode:            $scope['mode'],
+            lockedFilters:   $scope['lockedFilters'],
+            resultsPerPage:  $scope['resultsPerPage'],
             // Single-country scopes hide the (redundant) country chip on cards.
-            hideCountry:     $hideCountry,
+            hideCountry:     $scope['hideCountry'],
         );
 
         // SSR the first page so blocks with locked filters (e.g. "latest

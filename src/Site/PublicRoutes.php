@@ -66,6 +66,32 @@ final class PublicRoutes
     ];
 
     /**
+     * English route name => the French site's own route to the same action.
+     * Read by {@see siteRoute()}, the one place a link or a redirect picks
+     * between them.
+     *
+     * @var array<string, string>
+     */
+    public const FRENCH_ROUTES = [
+        'iwac-search'            => 'iwac-recherche',
+        'iwac-search-everything' => 'iwac-recherche-tout',
+        'iwac-browse'            => 'iwac-parcourir',
+    ];
+
+    /**
+     * The full name (under Omeka's `site` route) of the site route to $name
+     * in a site of $locale ('fr' | 'en', as iwacLocale() answers): the French
+     * path on the French site, so neither a link nor a redirect sends a
+     * French visitor to /search. Only English keeps the English name, as
+     * French is the primary audience every locale fallback lands on; a route
+     * with no French twin keeps its name everywhere.
+     */
+    public static function siteRoute(string $name, string $locale): string
+    {
+        return 'site/' . ($locale === 'en' ? $name : (self::FRENCH_ROUTES[$name] ?? $name));
+    }
+
+    /**
      * Omeka's public advanced-search entry points, replaced by the federated
      * surface while this module is active. Item sets and media share the
      * same destination: neither has a separate Typesense collection, and the

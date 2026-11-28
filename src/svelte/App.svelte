@@ -213,7 +213,11 @@
   // svelte-ignore state_referenced_locally
   const results = createSearchResults(client, {
     withHistogram: bootstrap.mode === 'full',
-    prominentFacets: bootstrap.prominent_facets,
+    // Only full mode mounts the facet panel, so only it asks for counts —
+    // the SSR snapshot drops them the same way (InitialResponseRenderer).
+    // prominent_facets itself stays on the bootstrap: the typeahead of a
+    // compact block suggests from it.
+    prominentFacets: bootstrap.mode === 'full' ? bootstrap.prominent_facets : [],
     collection: bootstrap.collection_alias,
     defaultSort: bootstrap.default_sort,
     initialResponse: adoptableSnapshot(bootstrap, initial, defaultSort),

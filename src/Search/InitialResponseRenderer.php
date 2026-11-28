@@ -241,11 +241,15 @@ final class InitialResponseRenderer
         $collection    = (string) ($bootstrap['collection_alias'] ?? $this->defaultCollection);
         $lockedFilters = (string) ($bootstrap['locked_filters'] ?? '');
         $perPage       = (int) ($bootstrap['results_per_page'] ?? 10);
+        // Only a full-mode surface mounts the facet panel, so only it asks
+        // for facet counts — the client's request (App.svelte) drops them
+        // the same way. prominent_facets still names the scope's facets on
+        // the others: their typeahead suggests from it.
         /** @var list<string> $facets */
-        $facets        = array_values(array_filter(
+        $facets        = ($bootstrap['mode'] ?? 'full') === 'full' ? array_values(array_filter(
             (array) ($bootstrap['prominent_facets'] ?? []),
             'is_string'
-        ));
+        )) : [];
         $sort          = (string) ($bootstrap['default_sort'] ?? 'date:desc');
         // Surface-specific query_by — the entity collection lacks
         // ocr_text/abstract/embedding, so it passes its own. Even in browse

@@ -14,6 +14,7 @@ use IwacSearch\Search\SearchDefaults;
 use IwacSearch\Search\SearchStateQuery;
 use IwacSearch\Search\SurfaceBootstrap;
 use IwacSearch\Search\TypesenseSearchKeyProvider;
+use IwacSearch\Site\PublicRoutes;
 use IwacSearch\Util\ExceptionMessage;
 use Laminas\Http\Response;
 use Laminas\Mvc\Controller\AbstractActionController;
@@ -55,6 +56,11 @@ class SearchController extends AbstractActionController
         // Defaults to a probe that can reach nothing: it reports unhealthy
         // rather than pretending, should a caller forget to wire it.
         private readonly HealthProbe $health = new HealthProbe(null, null),
+        // The current site's UI locale, as the iwacLocale() view helper
+        // answers it, read only by a redirect into a site. Unwired or
+        // failing, it is French, as the helper's own fallback is.
+        /** @var (\Closure(): string)|null */
+        private readonly ?\Closure $locale = null,
     ) {
     }
 
@@ -159,7 +165,10 @@ class SearchController extends AbstractActionController
      */
     public function everythingAction(): ViewModel
     {
-        $query      = (string) $this->params()->fromQuery('q', '');
+        // A repeated or bracketed parameter (?q[]=x) arrives as an array:
+        // no query, rather than a warning and a search for "Array".
+        $query      = $this->params()->fromQuery('q', '');
+        $query      = is_scalar($query) ? (string) $query : '';
         $defaultTab = $this->params()->fromQuery('tab') === 'entities' ? 'entities' : 'content';
 
         // Content tab — whole corpus, identical to /search (incl. MMR
@@ -315,7 +324,7 @@ class SearchController extends AbstractActionController
 
         // The entity index maps to the federated page's Entities tab.
         if ($preset !== null && $preset->isEntity()) {
-            $route = $siteSlug !== null ? 'site/iwac-search-everything' : 'iwac-search-everything';
+            $route = $siteSlug !== null ? $this->siteRoute('iwac-search-everything') : 'iwac-search-everything';
             return $this->redirect()->toRoute($route, $params, ['query' => ['tab' => 'entities']]);
         }
 
@@ -330,18 +339,33 @@ class SearchController extends AbstractActionController
     }
 
     /**
-     * Redirect to /search on the current language site, keeping $query. The
-     * site-slug is null on the site-less root route, which has its own name.
+     * Redirect to /search on the current language site (/recherche on the
+     * French one), keeping $query. The site-slug is null on the site-less
+     * root route, which has its own name.
      *
      * @param array<string,mixed> $query
      */
     private function redirectToSearch(array $query): Response
     {
         $siteSlug = $this->params()->fromRoute('site-slug');
-        $route   = $siteSlug !== null ? 'site/iwac-search' : 'iwac-search';
+        $route   = $siteSlug !== null ? $this->siteRoute('iwac-search') : 'iwac-search';
         $params  = $siteSlug !== null ? ['site-slug' => $siteSlug] : [];
         $options = $query === [] ? [] : ['query' => $query];
         return $this->redirect()->toRoute($route, $params, $options);
+    }
+
+    /**
+     * The current site's route to $name in its own language — the choice
+     * iwacSearchUrl() makes for the header form ({@see PublicRoutes::siteRoute()}).
+     */
+    private function siteRoute(string $name): string
+    {
+        try {
+            $locale = $this->locale !== null ? ($this->locale)() : 'fr';
+        } catch (Throwable) {
+            $locale = 'fr';
+        }
+        return PublicRoutes::siteRoute($name, $locale);
     }
 
     /**
