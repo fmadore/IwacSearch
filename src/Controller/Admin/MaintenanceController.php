@@ -407,8 +407,9 @@ class MaintenanceController extends AbstractActionController
      * the job, attach a flash message linking to the job log, redirect
      * back to the maintenance page.
      *
-     * `$description` arrives translated: the messenger translates the flash
-     * message's own text ("%1$s Track progress: …"), never its arguments.
+     * `$description` arrives translated, as plain text: the messenger
+     * translates the flash message's own text ("%1$s Track progress: …"),
+     * never its arguments, and prints it unescaped for the job link.
      *
      * @param class-string $jobClass
      * @param array<string, mixed> $args job arguments
@@ -441,9 +442,13 @@ class MaintenanceController extends AbstractActionController
             'admin/id',
             ['controller' => 'job', 'id' => $job->getId()]
         );
+        // The message carries the job link's markup, so it is not escaped
+        // as a whole: the description is plain text and is escaped here, or
+        // a literal `<timestamp>` in it reaches the browser as an unknown tag
+        // and disappears.
         $message = new Message(
             '%1$s Track progress: %2$sjob #%3$d%4$s', // @translate
-            $description,
+            htmlspecialchars($description, ENT_QUOTES, 'UTF-8'),
             sprintf('<a href="%s">', htmlspecialchars($jobUrl, ENT_QUOTES, 'UTF-8')),
             $job->getId(),
             '</a>'

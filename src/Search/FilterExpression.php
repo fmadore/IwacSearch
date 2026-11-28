@@ -32,13 +32,21 @@ namespace IwacSearch\Search;
  */
 final class FilterExpression
 {
+    /** Restated in the too-long message, which FilterExpressionTest holds to it. */
     public const MAX_LENGTH = 1000;
 
-    /** Why the fragment is unusable, or null when it is structurally safe (an empty one is). */
+    /**
+     * Why the fragment is unusable, or null when it is structurally safe (an
+     * empty one is).
+     *
+     * Each reason is a msgid, translated where it is shown (the block form's
+     * error store goes through the messenger, which translates strings). So
+     * none is formatted here: a sprintf'd sentence is not in the catalogue.
+     */
     public static function problem(string $filter): ?string
     {
         if (strlen($filter) > self::MAX_LENGTH) {
-            return sprintf('The locked filter is longer than %d characters.', self::MAX_LENGTH);
+            return 'The locked filter is longer than 1000 characters.'; // @translate
         }
         if (!mb_check_encoding($filter, 'UTF-8')) {
             return 'The locked filter is not valid UTF-8.'; // @translate

@@ -54,6 +54,15 @@ describe('the maintenance page', () => {
     );
   });
 
+  it('escapes the job description inside the flash message that keeps the job link unescaped', () => {
+    // The reindex description names a `%s_<timestamp>` collection; printed
+    // raw, the browser read <timestamp> as a tag and the word vanished.
+    const source = readFileSync(CONTROLLER, 'utf8');
+    const call = source.match(/new Message\(\s*'%1\$s Track progress:[^\n]*\n\s*([^\n]+),\n/);
+    expect(call?.[1]).toBe("htmlspecialchars($description, ENT_QUOTES, 'UTF-8')");
+    expect(source).toContain('$message->setEscapeHtml(false);');
+  });
+
   it('nests its headings under the page title without skipping a level', () => {
     // pageTitle() prints the h1; every heading after it may go at most one
     // level deeper than the one before.

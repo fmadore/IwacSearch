@@ -56,4 +56,23 @@ final class FilterExpressionTest extends TestCase
     {
         self::assertNotNull(FilterExpression::problem($filter));
     }
+
+    public function testALengthAtTheLimitIsAccepted(): void
+    {
+        self::assertNull(FilterExpression::problem(str_repeat('a', FilterExpression::MAX_LENGTH)));
+    }
+
+    /**
+     * Reasons are msgids, translated where they are shown, so the too-long
+     * one states the limit literally instead of formatting it; this keeps
+     * that literal and the constant together.
+     */
+    public function testTheTooLongReasonStatesTheActualLimit(): void
+    {
+        $problem = FilterExpression::problem(str_repeat('a', FilterExpression::MAX_LENGTH + 1));
+        self::assertSame(
+            sprintf('The locked filter is longer than %d characters.', FilterExpression::MAX_LENGTH),
+            $problem
+        );
+    }
 }

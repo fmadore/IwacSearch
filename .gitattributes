@@ -52,6 +52,7 @@
 /phpcs.xml.dist export-ignore
 /phpstan.neon   export-ignore
 /phpunit.xml    export-ignore
+/playwright.config.ts export-ignore
 /tokens.json    export-ignore
 /tsconfig.json  export-ignore
 /vite.config.ts export-ignore
