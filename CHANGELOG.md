@@ -6,6 +6,25 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Changed
+
+- The integration harness checks the Omeka S zip and the Typesense server tarball against pinned sha256 hashes and retries failed downloads, and the integration CI job runs on PHP 8.5, like production. Upgrading either download in `tests/integration/setup-local.sh` now means updating its hash there too (#142).
+
+### Fixed
+
+- Records dated on or before 1 January 1970 show their full date on the result card, carry a full `YYYY-MM-DD` in `<time datetime>` and keep the `DA` field in RIS export, instead of falling back to the year (#132).
+- A facet's value search also matches the label shown on each row, so "French" finds the Language value stored as "Français" on the English site. With a server-side value search, the loaded values whose label matches are kept beside its results (#137).
+- After you opt into (or out of) related documents, keyboard focus stays on the toggle once the new results arrive, instead of falling to the top of the page, on every search surface and on the Everything tab (#137).
+- Pressing "Go" with the page-jump field empty no longer jumps to page 1 (#137).
+- The URL's `#anchor` is no longer dropped the first time a search surface writes its state to the address bar (#137).
+- With both year handles on the same year (both at the end of the span, say), dragging moves whichever handle goes the way you drag, so the range can always be widened. The slider also no longer sends the same range a second time 400 ms after a keyboard move followed by a reset, a track click or a drag (#137).
+- On the Everything search, pressing Back right after typing no longer lets the typed text overwrite the page you went back to (#137).
+- The header search drops its pending suggestions when the panel closes (Escape, clicking elsewhere, leaving the box), so a screen reader no longer hears "No matches" from a closed panel, and returning to the box shortly after leaving it no longer closes the panel a moment later (#122).
+- An edit that touched more than 25 items indexed each of them twice, once for each journal entry a save writes; each item is now applied once per drain (#133).
+- Editing an item set (its title or description, for example) no longer queues every item in the set for reindexing, hidden from public search until the queue drains; for the press set that was about 16,700 articles. Members are requeued only when the set is deleted, and items that link the set as a value are requeued on any change to it (#133).
+- The reindex job's flash message on the Maintenance page no longer drops the word "<timestamp>" from the collection name it describes, and the block form's "locked filter is too long" error is translated into French like the other locked-filter errors (#124).
+- The release zip no longer ships `playwright.config.ts`, and its leak check also catches `src/svelte-shared` (#142).
+
 ## [3.29.4] - 2026-11-26
 
 **Upgrade:** no reindex; install over 3.29.3.
