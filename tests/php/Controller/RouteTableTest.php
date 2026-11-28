@@ -64,10 +64,31 @@ final class RouteTableTest extends TestCase
     public function testEveryFrenchAliasLeadsToTheSameActionAsItsEnglishRoute(): void
     {
         $site = self::routes()['site']['child_routes'];
-        foreach (['iwac-recherche' => 'iwac-search', 'iwac-recherche-tout' => 'iwac-search-everything', 'iwac-parcourir' => 'iwac-browse'] as $fr => $en) {
+        self::assertSame(
+            ['iwac-search' => 'iwac-recherche', 'iwac-search-everything' => 'iwac-recherche-tout', 'iwac-browse' => 'iwac-parcourir'],
+            PublicRoutes::FRENCH_ROUTES
+        );
+        foreach (PublicRoutes::FRENCH_ROUTES as $en => $fr) {
             self::assertSame($site[$en]['options']['defaults'], $site[$fr]['options']['defaults'], $fr);
             self::assertSame($site[$en]['type'], $site[$fr]['type'], $fr);
         }
+    }
+
+    public function testEachSitesRouteIsChosenInItsOwnLanguage(): void
+    {
+        // The header form's action (iwacSearchUrl) and the controller's
+        // redirects both choose through siteRoute(): a French visitor
+        // redirected from an old URL stays on /recherche, not /search.
+        $site = self::routes()['site']['child_routes'];
+        foreach (PublicRoutes::FRENCH_ROUTES as $en => $fr) {
+            self::assertSame('site/' . $en, PublicRoutes::siteRoute($en, 'en'));
+            self::assertSame('site/' . $fr, PublicRoutes::siteRoute($en, 'fr'));
+            self::assertArrayHasKey($fr, $site);
+        }
+        // French is the fallback of every locale lookup, so anything but
+        // English is French; a route without a French twin keeps its name.
+        self::assertSame('site/iwac-recherche', PublicRoutes::siteRoute('iwac-search', 'de'));
+        self::assertSame('site/iwac-search-token', PublicRoutes::siteRoute('iwac-search-token', 'fr'));
     }
 
     /**

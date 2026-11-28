@@ -14,7 +14,10 @@
 $locale = $this->iwacLocale();
 $isEn   = $locale === 'en';
 $heading = $isEn ? 'Search the IWAC archive' : 'Rechercher dans les archives IWAC';
-$this->headTitle(($isEn ? 'Search' : 'Recherche') . ' · Islam West Africa Collection');
+// The page's own name only: the theme's layout appends the site title and
+// the installation title, so a collection name here was said twice (and in
+// English on the French site).
+$this->headTitle($isEn ? 'Search' : 'Recherche');
 ?>
 <div class="iwac-search-shell">
     <?php // The theme's page-title treatment (h1.title: a 2px ink rule above a

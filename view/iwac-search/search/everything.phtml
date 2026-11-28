@@ -13,7 +13,9 @@
 $locale  = $this->iwacLocale();
 $isEn    = $locale === 'en';
 $heading = $isEn ? 'Search everything' : 'Tout rechercher';
-$this->headTitle(($isEn ? 'Search everything' : 'Tout rechercher') . ' · Islam West Africa Collection');
+// The page's own name only: the theme's layout appends the site and
+// installation titles (see index.phtml).
+$this->headTitle($heading);
 ?>
 <div class="iwac-search-shell">
     <?php // The theme's page-title treatment (h1.title: a 2px ink rule above a
