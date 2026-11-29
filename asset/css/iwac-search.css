@@ -282,6 +282,10 @@
  * on specificity. The copies did not: their primary hover never showed, and
  * Go turned filled-and-glowing under the pointer. Hover text is --primary-hover, the primary that clears
  * 4.5:1 on every ground; the border may stay --primary (non-text, 3:1).
+ * Every other module button does the same: its hover selector repeats the
+ * theme's `:not(:disabled)` guard, which with Svelte's scoping class makes
+ * (0,4,0) against the theme's (0,3,1), and the rule restates background and
+ * colour, which the theme's hover sets.
  */
 .iwac-search-block__root .iwac-quiet-btn {
   display: inline-flex;
@@ -318,4 +322,34 @@
   color: var(--ink, #13161c);
   outline: var(--focus-outline, 2px solid #18298d);
   outline-offset: 2px;
+}
+
+/*
+ * Print: the results, not the controls. The theme's print sheet hides
+ * [role="search"] and its own .pagination, not the module's pager, facet
+ * column, toolbar or tabs. Scoped through the surface's wrapper (every one
+ * has .iwac-search-block or .iwac-search-shell) to outrank the component
+ * rules, which load after this sheet at one class and a scoping hash (the
+ * search form among them, which beat the theme's own [role="search"]).
+ */
+@media print {
+  :is(.iwac-search-block, .iwac-search-shell) .iwac-search-block__root :is(
+    [role='search'],
+    .iwac-search__facets-inline,
+    .iwac-search__controls,
+    .iwac-pager,
+    .iwac-fed__tabs,
+    .iwac-summary__clear,
+    .iwac-empty__clear
+  ) {
+    display: none;
+  }
+
+  :is(.iwac-search-block, .iwac-search-shell) .iwac-search-block__root .iwac-search__layout {
+    display: block;
+  }
+
+  :is(.iwac-search-block, .iwac-search-shell) .iwac-search-block__root .iwac-card {
+    break-inside: avoid;
+  }
 }

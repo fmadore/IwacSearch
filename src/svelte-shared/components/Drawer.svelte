@@ -308,7 +308,7 @@
     line-height: 1;
     margin-inline-start: var(--space-4, 1rem);
   }
-  .iwac-drawer__close:hover {
+  .iwac-drawer__close:hover:not(:disabled) {
     background: var(--surface-sunken, #f4f1ef);
     color: var(--ink, #13161c);
   }

@@ -158,28 +158,8 @@
     align-items: center;
     font-size: 0.9em;
   }
-  /*
-   * On the narrowest phones the result-controls bar goes icon-forward (the view
-   * toggle and Filters trigger do the same at this breakpoint), so the Export
-   * label collapses to its download glyph — the button keeps its aria-label.
-   */
-  @media (max-width: 399px) {
-    .iwac-export__trigger {
-      padding-inline: var(--space-2, 0.5rem);
-    }
-    .iwac-export__label {
-      /* Visually hidden but kept for assistive tech. */
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-      border: 0;
-    }
-  }
+  /* Below 768px the toolbar (ResultsToolbar.svelte) makes the trigger an
+     icon-only square and hides the label, the one place this menu renders. */
 
   /* Floating format menu — same chrome as the suggest dropdown. Square, but it
      keeps --shadow-lg: a menu floating over the results is the one place the
@@ -224,9 +204,10 @@
   .iwac-export__item:last-of-type {
     border-bottom: none;
   }
-  .iwac-export__item:hover,
+  .iwac-export__item:hover:not(:disabled),
   .iwac-export__item:focus-visible {
     background: color-mix(in oklab, var(--primary, #18298d) 8%, var(--surface, #fdfcfb));
+    color: var(--ink-strong, #05070c);
   }
   .iwac-export__item:focus-visible {
     /* Inset: the menu is a clipped panel and these items run its full

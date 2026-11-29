@@ -409,7 +409,9 @@
     padding: 0;
     margin-inline-start: var(--space-2, 0.5rem);
   }
-  .iwac-daterange__reset:hover {
+  .iwac-daterange__reset:hover:not(:disabled) {
+    background: none;
+    color: var(--primary-hover, #132278);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -501,6 +503,21 @@
     background: var(--primary, #18298d);
     border-radius: 0;
     pointer-events: none;
+  }
+
+  /* Forced colours drop backgrounds, and the track, its fill and the
+     histogram are nothing else: paint them in system colours. */
+  @media (forced-colors: active) {
+    .iwac-daterange__track::before,
+    .iwac-daterange__bar {
+      forced-color-adjust: none;
+      background: GrayText;
+    }
+    .iwac-daterange__filled,
+    .iwac-daterange__bar--in {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
   }
 
   .iwac-daterange__thumb {

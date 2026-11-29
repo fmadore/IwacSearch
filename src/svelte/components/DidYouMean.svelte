@@ -60,10 +60,10 @@
       border-color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1)),
       color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-search__didyoumean-chip:hover,
+  .iwac-search__didyoumean-chip:hover:not(:disabled),
   .iwac-search__didyoumean-chip:focus-visible {
     border-color: var(--primary, #18298d);
-    color: var(--primary, #18298d);
+    color: var(--primary-hover, #132278);
     background: var(--surface, #fdfcfb);
   }
   .iwac-search__didyoumean-chip:focus-visible {

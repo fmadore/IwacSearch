@@ -286,7 +286,8 @@
   .iwac-facets__heading {
     margin: 0;
     font-size: var(--text-base, 1.0625rem);
-    font-weight: 700;
+    /* Besley loads 500, 600 and 800: a 700 was the browser's pick. */
+    font-weight: 600;
     color: var(--ink-strong, #05070c);
   }
   .iwac-facets__clear-all {
@@ -299,8 +300,9 @@
     font-weight: 500;
     padding: 0;
   }
-  .iwac-facets__clear-all:hover {
+  .iwac-facets__clear-all:hover:not(:disabled) {
     background: none;
+    color: var(--primary-hover, #132278);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -371,7 +373,7 @@
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-facets__group-heading:hover {
+  .iwac-facets__group-heading:hover:not(:disabled) {
     color: var(--primary-hover, #132278);
     background: none;
   }

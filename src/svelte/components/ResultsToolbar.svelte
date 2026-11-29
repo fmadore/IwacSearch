@@ -87,7 +87,7 @@
               : t('copy_link')}
         </span>
       </button>
-      <span class="iwac-search__copylink-status" role="status">
+      <span class="iwac-sr-only" role="status">
         {copyLink.status === 'copied'
           ? t('link_copied')
           : copyLink.status === 'failed'
@@ -172,15 +172,6 @@
   .iwac-search__copylink.is-copied {
     border-color: var(--primary, #18298d);
     color: var(--primary-hover, #132278);
-  }
-  .iwac-search__copylink-status {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .iwac-search__copylink-icon {
     display: inline-flex;
@@ -302,10 +293,10 @@
         border-color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1)),
         color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
     }
-    .iwac-search__filters-trigger:hover {
+    .iwac-search__filters-trigger:hover:not(:disabled) {
       background: var(--surface, #fdfcfb);
       border-color: var(--primary, #18298d);
-      color: var(--primary, #18298d);
+      color: var(--primary-hover, #132278);
     }
     .iwac-search__filters-trigger:focus-visible {
       outline: var(--focus-outline, 2px solid #18298d);

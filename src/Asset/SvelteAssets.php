@@ -23,8 +23,12 @@ final class SvelteAssets
     public static function injectSearchApp(PhpRenderer $view): void
     {
         // The block CSS (server-rendered skeleton + container) loads first.
+        // Both sheets are media "all": HeadLink defaults to "screen", which
+        // left a printed results page with none of the module's styles and
+        // the stylesheet's @media print block unread.
         $view->headLink()->appendStylesheet(
-            $view->assetUrl('css/iwac-search.css', 'IwacSearch')
+            $view->assetUrl('css/iwac-search.css', 'IwacSearch'),
+            'all'
         );
         // The compiled Svelte bundle's CSS — contains every component-scoped
         // style (FacetPanel, ResultItem, Pagination, …). Vite's IIFE lib
@@ -32,7 +36,8 @@ final class SvelteAssets
         // this <link> tag the page mounts the components but renders them
         // unstyled — exactly the "hot mess" hit at 0.2.18 → 0.2.19.
         $view->headLink()->appendStylesheet(
-            $view->assetUrl('dist/iwac-search.css', 'IwacSearch')
+            $view->assetUrl('dist/iwac-search.css', 'IwacSearch'),
+            'all'
         );
         // The compiled Svelte bundle.
         $view->headScript()->appendFile(

@@ -58,14 +58,19 @@
   }
   .iwac-sort__select {
     height: var(--size-control-md, 2.5rem);
-    padding: 0 var(--space-6, 1.5rem) 0 var(--space-2, 0.5rem);
+    /* The end padding and the caret are the theme's: it draws every <select>
+       with `appearance: none` and a background-image caret, so this sets
+       only the start padding and the background COLOUR (the `background`
+       shorthand reset the caret to none). */
+    padding-block: 0;
+    padding-inline-start: var(--space-2, 0.5rem);
     /* The IWAC theme's global field rule puts `width: 100%` and
        `margin-bottom: var(--space-2)` on every <select>; the margin made
        the flex row centre the select's margin-box, floating the control
        ~4px above the Export/Filters buttons. Reset both explicitly. */
     width: auto;
     margin: 0;
-    background: var(--surface, #fdfcfb);
+    background-color: var(--surface, #fdfcfb);
     color: var(--ink, #13161c);
     border: 1px solid var(--border, #ced1d6);
     border-radius: var(--radius-md, 0);
@@ -79,8 +84,10 @@
   .iwac-sort__select:hover {
     border-color: var(--border-strong, #aeb1b7);
   }
+  /* box-shadow: the theme rings a focused field too; one indicator. */
   .iwac-sort__select:focus-visible {
     border-color: var(--primary, #18298d);
+    box-shadow: none;
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
   }

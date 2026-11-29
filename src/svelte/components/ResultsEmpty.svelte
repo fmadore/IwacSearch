@@ -122,9 +122,12 @@
       background var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1)),
       color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-empty__clear:hover {
-    background: var(--primary, #18298d);
-    color: var(--ink-on-primary, #ffffff);
+  /* The selection wash, not a solid fill: the theme spends its one filled
+     control on the primary action. */
+  .iwac-empty__clear:hover:not(:disabled) {
+    background: var(--selection-bg, rgba(24, 41, 141, 0.14));
+    border-color: var(--primary, #18298d);
+    color: var(--primary-hover, #132278);
   }
   .iwac-empty__clear:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);

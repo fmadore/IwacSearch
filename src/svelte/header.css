@@ -118,9 +118,10 @@
 }
 
 .iwac-header-suggest__item--active,
-.iwac-header-suggest__item:hover,
+.iwac-header-suggest__item:hover:not(:disabled):not(.disabled),
 .iwac-header-suggest__item:focus-visible {
   background: color-mix(in oklab, var(--primary, #18298d) 8%, var(--surface, #fdfcfb));
+  color: var(--ink-strong, #05070c);
 }
 
 /* --active is the aria-activedescendant highlight; real keyboard focus gets a
@@ -130,16 +131,17 @@
   outline-offset: -2px;
 }
 
+/* Forced colours drop the tint, the highlighted row's only mark. */
+@media (forced-colors: active) {
+  .iwac-header-suggest__item--active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .iwac-header-suggest__item--search {
   font-weight: 500;
   color: var(--ink-strong, #05070c);
-}
-
-.iwac-header-suggest__icon {
-  flex-shrink: 0;
-  color: var(--primary, #18298d);
-  font-size: var(--text-base, 1.0625rem);
-  line-height: 1;
 }
 
 .iwac-header-suggest__title {
