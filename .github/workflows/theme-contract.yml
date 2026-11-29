@@ -11,12 +11,18 @@ name: Theme contract freshness
 # reported and passes; a copy BEHIND master, or different at the same theme
 # version, fails with the command that fixes it. The comparison itself lives
 # in the synced engine (`--against-theme-master`), so both modules run the
-# same check.
+# same check. A pull request that touches either file runs it too, so a
+# hand edit of a synced copy (or a re-sync from the wrong theme branch) is
+# caught before it merges rather than on the next Monday.
 
 on:
   schedule:
     - cron: '23 6 * * 1'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tokens.json'
+      - 'scripts/theme-token-guard.cjs'
 
 permissions:
   contents: read

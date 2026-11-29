@@ -50,10 +50,12 @@ export default [
     // their own quality gates entirely). Node globals + console allowed —
     // their console output IS their interface.
     // The Playwright config and suite are Node too (their page.evaluate
-    // callbacks keep the browser globals from above).
+    // callbacks keep the browser globals from above), and so are the three
+    // root configs `npm run lint` names.
     files: [
       'scripts/**/*.js',
       'vite.config.ts',
+      'vitest.config.ts',
       'eslint.config.js',
       'playwright.config.ts',
       'tests/browser/**/*.ts',

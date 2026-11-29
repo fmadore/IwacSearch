@@ -78,7 +78,6 @@ updates:
       typescript:
         patterns:
           - 'typescript'
-          - 'tslib'
         update-types:
           - 'minor'
           - 'patch'
@@ -105,10 +104,11 @@ updates:
         patterns:
           - 'typesense/*'
           - 'symfony/*'
-          # Guzzle HTTP stack (typesense-php's transport) — without these
-          # patterns each got its own weekly PR, defeating the grouping.
+          # Guzzle (typesense-php's transport) — without this pattern it got
+          # its own weekly PR, defeating the grouping. Version updates cover
+          # composer.json's direct requirements only, so the php-http/*
+          # packages Guzzle pulls in need no pattern here.
           - 'guzzlehttp/*'
-          - 'php-http/*'
         update-types:
           - 'minor'
           - 'patch'

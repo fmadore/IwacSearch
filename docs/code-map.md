@@ -10,8 +10,10 @@ IwacSearch/
 │   ├── module.ini                              # Omeka module manifest
 │   └── module.config.php                       # Routes, controllers, blocks, services
 ├── src/
+│   ├── IwacInstance.php                        # instance data: class/item-set ids, site base + slugs, the two alias names
 │   ├── Controller/
 │   │   ├── SearchController.php                # /search, /search/everything, /discovery/token + /health, /browse redirect
+│   │   ├── LegacySearchController.php          #   Omeka's public advanced-search routes → IwacSearch (redirect)
 │   │   ├── ErrorEnvelope.php                   #   JSON error body: stable code + request_id (also X-Request-ID)
 │   │   ├── HttpMessages.php                    #   trait: getRequest()/getResponse() as the HTTP messages Omeka dispatches
 │   │   └── Admin/MaintenanceController.php     # /admin/iwac-search/maintenance (reindex, syncs, status)
@@ -19,6 +21,8 @@ IwacSearch/
 │   ├── Indexer/                                # Bulk + incremental indexing (reads Omeka MySQL)
 │   │   ├── SchemaLoader.php                    #   reads data/schema*.yaml, versions collection names
 │   │   ├── OmekaSourceReader.php               #   DBAL: keyset item stream + value loading
+│   │   ├── PropertyValues.php                  #   one resource's values by term + the extraction primitives
+│   │   ├── ExternalIds.php                     #   bare Wikidata QID / DOI from identifier values (card links)
 │   │   ├── EntityAuthority.php                 #   entity lookup from classes 94/9/96/54/244
 │   │   ├── EntityOccurrences.php               #   per-entity metric accumulator (histogram)
 │   │   ├── CountryResolver.php                 #   derives country_ss (newspaper / item-set)
@@ -31,6 +35,7 @@ IwacSearch/
 │   │   │   ├── ArticleMapper.php · PublicationMapper.php · DocumentMapper.php
 │   │   │   ├── AudiovisualMapper.php · PhotographMapper.php · ReferenceMapper.php
 │   │   │   ├── IndexEntityMapper.php           #   entity (index) collection docs
+│   │   │   ├── SiteUrls.php                    #   public site URLs, shared by content + entity mappers
 │   │   │   └── MapperRegistry.php              #   MapperRegistry::default() = ONE registration point
 │   │   ├── CollectionOps.php                   #   shared create/import/guarded-promote lifecycle
 │   │   ├── GenerationLedger.php · DatabaseGenerationLedger.php # every built collection, recorded before creation
@@ -56,8 +61,11 @@ IwacSearch/
 │   │   ├── IntroHtml.php                       #   intro purification rules + plain text for site search
 │   │   └── IntroMigration.php                  #   3.20 upgrade step: purify + flag stored intros
 │   ├── Site/PublicRoutes.php                   # every public route once → root + site (+ French) route tables
-│   ├── Job/                                    # Omeka background jobs (admin maintenance buttons)
-│   │   └── BulkReindex · SyncStopwords · SyncSynonyms · ProvisionAnalytics
+│   ├── Site/HeaderSearchIsland.php             # the header typeahead's config as a JSON data island (no inline script)
+│   ├── Job/                                    # Omeka background jobs
+│   │   ├── AbstractTypesenseJob.php            #   shared skeleton: client, logger, error reporting around one step
+│   │   ├── BulkReindex · SyncStopwords · SyncSynonyms · ProvisionAnalytics · PruneCollections # maintenance buttons
+│   │   └── DrainChanges.php                    #   the lease-holding drain worker a save dispatches
 │   ├── Form/MaintenanceForm.php                # CSRF-bearing POST forms for the maintenance page
 │   ├── Log/
 │   │   ├── OmekaPsrLogger.php                  # PSR-3 ↔ Laminas\Log adapter (psr/log 3.x-safe)
@@ -71,8 +79,13 @@ IwacSearch/
 │   │   ├── FilterExpression.php                #   structural check of a hand-written locked_filters (admin-key SSR)
 │   │   ├── FacetValueLookup.php                #   live facet values for those pickers (degrades to null)
 │   │   ├── SearchDefaults.php                  # per-collection query_by / highlights / default facet stack
+│   │   ├── SurfaceBootstrap.php                # the bootstrap JSON every surface hands the Svelte client
 │   │   ├── InitialResponseRenderer.php         # SSR: PHP→Typesense, inlines first page into bootstrap
+│   │   ├── SnapshotCache.php · SnapshotCacheInterface.php # short-lived shared cache of that first page
 │   │   ├── SearchStateQuery.php                # does the raw URL carry client state? (skip SSR)
+│   │   ├── PublicSearchPolicy.php              # the response bounds every public key embeds (exclude_fields, limits)
+│   │   ├── LegacySearchRedirect.php            # Omeka advanced-search query → IwacSearch URL (pure policy)
+│   │   ├── RetiredQuery.php                    # the pre-3.0 surface's params, and what survives a redirect
 │   │   ├── ItemSetSurface.php                  # item-set page: item_set_ids scope + index-coverage guard
 │   │   ├── TypesenseSearchKeyProvider.php      # mints scoped keys for the browser
 │   │   ├── HealthProbe.php                     # /discovery/health: Typesense reachable? journal backlog
@@ -81,35 +94,49 @@ IwacSearch/
 │   │   ├── App.svelte                          #   per-mount root: owns search state, wires the rest
 │   │   ├── main.ts                             #   IIFE entry; auto-mounts on every root
 │   │   ├── header.ts · header.css              #   site-wide header typeahead bundle (framework-free)
+│   │   ├── css.d.ts                            #   lets TypeScript import the .css side-effect modules
 │   │   ├── components/                         #   SearchInput · SuggestDropdown · FacetPanel ·
-│   │   │                                       #   FacetGroup · DateRangeSlider · SortSelect ·
+│   │   │                                       #   FacetGroup · FilterChip · DateRangeSlider · SortSelect ·
 │   │   │                                       #   ResultsToolbar · ResultsList · ResultItem ·
 │   │   │                                       #   ResultSummary · ResultsEmpty · ResultSkeleton ·
 │   │   │                                       #   SemanticFallback · DidYouMean · Pagination ·
 │   │   │                                       #   ExportMenu · ViewToggle · MapView · Sparkline ·
 │   │   │                                       #   FederatedApp · Icon
-│   │   └── lib/                                #   typesense.ts (REST wrapper, scoped-key cache) ·
-│   │                                           #   searchResults (what the state fetches: results,
-│   │                                           #   histogram, did-you-mean, map set) · initialState ·
+│   │   └── lib/                                #   typesense.ts (REST wrapper) · scopedKey (key lifecycle,
+│   │                                           #   shared with the header) · authenticatedSearch (one
+│   │                                           #   refresh on expiry) · suggestQuery (the suggest request,
+│   │                                           #   header-safe) · searchResults (what the state fetches:
+│   │                                           #   results, histogram, did-you-mean, map set) ·
+│   │                                           #   initialState · federatedCounts (tab badges from the
+│   │                                           #   snapshot) · semanticFallback (the "related items" offer) ·
 │   │                                           #   types.ts · urlState.ts · i18n.ts · announce ·
 │   │                                           #   queryBuilders · queryPolicy · transport · sanitize ·
 │   │                                           #   suggestions · searchHistory · filterChips ·
 │   │                                           #   filterState · filterDrawer · typeahead · viewMode ·
+│   │                                           #   tabSeed (Everything chip → collection tab) ·
+│   │                                           #   resultCard (a card's fields from a hit; .svelte.ts:
+│   │                                           #   reactive) · siteUrl (item URLs on the site being read) ·
+│   │                                           #   languages (dcterms:language → BCP-47) · headings ·
+│   │                                           #   refocus · pageWindow · yearBounds · mapPopup ·
 │   │                                           #   clipboard · export · sparkline · thumbnail ·
 │   │                                           #   maplibreLoader
 │   ├── svelte-shared/components/Drawer.svelte  # slide-in overlay (animation, ESC, scroll lock)
+│   ├── svelte-shared/lib/focusTrap.ts          # the modal dialog's focus contract, as plain DOM functions
 │   └── Service/                                # Service-locator factories only (services live elsewhere)
 │       ├── SearchControllerFactory.php
 │       ├── TypesenseClientFactory.php          # Admin client (reads Docker secret)
 │       ├── TypesenseClientLazy.php             # static helper: container → memoizing Closure
 │       ├── BlockLayout/IwacSearchBlockFactory.php
-│       ├── Controller/MaintenanceControllerFactory.php
+│       ├── Controller/{MaintenanceControllerFactory,LegacySearchControllerFactory}.php
 │       ├── Indexer/{IncrementalIndexerFactory,ItemEventListenerFactory}.php
 │       ├── Search/InitialResponseRendererFactory.php
 │       └── ViewHelper/IwacItemSetSearchFactory.php
 ├── cli/
 │   ├── bootstrap.php                           # shared CLI bootstrap (autoload, logger, client)
+│   ├── database.php                            # DBAL connection from Omeka's database.ini (IWAC_OMEKA_DB_INI)
 │   ├── reindex.php                             # `discovery:reindex` entry point
+│   ├── maintenance.php                         # status · drain (cron, every minute; needs the lease) · prune
+│   ├── repair-schema.php                       # idempotent table recovery for a deploy that missed the upgrade
 │   ├── stopwords-sync.php                      # fr_default set only, no reindex
 │   └── synonyms-sync.php                       # iwac_synonyms set only, no reindex
 ├── data/
@@ -121,14 +148,19 @@ IwacSearch/
 ├── scripts/
 │   ├── check-schema-drift.js                   # CI gate: catalog ↔ schemas ↔ i18n labels, PHP ↔ TS contracts
 │   ├── check-docblocks.js                      # CI gate: no stacked PHP docblocks
-│   ├── check-i18n.js                           # CI gate: every locale table has the same keys in fr/en
+│   ├── check-i18n.js                           # CI gate: every locale table has the same keys and {var} tokens in fr/en
 │   ├── check-bundle-size.js                    # build gate: gzipped budgets; no app strings in the header bundle
 │   ├── check-theme-tokens.js                   # CI gate: runs the theme's token guard over src/ + asset/css/
 │   ├── check-versions.js · bump-version.js     # version guard + its only writer (sites: lib/versions.js)
 │   ├── release-notes.js                        # a version's CHANGELOG.md section → its GitHub release notes
 │   ├── check-audit.js                          # CI gate: npm audit high+, minus lib/audit-exceptions.js
 │   ├── build-mo.js                             # fr.po → fr.mo; --check (in lint) asserts they agree
+│   ├── build-pot.js                            # PHP msgids → template.pot; --check (in lint): fr.po complete, sprintf args kept
 │   ├── check-maplibre-pins.js                  # scheduled: MapLibre pins == IwacVisualizations main's
+│   ├── check-sentiment-models.js               # scheduled: SENTIMENT_MODELS == IwacVisualizations' active models
+│   ├── check-lighthouse.js                     # Lighthouse budgets vs tests/lighthouse/baseline.json
+│   ├── lighthouse/{capture,server}.js          #   fixture capture from the live site · gzip static server
+│   ├── benchmark-search.js                     # read-only query comparison harness (integration server)
 │   └── theme-token-guard.cjs                   # SYNCED from IWAC-theme (npm run sync:tokens) — never edit here
 ├── language/fr.po · fr.mo                      # PHP-side strings (Omeka translator); npm run build:mo
 ├── view/
@@ -150,10 +182,18 @@ IwacSearch/
 │       │                                       #   PHP 8.4/8.5: php -l, phpcs, PHPUnit, PHPStan (Omeka 4.2.1 zip);
 │       │                                       #   integration (also workflow_call)
 │       ├── release.yml                         # gates (= ci.yml) → build zip → publish
-│       ├── theme-contract.yml                  # weekly: tokens.json + guard engine vs IWAC-theme master
-│       └── maplibre-pins.yml                   # weekly: MapLibre pins vs IwacVisualizations main
+│       ├── codeql.yml                          # CodeQL over the client, scripts and workflows
+│       ├── lighthouse.yml                      # PRs + main: npm run check:lighthouse on the CI runner
+│       ├── theme-contract.yml                  # weekly + PRs touching them: tokens.json + guard engine vs IWAC-theme master
+│       ├── maplibre-pins.yml                   # weekly: MapLibre pins vs IwacVisualizations main
+│       └── sentiment-models.yml                # weekly: sentiment roster vs IwacVisualizations' active models
 ├── docs/
 │   ├── data-sources.md                         # Why the indexer reads Omeka MySQL directly
+│   ├── search-behaviour.md                     # facet stack, URL state, block scopes, semantic offer — and why
+│   ├── deploy-checklist.md                     # per-release deploy steps and checks, newest first
+│   ├── operations-3.19.md · -3.20.md · -3.27.md # cutover, write gate, drain, ledger and retention contracts
+│   ├── release-history.md · module-review-*.md # historical records
+│   ├── code-map.md                             # this file
 │   └── engineering-roadmap.md                  # Refactoring / hardening roadmap + deferred items
 ├── tools/phpstan/
 │   ├── bootstrap.php                           # loads the released Omeka 4.2.1 tree (OMEKA_VENDOR), module loader in front

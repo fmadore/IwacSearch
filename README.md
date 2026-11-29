@@ -27,20 +27,10 @@ stopwords / synonyms / analytics sync buttons (each an Omeka background
 job), and the search-analytics digest. Editors and admins reach it via ACL
 rules in `Module::onBootstrap`.
 
-| Milestone  |   Status   | Highlights                                                                                                  |
-| ---------- | :--------: | ----------------------------------------------------------------------------------------------------------- |
-| M0–M2      |  ✅ done   | Schema, MySQL indexer, atomic alias swap, facets, URL state, hybrid search                                  |
-| M3 / M3.5  |  ✅ done   | Browse-config table + admin CRUD — both retired, superseded by presets and blocks                           |
-| Public SSR |  ✅ done   | PHP-side Typesense call inlines first page + facets into every public surface                               |
-| M4         |  ✅ done   | Full incremental sync: items, batch ops, media, item sets                                                   |
-| M5         |  ✅ done   | Typeahead dropdown — prefix search, keyboard nav, click-to-navigate                                         |
-| M6         | 🟡 partial | Mobile filter drawer, result count, empty-state polish; cutover still planned                               |
-| 3.6–3.9    |  ✅ done   | Synonyms, analytics, union "All" tab, Map view, ToC search, legacy-route redirects                          |
-| 3.10–3.19  |  ✅ done   | Block value pickers, YouTube audiovisual fields, generation-2 sentiment, mention counts, cutover contracts  |
-| 3.20–3.28  |  ✅ done   | Phased cutover and write gate, DOI and Wikidata links, generation ledger, health probe, ink-and-blue design |
-
-Per-version notes: [CHANGELOG.md](CHANGELOG.md), from which each
-[release](https://github.com/fmadore/IwacSearch/releases)'s notes are built.
+What changed, version by version: [CHANGELOG.md](CHANGELOG.md), from which
+each [release](https://github.com/fmadore/IwacSearch/releases)'s notes are
+built. It is the one record kept; this file no longer carries a milestone
+table beside it. What is planned next: [ROADMAP.md](ROADMAP.md).
 Things to verify after a deploy: [docs/deploy-checklist.md](docs/deploy-checklist.md).
 
 ## Install
@@ -102,9 +92,13 @@ naming: [docs/code-map.md](docs/code-map.md).
 
 ## Search behaviour
 
-Every search is hybrid — Typesense fuses keyword scoring with vectors from
-an in-process `ts/multilingual-e5-small` embedding, so
-`"laïcité au Burkina"` matches documents about secularism in Burkina Faso
+Every search lists the documents that match its words, and its count,
+year histogram, facets and export describe exactly those (since 3.27.2).
+Semantic search is offered on top: on a relevance-ranked text query, the
+same request counts what a hybrid search — keyword scoring fused with
+vectors from an in-process `ts/multilingual-e5-small` embedding — would
+add, and the reader can opt in to "Show N semantically related items", so
+`"laïcité au Burkina"` can reach documents about secularism in Burkina Faso
 that never use those words. Text fields carry no `locale: fr`, which buys
 accent folding (`cote` finds `Côte`) at the cost of the French stemmer;
 prose fields are stemmed with Snowball English, and results on a text query

@@ -4,7 +4,7 @@ import * as buildPot from '../../scripts/build-pot.js';
 
 // One import line, so the directive above covers it (a multi-line import
 // reports the missing declaration on its `from` line, out of the directive's reach).
-const { checkCatalogue, extract, placeholders, renderPot, unquotePhp } = buildPot;
+const { argumentMap, checkCatalogue, extract, placeholders, renderPot, unquotePhp } = buildPot;
 
 /**
  * scripts/build-pot.js — the PHP-side msgid extractor behind `npm run lint:pot`.
@@ -90,6 +90,22 @@ describe('placeholders', () => {
   it('finds sprintf conversions, positional ones included, and skips %%', () => {
     expect(placeholders('%1$s of %2$s, %d%% done')).toEqual(['%1$s', '%2$s', '%d']);
   });
+
+  it('keeps the order the conversions appear in', () => {
+    expect(placeholders('%s has %d items')).toEqual(['%s', '%d']);
+    expect(placeholders('%d items in %s')).toEqual(['%d', '%s']);
+  });
+});
+
+describe('argumentMap', () => {
+  it('numbers plain conversions in order, apart from the positional ones, and sorts', () => {
+    expect(argumentMap('%s has %d items')).toEqual(['%1$s', '%2$d']);
+    expect(argumentMap('%d items in %s')).toEqual(['%1$d', '%2$s']);
+    expect(argumentMap('%2$s : %1$s')).toEqual(['%1$s', '%2$s']);
+    // PHP counts plain conversions on their own: `%2$s %s` formats b then a.
+    expect(argumentMap('%2$s %s')).toEqual(['%1$s', '%2$s']);
+    expect(argumentMap("%'.10d and %-5.2f%%")).toEqual(["%1$'.10d", '%2$-5.2f']);
+  });
 });
 
 describe('checkCatalogue', () => {
@@ -115,6 +131,39 @@ describe('checkCatalogue', () => {
   it('accepts a translation that reorders nothing but the words', () => {
     const catalogue = new Map([['%1$s of %2$s', '%2$s : %1$s']]);
     expect(checkCatalogue(['%1$s of %2$s'], catalogue)).toEqual({ errors: [], obsolete: [] });
+  });
+
+  it('refuses plain conversions in another order: they would format other arguments', () => {
+    const catalogue = new Map([
+      ['%s has %d items', '%d éléments dans %s'],
+      ['%s of %s', '%s sur %s'],
+    ]);
+    expect(checkCatalogue(['%s has %d items', '%s of %s'], catalogue)).toEqual({
+      errors: ['placeholders differ (%s %d vs %d %s): "%s has %d items"'],
+      obsolete: [],
+    });
+  });
+
+  it('accepts a plain conversion rewritten as the positional one it stands for', () => {
+    const catalogue = new Map([
+      ['%s of %s', '%2$s : %1$s'],
+      ['%s has %d items', '%2$d éléments dans %1$s'],
+    ]);
+    expect(checkCatalogue(['%s of %s', '%s has %d items'], catalogue)).toEqual({
+      errors: [],
+      obsolete: [],
+    });
+  });
+
+  it('refuses a positional rewrite that changes an argument or its conversion', () => {
+    const catalogue = new Map([
+      ['%s has %d items', '%1$d éléments dans %2$s'],
+      ['%1$s of %2$s', '%1$s : %1$s'],
+    ]);
+    const { errors } = checkCatalogue(['%s has %d items', '%1$s of %2$s'], catalogue) as {
+      errors: string[];
+    };
+    expect(errors).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,6 @@
 # IwacSearch — product and infrastructure follow-ups
 
-The 3.19.0 engineering implementation is complete. Use the [operations guide](docs/operations-3.19.md) and [deployment checklist](docs/deploy-checklist.md) for rollout; deployment has not been performed as part of this release. Measurement-dependent engineering work lives in [docs/engineering-roadmap.md](docs/engineering-roadmap.md).
+What has shipped is recorded in [CHANGELOG.md](CHANGELOG.md); this file lists only what is still open. For rollout, use the [deployment checklist](docs/deploy-checklist.md) (one section per release) and the operations guides it links ([3.19](docs/operations-3.19.md), [3.20](docs/operations-3.20.md), [3.27](docs/operations-3.27.md)). Measurement-dependent engineering work lives in [docs/engineering-roadmap.md](docs/engineering-roadmap.md).
 
 ## Search analytics: provision and verify
 
@@ -40,7 +40,7 @@ clearly flow, re-point the rules at the concrete collection name in
 
 ## Watchlist
 
-- **Typesense server releases** — integration-tested on v30.2 for 3.19.0. Union search
+- **Typesense server releases** — the CI integration lane runs v30.2 (`ci.yml`). Union search
   responses currently carry no per-hit source marker and no facet_counts;
   if a later release adds them, the federated "All" tab can gain facets.
 - **MapLibre pin** — `6.16.0` from jsDelivr, deliberately the SAME exact

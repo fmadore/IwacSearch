@@ -108,11 +108,30 @@ export function extract(source, file) {
   return { msgids: [...new Set(msgids)], problems };
 }
 
-/** sprintf conversions in a string, sorted (`%%` is not one). */
+const CONVERSION_RE = /%(\d+\$)?([-+ 0#']*\d*(?:\.\d+)?)([bcdeEfFgGosuxX%])/g;
+
+/** sprintf conversions in a string, in order of appearance (`%%` is not one). */
 export function placeholders(text) {
-  return [...text.matchAll(/%(?:\d+\$)?[-+ 0#']*\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)]
-    .filter((m) => m[1] !== '%')
-    .map((m) => m[0])
+  return [...text.matchAll(CONVERSION_RE)].filter((m) => m[3] !== '%').map((m) => m[0]);
+}
+
+/**
+ * Which argument each conversion formats, and how: what two strings must
+ * share for one to stand in for the other in the same sprintf() call.
+ *
+ * A positional conversion (`%2$s`) names its argument, so a translation may
+ * move it anywhere: those compare as a multiset. A plain one (`%s`, `%d`)
+ * takes the next argument, counted apart from the positional ones as PHP
+ * does, so its ORDER is the argument it formats: `%s… %d` and `%d… %s` are
+ * different calls (the second formats the string as a number), and they used
+ * to pass because the list was sorted. Each conversion is normalised to
+ * `%N$…` and the result sorted, so `%s de %s` and `%2$s : %1$s` still agree.
+ */
+export function argumentMap(text) {
+  let next = 0;
+  return [...text.matchAll(CONVERSION_RE)]
+    .filter((m) => m[3] !== '%')
+    .map((m) => `%${m[1] ? m[1].slice(0, -1) : String(++next)}$${m[2]}${m[3]}`)
     .sort();
 }
 
@@ -157,7 +176,7 @@ export function checkCatalogue(msgids, catalogue) {
     const str = catalogue.get(id);
     if (str.trim() === '') {
       errors.push(`untranslated (empty msgstr): ${JSON.stringify(id)}`);
-    } else if (placeholders(id).join() !== placeholders(str).join()) {
+    } else if (argumentMap(id).join() !== argumentMap(str).join()) {
       errors.push(
         `placeholders differ (${placeholders(id).join(' ') || 'none'} vs ${placeholders(str).join(' ') || 'none'}): ${JSON.stringify(id)}`,
       );

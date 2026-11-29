@@ -1,4 +1,9 @@
-# Deployment and acceptance checklist — 3.19.0
+# Deployment and acceptance checklist
+
+One section per release that needs a step or a check on deploy, newest first.
+The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
+baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
+the full notes of each version.
 
 ## 3.29.1 (2026-11-21): a dependency refresh
 
