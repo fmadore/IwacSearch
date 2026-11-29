@@ -214,7 +214,7 @@
   const useServerSearch = $derived(!!onFacetSearch && hasMoreValues);
 
   // ── Server-side value search (debounced) ─────────────────────────────
-  let serverCounts = $state<IwacFacetCount[] | null>(null);
+  let serverCounts = $state.raw<IwacFacetCount[] | null>(null);
   let searchLoading = $state(false);
   let searchSeq = 0; // race guard — only the latest request may set state
 

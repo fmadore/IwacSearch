@@ -130,6 +130,28 @@ describe('createSearchResults', () => {
     expect(results.response?.found).toBe(3);
   });
 
+  // #141: responses are replaced whole, never mutated, so they sit in
+  // $state.raw. A deep $state would hand back a proxy of each (and walk every
+  // hit, facet and up to 2,000 map documents to build it).
+  it('holds every payload as given, not as a deep proxy', async () => {
+    const response = res(0);
+    const years: YearBucket[] = [{ year: 2001, count: 1 }];
+    const span = { min: 1990, max: 2020 };
+    const suggest: SuggestResult = {
+      articles: [],
+      entities: [{ field: 'topics_ss', value: 'T', count: 1 }],
+    };
+    const client = fakeClient(async () => ({ response, years, span }));
+    client.suggest.mockResolvedValue(suggest);
+    const { results } = make(client);
+    results.run(req({ q: 'tidjaniya' }));
+    await flush();
+    expect(results.response).toBe(response);
+    expect(results.yearDistribution).toBe(years);
+    expect(results.yearSpan).toBe(span);
+    expect(results.didYouMean[0]).toBe(suggest.entities[0]);
+  });
+
   it('passes a null page size through as the surface default', () => {
     const client = fakeClient();
     make(client).results.run(req());
@@ -140,8 +162,8 @@ describe('createSearchResults', () => {
     const client = fakeClient();
     const snapshot = res(40);
     const { results } = make(client, { initialResponse: snapshot });
-    // Equal, not identical: $state hands back a proxy of what it was given.
-    expect(results.response).toEqual(snapshot);
+    // Identical, not a proxy: payloads sit in $state.raw (#141).
+    expect(results.response).toBe(snapshot);
     results.run(req());
     expect(client.search).not.toHaveBeenCalled();
     expect(client.yearDistribution).toHaveBeenCalledWith('', true, 'date:desc', false);
@@ -488,6 +510,14 @@ describe('createMapResults', () => {
     await flush();
     expect(map.loading).toBe(false);
     expect(map.docs.map((d) => d.id)).toEqual(['a']);
+  });
+
+  it('holds the geo set as given, not as a deep proxy (#141)', async () => {
+    const docs = [doc('a'), doc('b')];
+    const map = createMapResults({ fetchForMap: async () => docs });
+    map.run({ q: '', filters: {}, yearRange: null });
+    await flush();
+    expect(map.docs).toBe(docs);
   });
 
   it('aborts the running fetch on cleanup and ignores what it returns', async () => {

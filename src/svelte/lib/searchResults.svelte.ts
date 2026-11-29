@@ -122,20 +122,23 @@ export function createSearchResults(
   const onOutcome = opts.onOutcome ?? dispatchOutcome;
   const onFruitfulQuery = opts.onFruitfulQuery ?? recordSearch;
 
-  let response = $state<IwacSearchResponse | null>(opts.initialResponse);
+  // Payloads are $state.raw: each is replaced whole and never mutated in
+  // place, so a deep proxy over every hit and facet would be pure overhead.
+  // Mutating one in place would not re-render: assign a new object instead.
+  let response = $state.raw<IwacSearchResponse | null>(opts.initialResponse);
   let isLoading = $state(false);
   let error = $state<string | null>(null);
   // Empty until the first response resolves, and on any surface without a
   // facet panel.
-  let yearDistribution = $state<YearBucket[]>([]);
+  let yearDistribution = $state.raw<YearBucket[]>([]);
   let yearsUnavailable = $state(false);
-  let yearSpan = $state<YearSpan | null>(null);
+  let yearSpan = $state.raw<YearSpan | null>(null);
   let retryVersion = $state(0);
   // "Did you mean" candidates for a zero-result query: entity suggestions
   // fetched through the typo-tolerant suggest path (facet_query + the alias
   // index), so a near-miss spelling ("Tidjaniya") can offer the canonical
   // entity.
-  let didYouMean = $state<EntitySuggestion[]>([]);
+  let didYouMean = $state.raw<EntitySuggestion[]>([]);
 
   // Plain `let`s, not $state: `run()` reads them without wanting a reactive
   // dependency, so writing them never re-triggers the calling effect.
@@ -333,7 +336,7 @@ export interface MapResults {
  * counter, so `retry()` re-runs the effect by itself.
  */
 export function createMapResults(client: Pick<TypesenseClient, 'fetchForMap'>): MapResults {
-  let docs = $state<IwacDoc[]>([]);
+  let docs = $state.raw<IwacDoc[]>([]);
   let loading = $state(false);
   let failed = $state(false);
   let retryVersion = $state(0);
