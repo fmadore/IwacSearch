@@ -484,6 +484,21 @@
     pointer-events: none;
   }
 
+  /* Forced colours drop backgrounds, and the track, its fill and the
+     histogram are nothing else: paint them in system colours. */
+  @media (forced-colors: active) {
+    .iwac-daterange__track::before,
+    .iwac-daterange__bar {
+      forced-color-adjust: none;
+      background: GrayText;
+    }
+    .iwac-daterange__filled,
+    .iwac-daterange__bar--in {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+
   .iwac-daterange__thumb {
     position: absolute;
     inset-block: calc(50% - 0.625rem);

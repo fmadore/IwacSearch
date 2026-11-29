@@ -458,6 +458,13 @@
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: -2px;
   }
+  /* Forced colours drop the tint, the highlighted row's only mark. */
+  @media (forced-colors: active) {
+    .iwac-suggest__item--active {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
   /* The "Search for …" action reads as the primary affordance. */
   .iwac-suggest__item--search {
     font-weight: 500;

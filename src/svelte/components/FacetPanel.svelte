@@ -286,7 +286,8 @@
   .iwac-facets__heading {
     margin: 0;
     font-size: var(--text-base, 1.0625rem);
-    font-weight: 700;
+    /* Besley loads 500, 600 and 800: a 700 was the browser's pick. */
+    font-weight: 600;
     color: var(--ink-strong, #05070c);
   }
   .iwac-facets__clear-all {

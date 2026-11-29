@@ -163,6 +163,13 @@
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: -2px;
   }
+  /* Forced colours drop box-shadows, the current view's only mark: a border
+     survives them (and leaves the outline to focus). */
+  @media (forced-colors: active) {
+    .iwac-view__btn.is-active {
+      border-block-end: 2px solid Highlight;
+    }
+  }
   .iwac-view__icon {
     display: inline-flex;
     align-items: center;
