@@ -16,14 +16,17 @@ use RuntimeException;
  *   - Articles / publications: from the newspaper/publisher name
  *     (`dcterms:publisher`, a literal) via the ported country_mapper
  *     table in data/newspaper-countries.json.
- *   - References / documents / photographs: from membership in a per-country
- *     item set ({@see IwacInstance::COUNTRY_ITEM_SETS}) — those records carry
- *     no newspaper.
- *   - Audiovisual: from a place authority naming a country
- *     ({@see IwacInstance::COUNTRY_PLACE_NAMES}) — recordings have neither a
- *     newspaper nor a per-country set, so `dcterms:spatial` is all they have.
- *     Deliberately NOT applied to the press subsets, where an article merely
- *     *mentioning* a neighbouring country would acquire its flag.
+ *   - References / documents / photographs (and YouTube videos, below):
+ *     from membership in a per-country item set
+ *     ({@see IwacInstance::COUNTRY_ITEM_SETS}) — those records carry no
+ *     newspaper.
+ *   - Audiovisual: the publisher, then a per-country YouTube set, then a
+ *     place authority naming a country
+ *     ({@see IwacInstance::COUNTRY_PLACE_NAMES}) — the deposited recordings
+ *     have neither a known publisher nor a per-country set, so
+ *     `dcterms:spatial` is all they have. The place path is deliberately NOT
+ *     applied to the press subsets, where an article merely *mentioning* a
+ *     neighbouring country would acquire its flag.
  *
  * Output values are whatever the `country_ss` facet stores, so they match the
  * preset locked filters exactly — Typesense filter_by is accent- and
@@ -34,6 +37,16 @@ use RuntimeException;
  */
 final class CountryResolver
 {
+    /** Lowercase Latin diacritics → ASCII, for {@see normalise()}. */
+    private const FOLD = [
+        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a',
+        'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n',
+        'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o',
+        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'ÿ' => 'y',
+        'œ' => 'oe', 'æ' => 'ae',
+    ];
+
     /** @var array<string, string> normalised newspaper name → country */
     private array $byNewspaper;
 
@@ -188,11 +201,14 @@ final class CountryResolver
     }
 
     /**
-     * Case, surrounding space and the apostrophe's typography do not matter:
-     * a title typed with a curly apostrophe is the same title.
+     * Case, surrounding space, the apostrophe's typography and diacritics do
+     * not matter: "Le Nouveau Reveil" typed without its accent, or a title
+     * with a curly apostrophe, is the same title. Only the lookup key is
+     * folded; the country returned is always the table's facet spelling.
      */
     private function normalise(string $name): string
     {
-        return mb_strtolower(str_replace(["\u{2019}", "\u{02BC}"], "'", trim($name)), 'UTF-8');
+        $lower = mb_strtolower(str_replace(["\u{2019}", "\u{02BC}"], "'", trim($name)), 'UTF-8');
+        return strtr($lower, self::FOLD);
     }
 }

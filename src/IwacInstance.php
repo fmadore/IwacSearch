@@ -124,9 +124,10 @@ final class IwacInstance
 
     /**
      * Per-country item set → country name (accented display form), for the
-     * subsets that carry no newspaper: the "Références", "Documents divers"
-     * and "Photographies" set families. The families don't overlap, so one
-     * lookup serves them all.
+     * subsets that carry no newspaper: the "Références", "Documents divers",
+     * "Photographies" and YouTube set families. The families don't overlap,
+     * so one lookup serves them all. Audiovisual reads it after the publisher
+     * and before the place heading (see AudiovisualMapper).
      *
      * Names must match the `country_ss` facet value EXACTLY — Typesense
      * filter_by is accent- and case-sensitive, and the preset locked filters
@@ -153,6 +154,10 @@ final class IwacInstance
         2216 => "Côte d'Ivoire",
         2220 => 'Niger',
         2227 => 'Togo',
+        // YouTube videos (audiovisual, resource template 23)
+        2194 => 'Bénin',
+        108260 => 'Burkina Faso',
+        110812 => 'Togo',
     ];
 
     // ────────────────────────────────────────────────────────────────────
@@ -168,9 +173,10 @@ final class IwacInstance
      *
      * The keys are the FRENCH place headings and the values the facet
      * spelling, so this table is also where the two disagree: the place
-     * authority is `Nigéria`, the facet value is `Nigeria`. Both spellings
-     * are listed because a heading may be recatalogued either way; matching
-     * is lowercased but NOT accent-folded, so each form must be explicit.
+     * authority is `Nigéria`, the facet value is `Nigeria`. Matching is
+     * lowercased and accent-folded (CountryResolver::normalise()), so a
+     * heading recatalogued with or without its accent resolves either way;
+     * both spellings stay listed so the table reads as the record of both.
      *
      * @var array<string, string>
      */

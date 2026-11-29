@@ -431,33 +431,44 @@ abstract class AbstractMapper implements MapperInterface
      * without OCR get an honest `false`; references never call this, so
      * the field stays absent there (and the facet hidden).
      *
+     * One value is the body. With several, the first PUBLIC one wins over an
+     * earlier restricted one, so when the flag says the text is readable the
+     * indexed body (and its word count) is the text a visitor can open; with
+     * none public, the first value.
+     *
      * (lda_topic_label is dropped in the MySQL model — HF-only LDA.)
      *
      * @param array<string, mixed> $doc
      */
     protected function addBodyFields(array &$doc, PropertyValues $values): void
     {
-        $hasPublic = false;
-        $ocr = '';
+        $public = '';
+        $restricted = '';
         foreach ($values->rows('bibo:content') as $v) {
             $s = trim((string) ($v['value'] ?? ''));
             if ($s === '') {
                 continue;
             }
-            if ($ocr === '') {
-                $ocr = $s;
-            }
             if ($v['vpub'] ?? true) {
-                $hasPublic = true;
+                $public = $s;
+                break;
+            }
+            if ($restricted === '') {
+                $restricted = $s;
             }
         }
-        $doc['has_fulltext'] = $hasPublic;
+        $doc['has_fulltext'] = $public !== '';
+        $ocr = $public !== '' ? $public : $restricted;
         if ($ocr === '') {
             return;
         }
         $doc['ocr_text'] = $ocr;
-        // Unicode-aware word count (French accents stay inside words).
-        $doc['nb_words'] = preg_match_all('/[\p{L}\p{N}]+/u', $ocr);
+        // Unicode-aware word count (French accents stay inside words). False
+        // only on malformed UTF-8: then no count rather than a non-integer.
+        $words = preg_match_all('/[\p{L}\p{N}]+/u', $ocr);
+        if ($words !== false) {
+            $doc['nb_words'] = $words;
+        }
     }
 
     /**
@@ -599,21 +610,47 @@ abstract class AbstractMapper implements MapperInterface
         return strtr($s, $map);
     }
 
-    /** ISO-8601 (year, year-month, or full) → Unix epoch seconds (UTC, period start). */
+    /**
+     * `YYYY`, `YYYY-MM` or `YYYY-MM-DD` → Unix epoch seconds at midnight UTC
+     * of the period's first day: a bare year is 1 January, a year-month the
+     * 1st. The client formats `date` as a calendar day in UTC, and a negative
+     * epoch is a real pre-1970 date.
+     *
+     * Parsed strictly, never by strtotime(), which reads free text as
+     * something: `1990-00-00` became 30 November 1989 under a `pub_year` of
+     * 1990, and `c. 1990` today's date and time. A `00` month or day is the
+     * cataloguer's "unknown", so it is absent (`1990-00-00` is 1990,
+     * `1990-05-00` is May 1990; a day under an unknown month is dropped
+     * with it). An Omeka timestamp's time of day (`1990-05-12T08:30:00`) is
+     * ignored, for that midnight rule. Anything else — an impossible day
+     * (`1990-02-30`), a range (`1990/1995`), a doubt (`1990?`), prose — gets
+     * no `date`; {@see dateToYear()} still reads the year it starts with.
+     */
     final protected function dateToEpoch(string $iso): ?int
     {
-        if ($iso === '') {
+        $matched = preg_match(
+            '/^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T\d{2}(?::\d{2}(?::\d{2})?)?)?)?)?$/',
+            trim($iso),
+            $m
+        );
+        if ($matched !== 1) {
             return null;
         }
-        if (preg_match('/^\d{4}$/', $iso)) {
-            $iso .= '-01-01';
-        } elseif (preg_match('/^\d{4}-\d{2}$/', $iso)) {
-            $iso .= '-01';
+        $year = (int) $m[1];
+        $month = (int) ($m[2] ?? 0);
+        $day = $month === 0 ? 0 : (int) ($m[3] ?? 0);
+        if (!checkdate(max($month, 1), max($day, 1), $year)) {
+            return null;
         }
-        $ts = strtotime($iso . ' UTC');
-        return is_int($ts) ? $ts : null;
+        $epoch = gmmktime(0, 0, 0, max($month, 1), max($day, 1), $year);
+        return $epoch === false ? null : $epoch;
     }
 
+    /**
+     * The year a `dcterms:date` value starts with, for `pub_year` and the
+     * decade facet — read loosely on purpose, so `1990?` and `1990/1995`
+     * still file under 1990 when {@see dateToEpoch()} refuses them a day.
+     */
     final protected function dateToYear(string $iso): ?int
     {
         return preg_match('/^(\d{4})/', $iso, $m) ? (int) $m[1] : null;

@@ -27,7 +27,7 @@ live Omeka API (the Phase 0 parity spike):
 | OCR full text (`ocr_text`)                             | ✅                  | `bibo:content`                                            |
 | Display body (`abstract`)                              | ✅                  | AI summary → description → publication ToC excerpt        |
 | Publication ToC (`toc_txt`)                            | ✅                  | `dcterms:tableOfContents`                                 |
-| AI sentiment ×5 models × (centralité / polarité / subjectivité) | ✅         | `iwac:{model}*` (see below)                               |
+| AI sentiment ×6 models × (centralité / polarité / subjectivité) | ✅         | `iwac:{model}*` (see below)                               |
 | entities (persons / places / orgs / events / subjects) | ✅                  | `dcterms:subject` + `dcterms:spatial` linked resources    |
 | `is_public`                                            | ✅                  | `resource.is_public`                                      |
 | **semantic embedding**                                 | ✅ (Typesense-side) | generated in-process from title + OCR + ToC               |
@@ -63,6 +63,11 @@ Added in v12 (schema `iwac_v12`):
 | Search field          | Source / behavior                                                         |
 | --------------------- | ------------------------------------------------------------------------- |
 | `claude_haiku_5_5_*`  | `iwac:claudeHaiku55*` — the sixth annotator; indexed, not surfaced        |
+
+Changed in entity schema `iwac_index_v6` (content stays `iwac_v12`): the entity
+collection links the global `iwac_synonyms` set as the content collection
+does, so a transliteration variant finds an authority catalogued under another
+spelling. No field changes.
 
 Added in v11 (schema `iwac_v11`, entity schema `iwac_index_v5`):
 
@@ -129,6 +134,13 @@ to embed the user's query.)
 class with keyset pagination, batch-loading each page's property values, item
 sets, and media thumbnail in one query each.
 
+A record's title — its own, and that of every authority it links to — is its
+public `dcterms:title`: the first French one, else the first untagged one, else
+the first in any language (lowest value id first; `OmekaSourceReader::preferredTitles`).
+A monolingual record keeps the title it always had; a bilingual authority keeps
+its French name however its values are re-saved, which the French facet label
+tables depend on.
+
 ### Entities — resolved by class, not string
 
 Content links entities through `dcterms:subject` and `dcterms:spatial` as
@@ -158,18 +170,19 @@ target's `dcterms:alternative`; `entity_ids` are the linked `o:id`s.
   from the HF `country_mapper`).
 - **references / documents** — from membership in a per-country item set
   (Références / Documents divers).
-- **audiovisual** — from a place heading naming a country (`dcterms:spatial`
-  against `IwacInstance::COUNTRY_PLACE_NAMES`). These have neither signal
-  above: the deposited recordings carry a producer ("Daarul Hadeethis
-  Salafiyyah" for 44 of the 47) rather than a newspaper and sit in topical
-  sets ("Enregistrements audio", "Collection de sermons islamiques sur
-  vidéo"), while the YouTube records carry a channel and sit in a per-platform
-  set (`108260 YouTube videos Burkina Faso`) — neither is a per-country set.
-  The place heading is reliable on both: every YouTube record names "Burkina
-  Faso", 45 of 47 recordings name "Nigéria".
+- **audiovisual** — the publisher first, then a per-country YouTube set,
+  then a place heading naming a country (`dcterms:spatial` against
+  `IwacInstance::COUNTRY_PLACE_NAMES`). The YouTube records carry a channel
+  and sit in their country's YouTube set (`2194` Bénin, `108260` Burkina
+  Faso, `110812` Togo — listed in `COUNTRY_ITEM_SETS` beside the other set
+  families). The deposited recordings have neither: they carry a producer
+  ("Daarul Hadeethis Salafiyyah" for 44 of the 47) rather than a newspaper and
+  sit in topical sets ("Enregistrements audio", "Collection de sermons
+  islamiques sur vidéo"), so the place heading is their signal — 45 of 47 name
+  "Nigéria".
   The publisher path still runs FIRST and wins when it resolves, which is how
   a Burkinabè broadcaster already in `newspaper-countries.json` (Radio Oméga,
-  Burkina Info) beats a place heading pointing elsewhere.
+  Burkina Info) beats a set or place heading pointing elsewhere.
 
 The place path is **audiovisual-only** on purpose. Press items routinely
 mention neighbouring countries in `dcterms:spatial`, and reading country from
@@ -265,7 +278,7 @@ reach `qwen3_8_27b_*`. Qwen's coverage is deliberately short: 12,098 of 12,251
 eligible articles. The 153 it never annotated were retired after four attempts,
 and they are not random — 145 failed on a null subjectivité beside a centralité,
 concentrated on low-centrality material — so Qwen's facets count fewer articles
-than the other four's, and that is correct.
+than those of a model that annotated the whole corpus, and that is correct.
 
 Watch the DeepSeek prefix: `iwac:deepseekV4Flash*` (no date) is a **retired
 preview run** that still holds ~11.5k annotations in Omeka. We read the `0731`
@@ -295,11 +308,11 @@ the next rename — `scripts/check-schema-drift.js` keeps the two in sync.
 
 Only the `gpt_5_6_luna_*` trio is offered in the facet UI. GPT-5.6 Luna holds
 that slot because it is the only one complete on all three properties (12,305
-articles; DeepSeek 0731 is ~489 subjectivity values short). The other four
+articles; DeepSeek 0731 is ~489 subjectivity values short). The other five
 models are indexed and facetable, but comparing models is a dataset job, not a
 search-sidebar one — and on centralité the Mistral family is a documented
 systematic outlier (`mistral-small-2603` runs κ 0.244–0.270 pairwise against
-0.511–0.725 for non-Mistral pairs), so an "N of 5 models agree" reading of the
+0.511–0.725 for non-Mistral pairs), so an "N of 6 models agree" reading of the
 sidebar would be misleading. `*_subjectivite` is the weakest of the three
 measures generally — inter-model κ as low as 0.093 in the v2 pilot — so treat it
 as weak evidence.

@@ -358,6 +358,62 @@ final class MapperTest extends TestCase
         self::assertSame(gmmktime(0, 0, 0, 3, 1, 1994), $doc['date']);
     }
 
+    /**
+     * value → [epoch or null, pub_year or null]. Epochs are midnight UTC of
+     * the period's first day; a value refused a day still keeps the year it
+     * starts with, as before (#140).
+     *
+     * @return array<string, array{0:string,1:?int,2:?int}>
+     */
+    public static function epochCases(): array
+    {
+        return [
+            'full date'                => ['1994-03-15', self::utcDay('1994-03-15'), 1994],
+            'year-month'               => ['1994-03', self::utcDay('1994-03-01'), 1994],
+            'bare year'                => ['1994', self::utcDay('1994-01-01'), 1994],
+            'pre-1970 is negative'     => ['1960-07-01', self::utcDay('1960-07-01'), 1960],
+            'unix epoch day is zero'   => ['1970-01-01', 0, 1970],
+            'unknown month and day'    => ['1990-00-00', self::utcDay('1990-01-01'), 1990],
+            'unknown month'            => ['1990-00', self::utcDay('1990-01-01'), 1990],
+            'unknown day'              => ['1990-05-00', self::utcDay('1990-05-01'), 1990],
+            'day under unknown month'  => ['1990-00-15', self::utcDay('1990-01-01'), 1990],
+            'time of day is ignored'   => ['1990-05-12T08:30:00', self::utcDay('1990-05-12'), 1990],
+            'impossible day'           => ['1990-02-30', null, 1990],
+            'impossible month'         => ['1990-13-01', null, 1990],
+            'leap day'                 => ['2000-02-29', self::utcDay('2000-02-29'), 2000],
+            'not a leap year'          => ['1900-02-29', null, 1900],
+            'range'                    => ['1990/1995', null, 1990],
+            'doubtful year'            => ['1990?', null, 1990],
+            'circa'                    => ['c. 1990', null, null],
+            'slashed day-month-year'   => ['12/05/1990', null, null],
+            'surrounding space'        => [' 1990-05-12 ', self::utcDay('1990-05-12'), 1990],
+        ];
+    }
+
+    /** Midnight UTC of a calendar day, as an epoch. */
+    private static function utcDay(string $ymd): int
+    {
+        return (new \DateTimeImmutable($ymd, new \DateTimeZone('UTC')))->getTimestamp();
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('epochCases')]
+    public function testOnlyAWellFormedDateBecomesAnEpoch(string $value, ?int $epoch, ?int $year): void
+    {
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['dcterms:date' => [['value' => $value]]]),
+            null
+        );
+
+        if ($epoch === null) {
+            self::assertArrayNotHasKey('date', $doc, $value);
+        } else {
+            self::assertSame($epoch, $doc['date'] ?? null, $value);
+        }
+        self::assertSame($year, $doc['pub_year'] ?? null, $value);
+    }
+
     // ── has_fulltext / OCR ───────────────────────────────────────────────
 
     public function testPublicOcrSetsHasFulltextAndCountsWordsUnicodeAware(): void
@@ -404,8 +460,40 @@ final class MapperTest extends TestCase
         );
 
         self::assertTrue($doc['has_fulltext']);
-        // The FIRST non-empty value is the indexed body, regardless.
-        self::assertSame('restricted', $doc['ocr_text']);
+        // The readable value is the indexed body, so the flag and the text
+        // (and its word count) describe the same thing (#140).
+        self::assertSame('public', $doc['ocr_text']);
+        self::assertSame(1, $doc['nb_words']);
+    }
+
+    public function testWithNoPublicValueTheFirstRestrictedOneIsTheBody(): void
+    {
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['bibo:content' => [
+                ['value' => '  ', 'vpub' => true],
+                ['value' => 'first restricted', 'vpub' => false],
+                ['value' => 'second restricted', 'vpub' => false],
+            ]]),
+            null
+        );
+
+        self::assertFalse($doc['has_fulltext']);
+        self::assertSame('first restricted', $doc['ocr_text']);
+    }
+
+    public function testMalformedUtf8OcrGetsNoWordCount(): void
+    {
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['bibo:content' => [['value' => "bad \xC3\x28 bytes", 'vpub' => true]]]),
+            null
+        );
+
+        // preg_match_all() returns false here; the count must be absent, not false.
+        self::assertArrayNotHasKey('nb_words', $doc);
     }
 
     public function testAnAudiovisualTranscriptIsIndexedLikeAnyOtherFullText(): void
@@ -758,7 +846,7 @@ final class MapperTest extends TestCase
         );
         self::assertArrayNotHasKey('newspaper_ss', $doc);
 
-        // The spatial heading is the only country signal these carry.
+        // Its YouTube set (108260) and its place heading agree.
         self::assertSame(['Burkina Faso'], $doc['country_ss']);
         self::assertSame(2026, $doc['pub_year']);
         self::assertSame('https://www.youtube.com/watch?v=vtrJSbeZNsg', $doc['source_url']);
@@ -770,6 +858,42 @@ final class MapperTest extends TestCase
         // transcript, so without it the card would be a bare title.
         self::assertStringContainsString('Djama Bêog-Nêrê', $doc['abstract']);
         self::assertFalse($doc['has_fulltext']);
+    }
+
+    public function testAYoutubeVideoTakesItsCountryFromItsSetBeforeThePlaceHeading(): void
+    {
+        $values = self::youtubeVideo();
+        unset($values['dcterms:spatial']);
+        $mapper = $this->registry->get('audiovisual');
+
+        // No place heading at all: the Togo YouTube set is the signal.
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [110812]]),
+            self::values($values),
+            null
+        );
+        self::assertSame(['Togo'], $doc['country_ss']);
+
+        // The set outranks a heading naming another country...
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [2194]]),
+            self::values(self::youtubeVideo()),
+            null
+        );
+        self::assertSame(['Bénin'], $doc['country_ss']);
+
+        // ...and a publisher the newspaper table knows outranks the set.
+        $values = self::youtubeVideo();
+        $values['dcterms:publisher'] = [['value' => 'La Nation']];
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [110812]]),
+            self::values($values),
+            null
+        );
+        self::assertSame(['Bénin'], $doc['country_ss']);
     }
 
     public function testAYoutubeRecordKeepsItsPosterFrameButNotTheEmptyIiifManifest(): void

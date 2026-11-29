@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IwacSearch\Tests\Indexer;
 
 use IwacSearch\Indexer\SchemaLoader;
+use IwacSearch\Indexer\SynonymsSync;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -39,6 +40,22 @@ final class SchemaLoaderTest extends TestCase
 
         self::assertContains('iwac_synonyms', $schema['synonym_sets'] ?? []);
         self::assertContains('iwac_diversity', $schema['curation_sets'] ?? []);
+    }
+
+    public function testTheEntitySchemaLinksTheSameSynonymSet(): void
+    {
+        // Entity search expands transliterations ("Cheikh" finds "Shaykh")
+        // only when the collection itself is linked; until v6 it was not,
+        // although its comments said so. No curation set: the entity browse
+        // never asks for MMR diversification.
+        $schema = (new SchemaLoader(self::ENTITY))->load();
+
+        self::assertSame('iwac_index_v6', $schema['name']);
+        self::assertSame([SynonymsSync::SET_NAME], $schema['synonym_sets'] ?? []);
+        self::assertSame(
+            (new SchemaLoader(self::CONTENT))->load()['synonym_sets'] ?? null,
+            $schema['synonym_sets'] ?? null,
+        );
     }
 
     public function testContentV5IndexesPublicationTablesOfContents(): void
