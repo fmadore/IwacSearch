@@ -359,15 +359,35 @@ describe('createSearchResults', () => {
   });
 
   it('treats a semantic-only response as a dead end too', async () => {
-    const client = fakeClient(async () => ({ response: res(100, { keyword_found: 0 }) }));
+    const client = fakeClient(async () => ({
+      response: res(0, { keyword_found: 0, hybrid_found: 100 }),
+    }));
     const { results, onOutcome, onFruitfulQuery } = make(client);
     results.run(req({ q: 'zzkw' }));
     await flush();
     expect(onOutcome).toHaveBeenCalledWith(
-      expect.objectContaining({ semanticOnly: true, found: 100 }),
+      expect.objectContaining({ semanticOnly: true, found: 0 }),
     );
     expect(onFruitfulQuery).not.toHaveBeenCalled();
     expect(client.suggest).toHaveBeenCalledWith('zzkw', 3, 'didYouMean');
+  });
+
+  it('asks for no spelling help once the semantic opt-in lists related documents', async () => {
+    const client = fakeClient(async () => ({
+      response: res(100, { keyword_found: 0, hybrid_found: 100, blended: true }),
+    }));
+    const { results, onOutcome, onFruitfulQuery } = make(client);
+    results.run(req({ q: 'zzkw' }));
+    await flush();
+    await flush();
+    // Still a dead end for history and analytics…
+    expect(onOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({ semanticOnly: true, found: 100 }),
+    );
+    expect(onFruitfulQuery).not.toHaveBeenCalled();
+    // …but a non-empty list never shows "did you mean", so no lookup.
+    expect(client.suggest).not.toHaveBeenCalled();
+    expect(results.didYouMean).toEqual([]);
   });
 
   it('offers no spelling help for a query under three characters', async () => {

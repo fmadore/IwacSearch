@@ -261,7 +261,10 @@ export function createSearchResults(
             // Only fruitful queries enter the recent-searches history, so
             // typo dead-ends don't pollute the dropdown.
             onFruitfulQuery(q);
-          } else if (q.trim().length >= 3) {
+          } else if (r.found === 0 && q.trim().length >= 3) {
+            // Only an empty list shows "did you mean" (App.svelte): a
+            // semantic-only dead end after the opt-in lists related
+            // documents, so a lookup there would never be seen.
             fetchDidYouMean(q, ticket);
           }
         }

@@ -40,6 +40,7 @@ Versions that were never published (tagged and released) are folded into the nex
 - Screen readers hear the active-filter count on the Filters button, and "Exporting…" on the Export button while an export runs (#139).
 - On a phone, the filter drawer is used from the first render, instead of the desktop facet panel being mounted and then swapped out. The entity map closes an open popup when the results change, no longer sends its data twice on load, and no longer leaves an unhandled error when a cluster click fails (#141).
 - A logged exception is no longer expanded into the message text when a log line names `{exception}` (#141).
+- After opting into related documents for a query with no keyword match, the page no longer sends a "did you mean" lookup whose answer it never shows (#141).
 - Records dated on or before 1 January 1970 show their full date on the result card, carry a full `YYYY-MM-DD` in `<time datetime>` and keep the `DA` field in RIS export, instead of falling back to the year (#132).
 - A facet's value search also matches the label shown on each row, so "French" finds the Language value stored as "Français" on the English site. With a server-side value search, the loaded values whose label matches are kept beside its results (#137).
 - After you opt into (or out of) related documents, keyboard focus stays on the toggle once the new results arrive, instead of falling to the top of the page, on every search surface and on the Everything tab (#137).
