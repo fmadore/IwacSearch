@@ -242,9 +242,58 @@ body { margin: 0; padding: 1rem; background: var(--background); color: var(--ink
 h1 { font-family: var(--font-headings); }`;
 }
 
-type Surface = 'search' | 'search-ssr' | 'block' | 'titled-block' | 'federated' | 'entities';
+type Surface =
+  'search' | 'search-ssr' | 'block' | 'titled-block' | 'federated' | 'entities' | 'header';
+
+/** Where the theme's masthead form submits: the federated landing page. */
+export const HEADER_LANDING = '/s/westafrica/recherche';
+
+/**
+ * Any page of the site, as the theme renders its masthead search form and
+ * Module.php injects the header enhancer (iwac-search-header.{js,css}).
+ *
+ * The enhancer's config is given in BOTH forms the module has used: the JSON
+ * data island `Site\HeaderSearchIsland` prints (the current one, read by id)
+ * and the older inline `window.IWAC_HEADER_SEARCH = {…}` assignment, carrying
+ * the same object. Either reader finds it, so this spec holds across that
+ * switch; drop the inline form once no reader of it is left to cover.
+ */
+function headerPageHtml(): string {
+  const config = {
+    endpoints: ENDPOINTS,
+    locale: 'en',
+    stylesheet: '/asset/dist/iwac-search-header.css',
+  };
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About the archive</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <script type="application/json" id="iwac-header-search-config">${JSON.stringify(config)}</script>
+  <script>window.IWAC_HEADER_SEARCH = ${JSON.stringify(config)};</script>
+  <script defer src="/asset/dist/iwac-search-header.js"></script>
+</head>
+<body data-theme="light">
+  <header class="main-header">
+    <div class="main-header__search-form">
+      <form data-iwac-header-search method="get" action="${HEADER_LANDING}" role="search">
+        <input name="q" type="search" aria-label="Search the site">
+        <button type="submit">Search</button>
+      </form>
+    </div>
+  </header>
+  <main>
+    <h1 class="title">About the archive</h1>
+    <p>A page of the site with no search surface of its own.</p>
+  </main>
+</body>
+</html>`;
+}
 
 function pageHtml(surface: Surface): string {
+  if (surface === 'header') return headerPageHtml();
   const [h1, body] = ((): [string, string] => {
     switch (surface) {
       case 'search':
@@ -426,6 +475,11 @@ export interface ApiStub {
   failSuggests: number;
   /** Answer this many Map-view fetches with HTTP 500. */
   failMaps: number;
+  /**
+   * While set, typeahead requests wait for it before they are answered — so a
+   * test can look at the page between the keystroke and the response.
+   */
+  holdSuggests: Promise<void> | null;
   /** Every multi_search body, with what it was for, in order. */
   requests: Array<{ kind: RequestKind; body: { searches?: Search[]; union?: boolean } }>;
   /** The main sub-search of every result search, in order. */
@@ -507,6 +561,7 @@ export async function serve(page: Page, surface: Surface = 'search'): Promise<Ap
     failSearches: 0,
     failSuggests: 0,
     failMaps: 0,
+    holdSuggests: null,
     requests: [],
     searches() {
       return this.requests
@@ -553,6 +608,7 @@ export async function serve(page: Page, surface: Surface = 'search'): Promise<Ap
       const body = (request.postDataJSON() ?? {}) as { searches?: Search[]; union?: boolean };
       const kind = kindOf(body);
       stub.requests.push({ kind, body });
+      if (kind === 'suggest' && stub.holdSuggests) await stub.holdSuggests;
       const failure =
         ((kind === 'search' || kind === 'union') && stub.failSearches-- > 0) ||
         (kind === 'suggest' && stub.failSuggests-- > 0) ||
