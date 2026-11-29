@@ -23,7 +23,6 @@ export interface ViewModeOptions {
   modes: readonly ViewMode[];
   /** Whether this mount syncs state to the URL. */
   syncUrl: boolean;
-  urlPrefix: string;
   /** View parsed from the URL at mount; null when the URL carries none. */
   initialView: ViewMode | null;
 }
@@ -75,7 +74,8 @@ export function createViewMode(opts: ViewModeOptions): ViewModeState {
   const initial = resolveInitial();
   let mode = $state<ViewMode>(initial.view);
   let explicit = $state(initial.explicit);
-  let autoApplied = $state(false);
+  // Read only by autoSuggest itself, never rendered: no rune.
+  let autoApplied = false;
 
   return {
     get mode() {

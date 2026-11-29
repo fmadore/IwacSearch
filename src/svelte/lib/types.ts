@@ -73,8 +73,9 @@ export interface IwacBootstrap {
 }
 
 /**
- * Response from /discovery/token. The browser stores the key in memory
- * only — never localStorage — so it dies with the page.
+ * Response from /discovery/token. The browser keeps the key in memory and
+ * sessionStorage (scopedKey.ts) — never localStorage — so it dies with the
+ * tab.
  */
 export interface ScopedKeyResponse {
   key: string;
@@ -372,8 +373,10 @@ export interface YearSpan {
 export type ViewMode = 'list' | 'gallery' | 'map';
 
 /**
- * The full URL-syncable state for one mount instance. Standalone /search
- * persists this to window.location; page blocks keep it in memory only.
+ * The full URL-syncable state for one mount instance. Standalone /search,
+ * and a full page block with its own search box (under its `b{id}.`
+ * prefix), persist this to window.location; other blocks keep it in memory
+ * only.
  */
 export interface SearchState {
   q: string;
@@ -418,8 +421,9 @@ export interface IwacFederatedTab {
  * Bootstrap for the federated "search everything" page, mounted on
  * [data-iwac-federated-root]. The page owns a shared query + active tab,
  * runs one counts-only multi_search across both collections for the tab
- * badges, then mounts the active tab's <App> (search box suppressed) for
- * the faceted results. Both collections are reachable with a single scoped
+ * badges, and either lists the "All" tab's union search itself or mounts
+ * the active collection tab's <App> (search box suppressed) for the
+ * faceted results. Both collections are reachable with a single scoped
  * key (the search-only parent key spans all collections).
  */
 export interface IwacFederatedBootstrap {

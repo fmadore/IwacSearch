@@ -924,7 +924,7 @@ export class TypesenseClient {
     const baseQueryBy = this.bootstrap.query_by ?? CONTENT_QUERY_BY_FALLBACK;
 
     // Exact mode — the user typed a "quoted phrase" or a -excluded term, so
-    // they mean it literally; the caller adds EXACT_MODE_PARAMS and skips
+    // they mean it literally; queryPolicy() adds EXACT_MODE_PARAMS and skips
     // stopwords. Browse mode is never exact. See isExactQuery().
     const exact = !isBrowse && isExactQuery(q);
     // Every search lists keyword matches. A relevance-ranked text query on a

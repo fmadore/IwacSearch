@@ -51,7 +51,7 @@
     onSortChange,
   }: Props = $props();
 
-  const { t } = useI18n();
+  const { t, tp } = useI18n();
 
   // The URL mirrors the full search state on syncing surfaces, so "copy link"
   // is just the address — the button saves the trip to the URL bar and
@@ -104,13 +104,15 @@
        the drawer is a proper aria-modal dialog: the trigger stays in the
        accessibility tree behind the backdrop, and without it a reader who
        lands back on it cannot tell whether the panel it opens is already
-       open. -->
+       open. The name carries the badge's count: a fixed label hid it. -->
   <button
     type="button"
     class="iwac-search__filters-trigger"
     onclick={onOpenFilters}
     aria-expanded={filtersOpen}
-    aria-label={t('open_filters')}
+    aria-label={activeFilterCount > 0
+      ? `${t('open_filters')} (${tp('n_active', activeFilterCount)})`
+      : t('open_filters')}
   >
     <span class="iwac-search__filters-trigger-icon" aria-hidden="true">
       <Icon name="filter" />

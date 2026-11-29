@@ -30,9 +30,22 @@ export interface FilterDrawerState {
   attach(breakpoint?: string): (() => void) | undefined;
 }
 
+const NARROW = '(max-width: 767px)';
+
+/**
+ * The viewport's answer now, so a phone's first render is already the drawer
+ * shell: starting at false mounted the desktop FacetPanel, and the effect
+ * then swapped it out. False where there is no matchMedia (SSR, jsdom).
+ */
+function matchesNow(query: string): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(query).matches
+    : false;
+}
+
 export function createFilterDrawer(): FilterDrawerState {
   let open = $state(false);
-  let isNarrow = $state(false);
+  let isNarrow = $state(matchesNow(NARROW));
 
   return {
     get open() {
@@ -47,7 +60,7 @@ export function createFilterDrawer(): FilterDrawerState {
     close(): void {
       open = false;
     },
-    attach(breakpoint = '(max-width: 767px)'): (() => void) | undefined {
+    attach(breakpoint = NARROW): (() => void) | undefined {
       if (typeof window === 'undefined') return undefined;
       const mq = window.matchMedia(breakpoint);
       const update = (): void => {

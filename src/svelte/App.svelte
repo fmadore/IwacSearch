@@ -202,7 +202,6 @@
   const view = createViewMode({
     modes: card === 'entity' ? (['list', 'map'] as const) : (['list', 'gallery'] as const),
     syncUrl,
-    urlPrefix,
     initialView: initial.view,
   });
 

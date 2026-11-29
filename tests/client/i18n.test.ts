@@ -137,6 +137,7 @@ describe('facetValueLabel: language_ss', () => {
   it("uses the authority's English title where CLDR differs", () => {
     expect(facetValueLabel('language_ss', 'Mooré', 'en')).toBe('Mooré');
     expect(facetValueLabel('language_ss', 'Dioula', 'en')).toBe('Dyula');
+    expect(facetValueLabel('language_ss', 'Kabiyè', 'en')).toBe('Kabiyè');
     expect(facetValueLabel('language_ss', 'Dendi', 'en')).toBe('Dendi');
   });
 

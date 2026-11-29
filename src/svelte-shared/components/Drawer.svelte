@@ -78,13 +78,6 @@
   // Math.random() is fine — only needs to be unique within a page render.
   const titleId = `iwac-drawer-title-${Math.random().toString(36).slice(2, 9)}`;
 
-  function onBackdropKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onClose();
-    }
-  }
-
   function onWindowKeydown(e: KeyboardEvent): void {
     if (open && e.key === 'Escape') {
       e.preventDefault();
@@ -147,12 +140,9 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 {#if open}
-  <div
-    class="iwac-drawer-backdrop"
-    role="presentation"
-    onclick={onClose}
-    onkeydown={onBackdropKeydown}
-  ></div>
+  <!-- No keydown handler: the backdrop never holds focus, so none could
+       fire. Escape (window) and the close button are the keyboard paths. -->
+  <div class="iwac-drawer-backdrop" role="presentation" onclick={onClose}></div>
 
   <!-- tabindex="-1" so the panel itself can hold focus when it opens with
        nothing focusable inside it — a trap needs somewhere to put focus, or

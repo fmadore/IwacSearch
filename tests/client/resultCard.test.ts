@@ -555,6 +555,9 @@ describe('resultLanguageTag', () => {
     expect(resultLanguageTag(doc({ language_ss: ['Anglais'] }))).toBe('en');
     expect(resultLanguageTag(doc({ language_ss: ['Ewé'] }))).toBe('ee');
     expect(resultLanguageTag(doc({ language_ss: ['Kabyè'] }))).toBe('kbp');
+    // Both spellings the theme's ResourceLanguage table carries.
+    expect(resultLanguageTag(doc({ language_ss: ['Kabiyè'] }))).toBe('kbp');
+    expect(resultLanguageTag(doc({ language_ss: ['Dyula'] }))).toBe('dyu');
     expect(resultLanguageTag(doc({ language_ss: ['Dendi'] }))).toBe('ddn');
   });
 

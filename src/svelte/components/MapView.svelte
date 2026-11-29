@@ -24,6 +24,7 @@
     watchTheme,
     type MapLibreGlobal,
     type MapLibreMapLike,
+    type MapLibrePopupLike,
   } from '../lib/maplibreLoader';
   import { entityTypeLabel, useI18n } from '../lib/i18n';
   import { localizeSiteUrl } from '../lib/siteUrl';
@@ -44,6 +45,10 @@
   let lib: MapLibreGlobal | null = null;
   let styleReady = $state(false);
   let loadFailed = $state(false);
+  /** The open popup, closed when another opens or the docs it lists change. */
+  let popup: MapLibrePopupLike | null = null;
+  /** The collection the source holds: addSource seeds it, so the first data pass need not re-send it. */
+  let sourceData: unknown = null;
 
   const SOURCE_ID = 'iwac-entities';
   /** Above this zoom nothing clusters; a cluster that only splits past it is a stack. */
@@ -57,7 +62,8 @@
   /** One popup for every entity at a spot (mapPopup.ts decides the markup). */
   function openPopup(at: [number, number], points: MapPointProps[]): void {
     if (!lib || !map || points.length === 0) return;
-    new lib.Popup({ maxWidth: '320px', closeButton: true })
+    popup?.remove();
+    popup = new lib.Popup({ maxWidth: '320px', closeButton: true })
       .setLngLat(at)
       .setHTML(
         mapPopupHtml(points, {
@@ -155,9 +161,10 @@
 
         map.on('load', () => {
           if (cancelled || !map) return;
+          sourceData = featureCollection;
           map.addSource(SOURCE_ID, {
             type: 'geojson',
-            data: featureCollection,
+            data: sourceData,
             cluster: true,
             clusterMaxZoom: CLUSTER_MAX_ZOOM,
             clusterRadius: 42,
@@ -216,6 +223,10 @@
           // before the await: MapLibre deletes `features` from the event once
           // the handler returns, so reading it in `.then()` threw and the
           // click did nothing (3.25.0 and earlier).
+          //
+          // No reduced-motion branch here or in fitBounds below: MapLibre
+          // itself sets the duration to 0 under prefers-reduced-motion for any
+          // camera move not marked `essential`, and none of ours is.
           map.on('click', 'clusters', (e: unknown) => {
             const evt = e as {
               features?: Array<{
@@ -231,20 +242,26 @@
             if (!feature || !src) return;
             const center = feature.geometry.coordinates;
             const clusterId = feature.properties.cluster_id;
-            void src.getClusterExpansionZoom(clusterId).then(async (zoom) => {
-              if (zoom <= CLUSTER_MAX_ZOOM) {
-                map?.easeTo({ center, zoom });
-                return;
-              }
-              // Past clusterMaxZoom the cluster would only become a stack of
-              // dots at one spot: its members share coordinates. List them.
-              const leaves = await src.getClusterLeaves(clusterId, MAP_MAX_HITS, 0);
-              map?.easeTo({ center, zoom: Math.max(map.getZoom(), CLUSTER_MAX_ZOOM) });
-              openPopup(
-                center,
-                leaves.map((l) => l.properties),
-              );
-            });
+            void src
+              .getClusterExpansionZoom(clusterId)
+              .then(async (zoom) => {
+                if (zoom <= CLUSTER_MAX_ZOOM) {
+                  map?.easeTo({ center, zoom });
+                  return;
+                }
+                // Past clusterMaxZoom the cluster would only become a stack of
+                // dots at one spot: its members share coordinates. List them.
+                const leaves = await src.getClusterLeaves(clusterId, MAP_MAX_HITS, 0);
+                map?.easeTo({ center, zoom: Math.max(map.getZoom(), CLUSTER_MAX_ZOOM) });
+                openPopup(
+                  center,
+                  leaves.map((l) => l.properties),
+                );
+              })
+              .catch((err: unknown) => {
+                // A source replaced mid-lookup rejects: the click just does nothing.
+                console.warn('[iwac-search] cluster lookup failed', err);
+              });
           });
 
           // Point click → popup with the entity link. `features` holds every
@@ -283,6 +300,7 @@
       styleReady = false;
       map?.remove();
       map = null;
+      popup = null;
     };
   });
 
@@ -294,7 +312,13 @@
     if (!map || !styleReady) return;
     const src = map.getSource(SOURCE_ID) as { setData(data: unknown): void } | null;
     if (!src) return;
-    src.setData(fc);
+    if (fc !== sourceData) {
+      sourceData = fc;
+      src.setData(fc);
+      // Its entities may be gone from the new set.
+      popup?.remove();
+      popup = null;
+    }
     if (fc.features.length > 0) {
       let minLng = Infinity;
       let minLat = Infinity;

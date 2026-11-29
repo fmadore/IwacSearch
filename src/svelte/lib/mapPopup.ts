@@ -19,16 +19,6 @@ export interface MapPopupLabels {
 }
 
 /**
- * Popup markup for the entities at one spot on the map.
- *
- * One entity reads as it always did: its linked title over its type and
- * mention count. Several are the case clustering cannot resolve — entities
- * sharing identical coordinates stay one cluster up to `clusterMaxZoom` and
- * one stacked dot past it, where a click reaches only the top marker — so
- * they are listed together, most-mentioned first. Duplicates are dropped:
- * MapLibre can report one feature once per tile it straddles.
- */
-/**
  * Only an http(s) URL or a site-relative path becomes an href, as in
  * resultCard.ts and export.ts: escaping keeps a value from breaking out of
  * the attribute, not a `javascript:` scheme from running on click.
@@ -37,6 +27,18 @@ function isSafeHref(url: string | null | undefined): url is string {
   return typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url.trim());
 }
 
+/**
+ * Popup markup for the entities at one spot on the map.
+ *
+ * One entity reads as it always did: its linked title over its type and
+ * mention count. Several are the case clustering cannot resolve — entities
+ * sharing identical coordinates stay one cluster up to `clusterMaxZoom` and
+ * one stacked dot past it, where a click reaches only the top marker — so
+ * they are listed together, most-mentioned first. Duplicates are dropped:
+ * MapLibre can report one feature once per tile it straddles. A title is a
+ * record's own text, possibly Arabic: `dir="auto"` lays it out by its
+ * script, as the result cards do.
+ */
 export function mapPopupHtml(points: readonly MapPointProps[], labels: MapPopupLabels): string {
   const seen = new Set<string>();
   const unique = points.filter((p) => {
@@ -50,7 +52,7 @@ export function mapPopupHtml(points: readonly MapPointProps[], labels: MapPopupL
       ? `<a href="${escapeHtml(p.url)}">${escapeHtml(p.title)}</a>`
       : escapeHtml(p.title);
     return (
-      `<strong>${title}</strong>` +
+      `<strong dir="auto">${title}</strong>` +
       `<span>${escapeHtml(labels.typeLabel(p.entityType))} · ${escapeHtml(labels.mentions(p.frequency))}</span>`
     );
   };
