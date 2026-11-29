@@ -144,13 +144,6 @@
   color: var(--ink-strong, #05070c);
 }
 
-.iwac-header-suggest__icon {
-  flex-shrink: 0;
-  color: var(--primary, #18298d);
-  font-size: var(--text-base, 1.0625rem);
-  line-height: 1;
-}
-
 .iwac-header-suggest__title {
   flex: 1;
   min-width: 0;

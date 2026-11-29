@@ -87,7 +87,7 @@
               : t('copy_link')}
         </span>
       </button>
-      <span class="iwac-search__copylink-status" role="status">
+      <span class="iwac-sr-only" role="status">
         {copyLink.status === 'copied'
           ? t('link_copied')
           : copyLink.status === 'failed'
@@ -170,15 +170,6 @@
   .iwac-search__copylink.is-copied {
     border-color: var(--primary, #18298d);
     color: var(--primary-hover, #132278);
-  }
-  .iwac-search__copylink-status {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .iwac-search__copylink-icon {
     display: inline-flex;
