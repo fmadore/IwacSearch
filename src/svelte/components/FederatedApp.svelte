@@ -89,7 +89,7 @@
    */
   // svelte-ignore state_referenced_locally
   let focusTab = $state<TabId>(activeTab);
-  let counts = $state<Record<string, number | null>>({});
+  let counts = $state.raw<Record<string, number | null>>({});
   let countsReady = $state(false);
 
   // Filter handed off from a union-tab chip to a per-collection tab, for the
@@ -157,7 +157,7 @@
   // ── Union "All" tab ─────────────────────────────────────────────────
   const unionPerPage = tabs[0]?.bootstrap.results_per_page || 20;
 
-  let unionResponse = $state<IwacSearchResponse | null>(null);
+  let unionResponse = $state.raw<IwacSearchResponse | null>(null);
   let unionPage = $state(1);
   let unionLoading = $state(false);
   let unionError = $state<string | null>(null);

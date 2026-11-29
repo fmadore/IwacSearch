@@ -85,8 +85,8 @@
 
   const { locale, t } = useI18n();
 
-  let articles = $state<IwacHit[]>([]);
-  let entities = $state<EntitySuggestion[]>([]);
+  let articles = $state.raw<IwacHit[]>([]);
+  let entities = $state.raw<EntitySuggestion[]>([]);
   let highlightedIndex = $state(0);
   let suggestFailed = $state(false);
   // Between a keystroke and its answer there is nothing true to report yet:
