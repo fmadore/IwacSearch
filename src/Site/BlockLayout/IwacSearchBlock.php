@@ -160,7 +160,7 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
         // otherwise collide and break label binding / fail an a11y audit).
         $uid = ($block && $block->id())
             ? (string) $block->id()
-            : substr(bin2hex(random_bytes(4)), 0, 8);
+            : bin2hex(random_bytes(4));
 
         // One Typesense round trip per request, memoized inside the lookup —
         // Omeka calls form() once per block on the page plus once for the

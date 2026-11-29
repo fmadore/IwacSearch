@@ -8,6 +8,7 @@ use Laminas\Log\Logger as LaminasLogger;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LogLevel;
 use Stringable;
+use Throwable;
 
 /**
  * PSR-3 adapter over Laminas\Log\Logger. Avoids Omeka's bundled
@@ -46,7 +47,8 @@ final class OmekaPsrLogger extends AbstractLogger
     /**
      * PSR-3 placeholders: `{key}` becomes the context value when it is a
      * scalar or Stringable; anything else, and an unknown key, stays as
-     * written. Laminas does not do this, so a message logged as
+     * written. A Throwable is Stringable but stays in the context (PSR-3's
+     * `exception` key): its string form is the whole trace. Laminas does not do this, so a message logged as
      * "…: {message}" reached Omeka's log with the braces in it.
      *
      * @param array<array-key, mixed> $context
@@ -61,7 +63,7 @@ final class OmekaPsrLogger extends AbstractLogger
             if (is_bool($value)) {
                 $value = $value ? 'true' : 'false';
             }
-            if (is_scalar($value) || $value instanceof Stringable) {
+            if (is_scalar($value) || ($value instanceof Stringable && !$value instanceof Throwable)) {
                 $replace['{' . $key . '}'] = (string) $value;
             }
         }

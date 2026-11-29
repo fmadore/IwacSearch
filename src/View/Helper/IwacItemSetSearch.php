@@ -64,7 +64,10 @@ final class IwacItemSetSearch extends AbstractHelper
             // it is the snapshot every other visitor of the set shares.
             $initial = $this->renderer->render($bootstrap);
             $found = is_array($initial) && is_numeric($initial['found'] ?? null) ? (int) $initial['found'] : null;
-            if ($found === null) {
+            // Typesense down, or nothing indexed for the set (an authority
+            // set): covers() refuses that whatever core counts, so core's
+            // count query is not run for it.
+            if ($found === null || $found <= 0) {
                 return '';
             }
 

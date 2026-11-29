@@ -218,13 +218,17 @@ final class InitialResponseRendererTest extends TestCase
     public function testADrainedChangeMissesTheCachedSnapshot(): void
     {
         $pending = [7];
-        $renderer = $this->renderer([['results' => [self::page()]]], new MemorySnapshotCache(), hiddenIds: static function () use (&$pending): array {
-            return $pending;
-        });
-        $renderer->render(self::bootstrap());
-        $renderer->render(self::bootstrap());
+        $cache = new MemorySnapshotCache();
+        // One renderer per request, sharing the cache as APCu does.
+        $request = function () use ($cache, &$pending): InitialResponseRenderer {
+            return $this->renderer([['results' => [self::page()]]], $cache, hiddenIds: static function () use (&$pending): array {
+                return $pending;
+            });
+        };
+        $request()->render(self::bootstrap());
+        $request()->render(self::bootstrap());
         $pending = [];
-        $renderer->render(self::bootstrap());
+        $request()->render(self::bootstrap());
 
         self::assertCount(2, $this->sent->entries);
         self::assertSame('is_public:=true', $this->sent->entries[1]['searches'][0]['filter_by']);
@@ -233,14 +237,17 @@ final class InitialResponseRendererTest extends TestCase
     public function testAppliedChangesInvalidateAnOtherwiseIdenticalSsrSnapshot(): void
     {
         $version = 'before';
-        $renderer = $this->renderer([['results' => [self::page()]]], new MemorySnapshotCache(), static function () use (&$version): string {
-            return $version;
-        });
-        $renderer->render(self::bootstrap());
-        $renderer->render(self::bootstrap());
+        $cache = new MemorySnapshotCache();
+        $request = function () use ($cache, &$version): InitialResponseRenderer {
+            return $this->renderer([['results' => [self::page()]]], $cache, static function () use (&$version): string {
+                return $version;
+            });
+        };
+        $request()->render(self::bootstrap());
+        $request()->render(self::bootstrap());
         self::assertCount(1, $this->sent->entries);
         $version = 'after';
-        $renderer->render(self::bootstrap());
+        $request()->render(self::bootstrap());
         self::assertCount(2, $this->sent->entries);
         self::assertArrayNotHasKey('_epoch', $this->sent->entries[1]);
     }
@@ -496,16 +503,48 @@ final class InitialResponseRendererTest extends TestCase
     {
         $cache = new MemorySnapshotCache();
         $epoch = 'a';
-        $renderer = $this->renderer([['results' => [self::page(1)]], ['results' => [self::page(2)]]], $cache, static function () use (&$epoch): string {
-            return $epoch;
-        });
+        $request = function (int $page) use ($cache, &$epoch): InitialResponseRenderer {
+            return $this->renderer([['results' => [self::page($page)]]], $cache, static function () use (&$epoch): string {
+                return $epoch;
+            });
+        };
 
-        $renderer->render(self::bootstrap());
+        $request(1)->render(self::bootstrap());
         $epoch = 'b'; // a save was journaled
-        $after = $renderer->render(self::bootstrap());
+        $after = $request(2)->render(self::bootstrap());
 
         self::assertSame(2, self::found($after));
         self::assertCount(2, $this->sent->entries);
+    }
+
+    /**
+     * Several blocks on one page render through one renderer: the journal is
+     * read once for all of them, not once per block.
+     */
+    public function testTheJournalIsReadOncePerRequest(): void
+    {
+        $epochReads = 0;
+        $pendingReads = 0;
+        $renderer = $this->renderer(
+            [['results' => [self::page(1)]], ['results' => [self::page(2)]]],
+            new MemorySnapshotCache(),
+            static function () use (&$epochReads): string {
+                $epochReads++;
+                return 'epoch';
+            },
+            static function () use (&$pendingReads): array {
+                $pendingReads++;
+                return [7];
+            },
+        );
+
+        $renderer->render(self::bootstrap());
+        $renderer->render(self::bootstrap(['default_sort' => 'title_sort:asc']));
+
+        self::assertSame(1, $epochReads);
+        self::assertSame(1, $pendingReads);
+        self::assertCount(2, $this->sent->entries, 'two different surfaces, two searches');
+        self::assertSame('is_public:=true && id:!=[7]', $this->sent->entries[1]['searches'][0]['filter_by']);
     }
 
     public function testADisabledCacheSkipsTheEpochQueries(): void

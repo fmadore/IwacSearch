@@ -42,4 +42,13 @@ final class OmekaPsrLoggerTest extends TestCase
             OmekaPsrLogger::interpolate('ids {ids}, {missing}', ['ids' => [1, 2]]),
         );
     }
+
+    /** A Throwable is Stringable, but its string form is the whole trace. */
+    public function testAnExceptionStaysInTheContext(): void
+    {
+        self::assertSame(
+            'failed: {exception}',
+            OmekaPsrLogger::interpolate('failed: {exception}', ['exception' => new \RuntimeException('boom')]),
+        );
+    }
 }

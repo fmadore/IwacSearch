@@ -30,8 +30,8 @@ final class InitialResponseRendererFactory implements FactoryInterface
         ?array $options = null
     ): InitialResponseRenderer {
         $config = $container->get('Config')['iwac_search'] ?? [];
-        // 0 disables the cache entirely (and is what a dev instance wants
-        // while iterating on the schema or the mappers).
+        // 0 stores no snapshots (what a dev instance wants while iterating
+        // on the schema or the mappers); the outage breaker still works.
         $ttl = (int) ($config['ssr_cache']['ttl_seconds'] ?? 30);
 
         return new InitialResponseRenderer(

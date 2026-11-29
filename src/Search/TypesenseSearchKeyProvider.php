@@ -37,10 +37,14 @@ use Typesense\Client as TypesenseClient;
  *      $expiresInSeconds (default 1h).
  *
  * Production hardening: instead of caching the search-only key in Omeka
- * settings, mount it as a second Docker secret (e.g.
- * /run/secrets/typesense_search_key) and override
- * resolveSearchOnlyKey() to read from that path. Settings storage is
- * convenient for dev but the value is plaintext in the database.
+ * settings, mount it as a second Docker secret at $searchKeyFile
+ * (/run/secrets/typesense_search_key by default), which wins over the
+ * settings slot. Settings storage is convenient for dev but the value is
+ * plaintext in the database.
+ *
+ * The admin client is needed only to create the parent key, and to check a
+ * mounted one's scope once per memo lifetime; signing is local
+ * ({@see signScopedKey()}).
  */
 final class TypesenseSearchKeyProvider
 {
@@ -74,11 +78,12 @@ final class TypesenseSearchKeyProvider
 
     public function __construct(
         // Lazily-resolved, memoizing client factory (TypesenseClientLazy):
-        // construction is deferred to first use so any missing Docker secret
-        // / unreachable Typesense surfaces inside mintPublicScopedKey(),
-        // where SearchController::tokenAction can catch and return a clean
-        // JSON 503 (instead of a 500 HTML page from an exception escaping
-        // the Laminas dispatcher).
+        // construction is deferred to first use (bootstrapping the parent
+        // key, validating a mounted one) so any missing Docker secret /
+        // unreachable Typesense surfaces inside mintPublicScopedKey(), where
+        // SearchController::tokenAction can catch and return a clean JSON 503
+        // (instead of a 500 HTML page from an exception escaping the Laminas
+        // dispatcher). Never resolved when the parent key is cached.
         /** @var Closure(): TypesenseClient */
         private readonly Closure $clientFactory,
         private readonly SettingsInterface $settings,
@@ -155,7 +160,9 @@ final class TypesenseSearchKeyProvider
         }
         $expiresAt = time() + $expiresIn;
 
-        $scoped = ($this->clientFactory)()->keys->generateScopedSearchKey($parent, [
+        // Signed locally: the admin client (and so the admin secret) is not
+        // needed once the parent key is known.
+        $scoped = self::signScopedKey($parent, [
             'filter_by'      => $filterBy,
             ...PublicSearchPolicy::parameters(),
             // Per-request, not per-search, so it lives here rather than in
@@ -172,6 +179,32 @@ final class TypesenseSearchKeyProvider
             'host'       => $browserHost,
             'collection' => $collectionAlias,
         ];
+    }
+
+    /**
+     * A scoped search key: the parameters, signed with the parent key.
+     *
+     * Byte for byte what typesense-php's Keys::generateScopedSearchKey()
+     * returns (pinned by a test against the library): an HMAC-SHA256 that
+     * involves no request, so the client — whose construction reads the
+     * admin secret — was never needed for it. Without it, a missing or
+     * unreadable admin secret no longer stops a parent key that is already
+     * cached or mounted from signing keys.
+     *
+     * @param array<string, mixed> $parameters
+     * @throws \JsonException
+     */
+    public static function signScopedKey(string $parentKey, array $parameters): string
+    {
+        $paramStr = json_encode((object) $parameters, JSON_THROW_ON_ERROR);
+        $digest = base64_encode(hash_hmac(
+            'sha256',
+            mb_convert_encoding($paramStr, 'UTF-8', 'ISO-8859-1'),
+            mb_convert_encoding($parentKey, 'UTF-8', 'ISO-8859-1'),
+            true
+        ));
+        $raw = mb_convert_encoding($digest, 'ISO-8859-1', 'UTF-8') . substr($parentKey, 0, 4) . $paramStr;
+        return base64_encode(mb_convert_encoding($raw, 'UTF-8', 'ISO-8859-1'));
     }
 
     /**
@@ -355,12 +388,11 @@ final class TypesenseSearchKeyProvider
                 'collections' => $this->collectionScope,
             ]);
         } catch (Throwable $e) {
-            // Flatten the whole exception chain into the message so
-            // tokenAction's 503 JSON `detail` field exposes the root
-            // cause (e.g. Laminas wraps `ServiceNotCreatedException`
-            // around the real "secret file not readable" or
-            // "connection refused" error — surfacing only the wrapper
-            // forces ops to dig into log files that may not exist).
+            // Flatten the whole exception chain into the message so the
+            // line tokenAction logs names the root cause (e.g. Laminas
+            // wraps `ServiceNotCreatedException` around the real "secret
+            // file not readable" or "connection refused" error). The
+            // anonymous 503 body never carries it.
             throw new RuntimeException(
                 'Failed to bootstrap Typesense search-only key: ' . ExceptionMessage::chain($e),
                 0,

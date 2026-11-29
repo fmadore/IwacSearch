@@ -91,7 +91,7 @@ return [
                                     ],
                                 ],
                             ],
-                            // POST handler: /admin/iwac-search/maintenance/reindex
+                            // POST handler: /admin/iwac-search/maintenance/retry-changes
                             'maintenance-retry-changes' => [
                                 'type' => \Laminas\Router\Http\Literal::class,
                                 'options' => ['route' => '/maintenance/retry-changes', 'defaults' => [
@@ -251,7 +251,8 @@ return [
         // snapshot is public-only by construction — see Search\SnapshotCache.
         // Recorded writes, drained batches and promotions change the cache
         // key; the TTL is the backstop for changes the journal cannot see.
-        // Set to 0 to disable.
+        // Set to 0 to store no snapshots (the 20 s outage breaker, also in
+        // APCu, keeps working).
         'ssr_cache' => [
             'ttl_seconds' => 30,
         ],

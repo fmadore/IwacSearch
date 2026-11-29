@@ -13,8 +13,9 @@ use Typesense\Client as TypesenseClient;
  * Idempotent uploader for the French stopword set.
  *
  * Reads data/stopwords-fr.json and PUTs it as the "fr_default" stopword
- * set in Typesense. Public scoped keys carry `stopwords: fr_default` so
- * the public client cannot omit the filter.
+ * set in Typesense. Search requests name it (`stopwords: fr_default`: the
+ * client's queryPolicy() and the SSR renderer); it is not part of the
+ * scoped key, since it is search quality, not a privacy constraint.
  *
  * Idempotent: PUT /stopwords/{name} replaces the set. Safe to call on
  * every reindex; cheap enough to do so.
@@ -22,14 +23,14 @@ use Typesense\Client as TypesenseClient;
  * Separate from Reindexer because:
  *   - Stopwords are a Typesense-wide concept, not per-collection
  *   - Useful to invoke standalone (e.g. when rotating the word list
- *     without rebuilding 14K docs)
+ *     without a full rebuild)
  */
 final class StopwordsSync
 {
     /**
-     * Stopword set name. Public scoped keys and every search request
-     * reference this set by name (`stopwords: fr_default`), so keep it in
-     * sync with typesense.ts + InitialResponseRenderer.
+     * Stopword set name. Every search request references this set by name
+     * (`stopwords: fr_default`); check-schema-drift.js keeps queryPolicy.ts's
+     * STOPWORD_SET on the same name.
      */
     public const SET_NAME = 'fr_default';
 
