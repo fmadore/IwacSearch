@@ -1006,14 +1006,17 @@
    */
   .iwac-search__facets-inline {
     position: sticky;
-    top: var(--space-4, 1rem);
+    /* Below the theme's lg breakpoint its masthead stays pinned at full
+       height (it collapses only from 1024px, see the query below), so the
+       column parks under it rather than sliding beneath it. */
+    top: calc(var(--header-height, 133px) + var(--space-4, 1rem));
     align-self: start;
     /* The single scroll container for filters. Facet groups no longer
        scroll individually (see FacetGroup .iwac-facet__list), so this is
        the only scrollbar in the sidebar — and it only appears when the
        collapsed facet column is taller than the viewport. Thin + stable
        gutter keeps it from crowding the divider. */
-    max-height: calc(100vh - var(--space-8, 2rem));
+    max-height: calc(100vh - var(--header-height, 133px) - var(--space-8, 2rem));
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-gutter: stable;

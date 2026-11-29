@@ -675,12 +675,19 @@
   .iwac-fed__union:focus:not(:focus-visible) {
     outline: none;
   }
+  /* The ruled ledger of ResultsList: hairlines between rows, closed top and
+     bottom, and none of the theme's `ol li` spacing. */
   .iwac-fed__union-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
+    border-block-end: 1px solid var(--border-light, #e2e5e8);
+  }
+  .iwac-fed__union-list > li {
+    margin: 0;
+    border-block-start: 1px solid var(--border-light, #e2e5e8);
   }
   .iwac-fed__union-count,
   .iwac-fed__union-status {
