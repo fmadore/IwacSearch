@@ -6,13 +6,40 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+**Upgrade:** the entity schema becomes `iwac_index_v6` (content stays `iwac_v12`). Run a full reindex right after installing; it also rewrites dates, YouTube countries, bilingual titles and full-text bodies in the content index.
+
+### Added
+
+- Printing a search page prints the results without the filters, toolbar, pager or tabs. The module's stylesheets were linked for screens only, so nothing of the module was styled in print before (#138).
+- The site-wide header search box is tested in a real browser (suggestions, keyboard, navigation, Escape, screen-reader status, accessibility), and `npm run test:browser` builds its bundle. The `.mo` compiler has unit tests that read its output with an independent reader (#143).
+
 ### Changed
 
+- Searching the index of persons, places and organisations matches other spellings of transliterated names ("Cheikh" finds "Shaykh"), as content search already did: the entity collection now links the synonym set (#140).
+- Result datelines use the theme's condensed typeface, and the filter panel's heading uses a weight its font actually loads (#139).
+- With Typesense down, the Maintenance page loads after one timeout instead of up to six; with it up, it makes two fewer calls. Pages with several search blocks read the change journal once per request instead of once per block, and item-set pages skip core's item count when the index has nothing for the set (#141).
+- Search responses, map documents, facet value matches and typeahead suggestions are no longer wrapped in deep reactive proxies, which saves work on every search and map load (#141).
+- `npm run lint:pot` rejects a French translation that reorders plain `%s`/`%d` conversions (positional `%1$s` may still move), and `npm run lint:i18n` requires the French and English strings of a key to use the same `{var}` placeholders. ESLint and Prettier also check the root configuration files, `svelte-eslint-parser` is a declared dev dependency, the unused `tslib` is gone, and the theme-contract check also runs on pull requests that change `tokens.json` or the synced token guard (#143).
+- README, roadmap, code map, deployment checklist and the 3.27 operations notes match the current module; the README now says search lists keyword matches by default, with semantic results on request (#128).
 - The integration harness checks the Omeka S zip and the Typesense server tarball against pinned sha256 hashes and retries failed downloads, and the integration CI job runs on PHP 8.5, like production. Upgrading either download in `tests/integration/setup-local.sh` now means updating its hash there too (#142).
 - Compact and results-only search blocks no longer request facet counts they never display (#136).
 
 ### Fixed
 
+- YouTube videos filed in the Bénin, Burkina Faso or Togo YouTube sets get that country, even when their record names no country place (#140).
+- Incomplete or free-text dates no longer get a wrong day: "1990-00-00" sorts as 1 January 1990 instead of 30 November 1989, and "c. 1990", "1990?" or "1990/1995" get no exact date, where "c. 1990" used to get the day of the reindex (#140).
+- A record with both a French and an English title is indexed under its French title, however its values were re-saved; this applies to a record's own title and to the authorities it links (#140).
+- When a record has several full texts, a readable one is the one indexed, so "Full text available" and the indexed text agree. A newspaper typed without its accents still gets its country, and an authority with no public title no longer adds an empty value to the entity filters (#140).
+- Visitors still get a search key when the Typesense admin secret is missing, as long as the search-only parent key is cached or mounted: the key is signed locally, byte for byte as before (#141).
+- Setting `ssr_cache.ttl_seconds` to 0 no longer switches off the 20-second pause that spares page views the Typesense timeout during an outage (#141).
+- Buttons across the search interface (result-card filters, facet headings, chips, typeahead rows, export menu, "Clear" links) show their own hover style again instead of the theme's grey; hover text uses `--primary-hover`, and the empty state's "clear" button tints instead of filling solid (#134).
+- The "Sort by" and "Per page" menus show the theme's dropdown arrow again, "Per page" no longer stretches full width, and search boxes and facet checkboxes show one focus ring instead of two (#134).
+- On tablets (768–1023px) the filter column no longer slides under the sticky site header, and the "Everything" tab's combined list is ruled between results like the other lists (#138).
+- In Windows high-contrast mode the selected view, the highlighted suggestion and the year slider's track, selection and histogram stay visible (#139).
+- Arabic result titles, excerpts and map popup titles lay out right-to-left: they carry `dir="auto"` beside their `lang`, as the theme's item page does. Records whose language is written "Kabiyè" or "Dyula" get a language tag (#139).
+- Screen readers hear the active-filter count on the Filters button, and "Exporting…" on the Export button while an export runs (#139).
+- On a phone, the filter drawer is used from the first render, instead of the desktop facet panel being mounted and then swapped out. The entity map closes an open popup when the results change, no longer sends its data twice on load, and no longer leaves an unhandled error when a cluster click fails (#141).
+- A logged exception is no longer expanded into the message text when a log line names `{exception}` (#141).
 - Records dated on or before 1 January 1970 show their full date on the result card, carry a full `YYYY-MM-DD` in `<time datetime>` and keep the `DA` field in RIS export, instead of falling back to the year (#132).
 - A facet's value search also matches the label shown on each row, so "French" finds the Language value stored as "Français" on the English site. With a server-side value search, the loaded values whose label matches are kept beside its results (#137).
 - After you opt into (or out of) related documents, keyboard focus stays on the toggle once the new results arrive, instead of falling to the top of the page, on every search surface and on the Everything tab (#137).
@@ -27,6 +54,10 @@ Versions that were never published (tagged and released) are folded into the nex
 - A search block set to the Entity index ignores the value pickers the entity collection does not have, instead of failing every search; the block form still shows those pickers, and a save now drops them. A Custom block saved before a facet was retired no longer fails on its first interaction (#136).
 - The reindex job's flash message on the Maintenance page no longer drops the word "<timestamp>" from the collection name it describes, and the block form's "locked filter is too long" error is translated into French like the other locked-filter errors (#124).
 - The release zip no longer ships `playwright.config.ts`, and its leak check also catches `src/svelte-shared` (#142).
+
+### Removed
+
+- A two-word stopword that could never match, an unused client string, an unused view-mode option, an unreachable drawer handler and some dead style rules (#128).
 
 ## [3.29.4] - 2026-11-26
 
