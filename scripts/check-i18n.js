@@ -16,6 +16,12 @@
  * fall back to humanise() or the raw field name. Either way the failure looks
  * like a translation nobody got round to, not like a bug.
  *
+ * The same goes for the `{var}` tokens interpolate() fills: a translation
+ * that drops `{n}` silently loses the number, and one that misspells it
+ * (`{count}` for `{n}`) prints the braces to the reader. So every key's
+ * strings must name the same set of tokens in every locale (each may use a
+ * token more than once, and in any order).
+ *
  * Same class of drift as the sibling module's fr.po/fr.mo pair
  * (IwacVisualizations, scripts/check-i18n-mo.js): two hand-maintained halves
  * of one catalogue that can disagree with nothing to notice.
@@ -32,35 +38,29 @@
  * locales come from the `Locale` union itself, so adding either does not
  * require editing this file — a hand-maintained list is the thing that drifts.
  * `Partial<Record<Locale, ...>>` marks a table as deliberately incomplete
- * (COUNTRY_LABELS is French-only); those are exempted from parity and printed
- * so the exemption stays visible.
+ * (COUNTRY_LABELS is French-only); those are exempted from parity (keys and
+ * tokens alike) and printed so the exemption stays visible.
  *
- * Run: node scripts/check-i18n.js  (wired into `npm run lint`)
+ * Run: node scripts/check-i18n.js  (wired into `npm run lint`); the checks
+ * are exported for tests/client/checkI18n.test.ts.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const text = readFileSync(join(root, 'src/svelte/lib/i18n.ts'), 'utf8');
 
 // Format drift must fail loudly rather than pass on an empty set: a guard
 // that silently finds nothing is worse than no guard, because it reads green.
 const MIN_TABLES = 8;
-
-let failed = false;
-function fail(msg) {
-  failed = true;
-  console.error(`❌ ${msg}`);
-}
 
 /**
  * The locale union, read from `export type Locale = 'fr' | 'en';`.
  * Deriving it means a third locale immediately makes every table incomplete
  * until it is filled in, which is the correct default.
  */
-function parseLocales() {
+export function parseLocales(text) {
   const match = /export type Locale\s*=\s*([^;]+);/.exec(text);
   if (!match) throw new Error('i18n.ts: `export type Locale` not found — update this guard.');
   const locales = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
@@ -69,7 +69,7 @@ function parseLocales() {
 }
 
 /** The balanced `{ … }` object literal starting at or after `from`. */
-function objectLiteralAt(from) {
+function objectLiteralAt(text, from) {
   const open = text.indexOf('{', from);
   if (open < 0) return null;
   let depth = 0;
@@ -102,37 +102,52 @@ function objectLiteralAt(from) {
   return null;
 }
 
-/** Every `const NAME: [Partial<]Record<Locale, Record<string, string>>` table. */
-function parseTables() {
+/**
+ * Every `const NAME: [Partial<]Record<Locale, Record<string, string>>` table.
+ *
+ * @returns {{ tables: Array<{ name: string, partial: boolean, value: object }>, errors: string[] }}
+ */
+export function parseTables(text) {
   const declaration =
     /const (\w+):\s*(Partial<)?Record<\s*Locale\s*,\s*Record<\s*string\s*,\s*string\s*>\s*>/g;
   const tables = [];
+  const errors = [];
   let match;
   while ((match = declaration.exec(text)) !== null) {
-    const literal = objectLiteralAt(match.index + match[0].length);
+    const literal = objectLiteralAt(text, match.index + match[0].length);
     if (!literal) {
-      fail(`i18n.ts: could not read the object literal for ${match[1]}`);
+      errors.push(`i18n.ts: could not read the object literal for ${match[1]}`);
       continue;
     }
     let value;
     try {
       value = vm.runInNewContext(`(${literal})`, Object.create(null));
     } catch (err) {
-      fail(`i18n.ts: ${match[1]} is not a plain data literal (${err.message})`);
+      errors.push(`i18n.ts: ${match[1]} is not a plain data literal (${err.message})`);
       continue;
     }
     tables.push({ name: match[1], partial: Boolean(match[2]), value });
   }
-  return tables;
+  return { tables, errors };
 }
 
-try {
-  const locales = parseLocales();
-  const tables = parseTables();
+/** The `{var}` tokens interpolate() would fill in a string, sorted and deduplicated. */
+export function tokens(s) {
+  return [...new Set([...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
+}
 
-  if (tables.length < MIN_TABLES) {
-    fail(
-      `i18n.ts: found only ${tables.length} locale tables (expected at least ${MIN_TABLES}) — ` +
+/**
+ * Every parity problem in the i18n.ts source `text`.
+ *
+ * @returns {{ errors: string[], exempt: string[], tables: number, pairs: number, locales: string[] }}
+ */
+export function checkI18n(text, minTables = MIN_TABLES) {
+  const locales = parseLocales(text);
+  const { tables, errors } = parseTables(text);
+
+  if (tables.length < minTables) {
+    errors.push(
+      `i18n.ts: found only ${tables.length} locale tables (expected at least ${minTables}) — ` +
         'the declaration format probably changed; update this guard rather than lowering the floor.',
     );
   }
@@ -144,12 +159,14 @@ try {
     const present = locales.filter((locale) => value[locale]);
 
     if (!present.length) {
-      fail(`${name}: carries none of the declared locales (${locales.join(', ')})`);
+      errors.push(`${name}: carries none of the declared locales (${locales.join(', ')})`);
       continue;
     }
 
     for (const locale of present) {
-      if (!Object.keys(value[locale]).length) fail(`${name}.${locale}: parsed as an empty table`);
+      if (!Object.keys(value[locale]).length) {
+        errors.push(`${name}.${locale}: parsed as an empty table`);
+      }
     }
 
     if (partial) {
@@ -159,7 +176,7 @@ try {
 
     const missingLocale = locales.filter((locale) => !value[locale]);
     if (missingLocale.length) {
-      fail(`${name}: missing the ${missingLocale.join(', ')} table entirely`);
+      errors.push(`${name}: missing the ${missingLocale.join(', ')} table entirely`);
       continue;
     }
 
@@ -171,27 +188,48 @@ try {
       const missing = [...union].filter((key) => !own.has(key));
       if (missing.length) {
         const others = locales.filter((l) => l !== locale);
-        fail(
+        errors.push(
           `${name}.${locale} is missing ${missing.length} key(s) present in ` +
             `${others.join('/')}: ${missing.join(', ')}`,
         );
       }
     }
+
+    // Tokens, for the keys every locale carries (a missing key is reported above).
+    for (const key of union) {
+      if (!locales.every((locale) => key in value[locale])) continue;
+      const found = locales.map((locale) => [locale, tokens(value[locale][key])]);
+      const first = found[0][1].join();
+      if (found.some(([, list]) => list.join() !== first)) {
+        const detail = found
+          .map(([locale, list]) => `${locale} ${list.map((t) => `{${t}}`).join(' ') || 'none'}`)
+          .join(' vs ');
+        errors.push(`${name}.${key}: {var} tokens differ (${detail})`);
+      }
+    }
     pairs += union.size;
   }
 
-  if (exempt.length) {
-    console.log(`ℹ️  deliberately locale-specific (Partial<Record<…>>): ${exempt.join('; ')}`);
-  }
-
-  if (!failed) {
-    console.log(
-      `✅ i18n parity: ${tables.length} locale tables, ${pairs} keys present in all of ` +
-        `${locales.join('/')}`,
-    );
-  }
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err));
+  return { errors, exempt, tables: tables.length, pairs, locales };
 }
 
-process.exit(failed ? 1 : 0);
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  let result;
+  try {
+    result = checkI18n(readFileSync(join(root, 'src/svelte/lib/i18n.ts'), 'utf8'));
+  } catch (err) {
+    console.error(`❌ ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+  for (const error of result.errors) console.error(`❌ ${error}`);
+  if (result.exempt.length) {
+    console.log(
+      `ℹ️  deliberately locale-specific (Partial<Record<…>>): ${result.exempt.join('; ')}`,
+    );
+  }
+  if (result.errors.length) process.exit(1);
+  console.log(
+    `✅ i18n parity: ${result.tables} locale tables, ${result.pairs} keys present in all of ` +
+      `${result.locales.join('/')}, with the same {var} tokens`,
+  );
+}
