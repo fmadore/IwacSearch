@@ -27,7 +27,7 @@ live Omeka API (the Phase 0 parity spike):
 | OCR full text (`ocr_text`)                             | ✅                  | `bibo:content`                                            |
 | Display body (`abstract`)                              | ✅                  | AI summary → description → publication ToC excerpt        |
 | Publication ToC (`toc_txt`)                            | ✅                  | `dcterms:tableOfContents`                                 |
-| AI sentiment ×5 models × (centralité / polarité / subjectivité) | ✅         | `iwac:{model}*` (see below)                               |
+| AI sentiment ×6 models × (centralité / polarité / subjectivité) | ✅         | `iwac:{model}*` (see below)                               |
 | entities (persons / places / orgs / events / subjects) | ✅                  | `dcterms:subject` + `dcterms:spatial` linked resources    |
 | `is_public`                                            | ✅                  | `resource.is_public`                                      |
 | **semantic embedding**                                 | ✅ (Typesense-side) | generated in-process from title + OCR + ToC               |
@@ -265,7 +265,7 @@ reach `qwen3_8_27b_*`. Qwen's coverage is deliberately short: 12,098 of 12,251
 eligible articles. The 153 it never annotated were retired after four attempts,
 and they are not random — 145 failed on a null subjectivité beside a centralité,
 concentrated on low-centrality material — so Qwen's facets count fewer articles
-than the other four's, and that is correct.
+than those of a model that annotated the whole corpus, and that is correct.
 
 Watch the DeepSeek prefix: `iwac:deepseekV4Flash*` (no date) is a **retired
 preview run** that still holds ~11.5k annotations in Omeka. We read the `0731`
@@ -295,11 +295,11 @@ the next rename — `scripts/check-schema-drift.js` keeps the two in sync.
 
 Only the `gpt_5_6_luna_*` trio is offered in the facet UI. GPT-5.6 Luna holds
 that slot because it is the only one complete on all three properties (12,305
-articles; DeepSeek 0731 is ~489 subjectivity values short). The other four
+articles; DeepSeek 0731 is ~489 subjectivity values short). The other five
 models are indexed and facetable, but comparing models is a dataset job, not a
 search-sidebar one — and on centralité the Mistral family is a documented
 systematic outlier (`mistral-small-2603` runs κ 0.244–0.270 pairwise against
-0.511–0.725 for non-Mistral pairs), so an "N of 5 models agree" reading of the
+0.511–0.725 for non-Mistral pairs), so an "N of 6 models agree" reading of the
 sidebar would be misleading. `*_subjectivite` is the weakest of the three
 measures generally — inter-model κ as low as 0.093 in the v2 pilot — so treat it
 as weak evidence.
