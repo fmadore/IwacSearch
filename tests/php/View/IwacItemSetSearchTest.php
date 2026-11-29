@@ -244,6 +244,13 @@ final class IwacItemSetSearchTest extends TestCase
         self::assertSame([], $this->partials, 'nothing was mounted');
     }
 
+    public function testCoreIsNotCountedWhenTheIndexHoldsNothingForTheSet(): void
+    {
+        self::assertSame('', $this->search(self::found(0), 244), 'an authority set');
+        self::assertSame('', $this->search(new RuntimeException('connection refused'), 25), 'Typesense down');
+        self::assertSame([], $this->apiCalls, 'covers() refuses these whatever core counts');
+    }
+
     public function testWithoutARendererOrAnItemSetIdNothingIsAsked(): void
     {
         $asked = false;
