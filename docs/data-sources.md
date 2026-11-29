@@ -64,6 +64,11 @@ Added in v12 (schema `iwac_v12`):
 | --------------------- | ------------------------------------------------------------------------- |
 | `claude_haiku_5_5_*`  | `iwac:claudeHaiku55*` — the sixth annotator; indexed, not surfaced        |
 
+Changed in entity schema `iwac_index_v6` (content stays `iwac_v12`): the entity
+collection links the global `iwac_synonyms` set as the content collection
+does, so a transliteration variant finds an authority catalogued under another
+spelling. No field changes.
+
 Added in v11 (schema `iwac_v11`, entity schema `iwac_index_v5`):
 
 | Search field  | Source / behavior                                                                                         |
