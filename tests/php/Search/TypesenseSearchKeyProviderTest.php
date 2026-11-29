@@ -9,6 +9,7 @@ use IwacSearch\Search\ValidatedKeyMemo;
 use IwacSearch\Tests\Support\CallLog;
 use IwacSearch\Tests\Support\CountingLock;
 use IwacSearch\Tests\Support\FakeSettings;
+use IwacSearch\Tests\Support\RecordingKeyMinter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -30,7 +31,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
     /** Schemas passed to keys->create(), in order. */
     private CallLog $created;
 
-    /** generateScopedSearchKey() calls: ['key' => parent, 'params' => …]. */
+    /** Minted keys, read back: ['key' => scoped key, 'prefix' => parent prefix, 'params' => …]. */
     private CallLog $signed;
 
     /** keys->retrieve() calls — the admin listing a mounted secret is validated against. */
@@ -52,7 +53,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         ?\Closure $mintLock = null,
         ?\Closure $freshSetting = null,
         ?\Closure $pendingIds = null,
-    ): TypesenseSearchKeyProvider {
+    ): RecordingKeyMinter {
         $client = (new \ReflectionClass(TypesenseClient::class))->newInstanceWithoutConstructor();
         $client->keys = new class ($this->created, $this->signed, $this->listed) extends Keys {
             public function __construct(private CallLog $created, private CallLog $signed, private CallLog $listed)
@@ -83,12 +84,11 @@ final class TypesenseSearchKeyProviderTest extends TestCase
             /** @param array<string, mixed> $parameters */
             public function generateScopedSearchKey(string $key, array $parameters): string
             {
-                $this->signed->record(['key' => $key, 'params' => $parameters]);
-                return 'scoped(' . $key . ')';
+                throw new \LogicException('scoped keys are signed without the admin client');
             }
         };
 
-        return new TypesenseSearchKeyProvider(
+        return new RecordingKeyMinter(new TypesenseSearchKeyProvider(
             clientFactory:   static fn(): TypesenseClient => $client,
             settings:        $settings,
             searchKeyFile:   $searchKeyFile,
@@ -97,7 +97,27 @@ final class TypesenseSearchKeyProviderTest extends TestCase
             mintLock:        $mintLock,
             freshSetting:    $freshSetting,
             pendingIds:      $pendingIds,
-        );
+        ), $this->signed);
+    }
+
+    /**
+     * What typesense-php's own Keys::generateScopedSearchKey() returns for
+     * these inputs — the reference the local signer must match byte for byte.
+     *
+     * @param array<mixed> $parameters
+     */
+    private static function librarySigned(string $parent, array $parameters): string
+    {
+        $keys = (new \ReflectionClass(Keys::class))->newInstanceWithoutConstructor();
+        return $keys->generateScopedSearchKey($parent, $parameters);
+    }
+
+    /** The Nth minted key was signed by $parent, exactly as the library signs. */
+    private function assertSignedBy(string $parent, int $n = 0): void
+    {
+        $entry = $this->signed->entries[$n];
+        self::assertSame(substr($parent, 0, 4), $entry['prefix']);
+        self::assertSame(self::librarySigned($parent, $entry['params']), $entry['key']);
     }
 
     // ---- the constraints that make the key safe to hand to a browser ----
@@ -217,7 +237,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
 
         self::assertSame('iwac_index_current', $minted['collection']);
         self::assertSame('/search-api', $minted['host']);
-        self::assertSame('scoped(parent-key-1)', $minted['key']);
+        $this->assertSignedBy('parent-key-1');
     }
 
     /** S-18: the browser renews from a duration, never by comparing two clocks. */
@@ -247,9 +267,9 @@ final class TypesenseSearchKeyProviderTest extends TestCase
             },
         );
 
-        $minted = $provider->mintPublicScopedKey();
+        $provider->mintPublicScopedKey();
 
-        self::assertSame('scoped(parent-key-from-the-other-request)', $minted['key']);
+        $this->assertSignedBy('parent-key-from-the-other-request');
         self::assertSame(1, $depthDuringRead, 'the fresh read must happen under the lock');
         self::assertSame(0, $lock->depth, 'the lock is released');
         self::assertSame(0, $this->created->count(), 'no second parent key');
@@ -264,9 +284,65 @@ final class TypesenseSearchKeyProviderTest extends TestCase
             freshSetting: static fn(): ?string => null,
         );
 
-        self::assertSame('scoped(parent-key-1)', $provider->mintPublicScopedKey()['key']);
+        $provider->mintPublicScopedKey();
+        $this->assertSignedBy('parent-key-1');
         self::assertSame(1, $this->created->count());
         self::assertSame(0, $lock->depth);
+    }
+
+    // ---- signing ----
+
+    /**
+     * The local signer replaced the library call: for the same parent and
+     * parameters, the key must be the same bytes — the parameters Typesense
+     * enforces are read back out of it.
+     */
+    public function testTheLocalSignerMatchesTheLibraryByteForByte(): void
+    {
+        $cases = [
+            ['parent-key-1', [
+                'filter_by' => 'is_public:=true',
+                ...\IwacSearch\Search\PublicSearchPolicy::parameters(),
+                'limit_multi_searches' => TypesenseSearchKeyProvider::MAX_MULTI_SEARCHES,
+                'expires_at' => 1_900_000_000,
+            ]],
+            ['RN23GFr1s6jQ9kgSNg2O7fYcAUXU7127', [
+                'filter_by' => 'is_public:=true && id:!=[41,7]',
+                'exclude_fields' => 'ocr_text,toc_txt,embedding',
+                'expires_at' => 1_700_000_120,
+            ]],
+            // Slashes, non-ASCII text and an empty object, as the library encodes them.
+            ['abc', ['filter_by' => 'title:=`Côte d\'Ivoire/Bénin`']],
+            ['k', []],
+        ];
+        foreach ($cases as [$parent, $parameters]) {
+            self::assertSame(
+                self::librarySigned($parent, $parameters),
+                TypesenseSearchKeyProvider::signScopedKey($parent, $parameters)
+            );
+        }
+    }
+
+    /**
+     * Signing needs only the parent key. With one cached, a missing admin
+     * secret (the client factory throws) must not cost visitors their key.
+     */
+    public function testACachedParentSignsWithoutTheAdminClient(): void
+    {
+        $settings = new FakeSettings();
+        $this->provider($settings)->mintPublicScopedKey();
+        $provider = new RecordingKeyMinter(new TypesenseSearchKeyProvider(
+            clientFactory: static function (): TypesenseClient {
+                throw new RuntimeException('/run/secrets/typesense_api_key is not readable');
+            },
+            settings:      $settings,
+            searchKeyFile: '/nonexistent/typesense_search_key',
+        ), $this->signed);
+
+        $provider->mintPublicScopedKey();
+
+        $this->assertSignedBy('parent-key-1', 1);
+        self::assertSame('is_public:=true', $this->signed->entries[1]['params']['filter_by']);
     }
 
     // ---- parent key resolution ----
@@ -304,7 +380,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         }
 
         self::assertSame([], $this->created->entries, 'a mounted secret must not trigger a bootstrap');
-        self::assertSame('key-from-secret-file', $this->signed->entries[0]['key']);
+        $this->assertSignedBy('key-from-secret-file');
     }
 
     public function testAValidatedSecretIsNotReListedOnEveryMint(): void
@@ -341,7 +417,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
             unlink($file);
         }
 
-        self::assertSame('key-from-settings', $this->signed->entries[0]['key']);
+        $this->assertSignedBy('key-from-settings');
     }
 
     // ---- collection scope ----
@@ -351,7 +427,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         $settings = new FakeSettings(['iwac_search_typesense_search_key' => 'legacy-wide-key']);
         $this->provider($settings)->mintPublicScopedKey();
         self::assertSame(['^iwac_current$', '^iwac_index_current$'], $this->created->entries[0]['collections']);
-        self::assertSame('parent-key-1', $this->signed->entries[0]['key']);
+        $this->assertSignedBy('parent-key-1');
     }
 
     public function testConfiguredScopeIsPassedToTypesense(): void
@@ -376,7 +452,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
 
         self::assertCount(2, $this->created->entries);
         self::assertSame(['*'], $this->created->entries[0]['collections']);
-        self::assertSame('parent-key-2', $this->signed->entries[1]['key']);
+        $this->assertSignedBy('parent-key-2', 1);
     }
 
     /** Reverting the config finds the old key again — rollback needs no surgery. */
@@ -389,7 +465,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         $this->provider($settings, ['*'])->mintPublicScopedKey();
 
         self::assertCount(2, $this->created->entries, 'the reverted scope must hit its cached key');
-        self::assertSame('parent-key-1', $this->signed->entries[2]['key']);
+        $this->assertSignedBy('parent-key-1', 2);
     }
 
     /** Order is presentation, not meaning — reordering the list is not a new scope. */
