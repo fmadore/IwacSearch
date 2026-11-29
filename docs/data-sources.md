@@ -134,6 +134,13 @@ to embed the user's query.)
 class with keyset pagination, batch-loading each page's property values, item
 sets, and media thumbnail in one query each.
 
+A record's title — its own, and that of every authority it links to — is its
+public `dcterms:title`: the first French one, else the first untagged one, else
+the first in any language (lowest value id first; `OmekaSourceReader::preferredTitles`).
+A monolingual record keeps the title it always had; a bilingual authority keeps
+its French name however its values are re-saved, which the French facet label
+tables depend on.
+
 ### Entities — resolved by class, not string
 
 Content links entities through `dcterms:subject` and `dcterms:spatial` as

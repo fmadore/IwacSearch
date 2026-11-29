@@ -24,7 +24,7 @@ use Omeka\Entity\Item;
  *
  * Omeka schema touched (read-only):
  *   resource(id, title, is_public, resource_type, resource_class_id)
- *   value(resource_id, property_id, value, uri, value_resource_id)
+ *   value(resource_id, property_id, value, uri, value_resource_id, lang, is_public)
  *   property(id, vocabulary_id, local_name) · vocabulary(id, prefix)
  *   item_item_set(item_id, item_set_id) · media(item_id, storage_id, …)
  *
@@ -41,6 +41,18 @@ final class OmekaSourceReader
 {
     /** Items read per keyset page. */
     private const PAGE = 500;
+    /** Resources whose titles one query reads. */
+    private const TITLE_CHUNK = 1000;
+
+    /**
+     * Every public `dcterms:title` of a set of resources, for
+     * {@see preferredTitles()} to choose from: one indexed scan per page,
+     * where a correlated subquery used to run once per linked value. Public
+     * so the selection can be tested on the very SQL that runs.
+     */
+    public const TITLE_SQL = 'SELECT resource_id AS rid, value AS val, lang FROM `value`'
+        . ' WHERE resource_id IN (:ids) AND property_id = :title_id AND is_public = 1'
+        . ' ORDER BY resource_id ASC, id ASC';
     /** @var array<int, string>|null */
     private ?array $propertyTerms = null;
 
@@ -108,11 +120,12 @@ final class OmekaSourceReader
             $lastId = (int) end($ids);
 
             $valuesByItem = $this->loadValues($ids, array_values(array_unique([...$terms, 'dcterms:title'])));
+            $titles = $this->loadTitles($ids);
             $sets = $this->loadItemSets($ids);
             $thumbs = $withThumbnail ? $this->mediaThumbnails($ids) : [];
 
             foreach ($rows as $r) {
-                yield $this->record($r, $valuesByItem, $sets, $thumbs);
+                yield $this->record($r, $valuesByItem, $titles, $sets, $thumbs);
             }
         }
     }
@@ -148,23 +161,27 @@ final class OmekaSourceReader
 
         $found = array_values(array_map(static fn(array $r): int => (int) $r['id'], $rows));
         $valuesByItem = $this->loadValues($found, array_values(array_unique([...$terms, 'dcterms:title'])));
+        $titles = $this->loadTitles($found);
         $sets = $this->loadItemSets($found);
         $thumbs = $this->mediaThumbnails($found);
 
         $out = [];
         foreach ($rows as $r) {
-            $out[(int) $r['id']] = $this->record($r, $valuesByItem, $sets, $thumbs);
+            $out[(int) $r['id']] = $this->record($r, $valuesByItem, $titles, $sets, $thumbs);
         }
         return $out;
     }
 
     /**
      * One resource row plus its values, sets and thumbnail, in the shape
-     * streamDocs() and loadResources() both return. The value object is built
-     * once and serves both the public title and the mapper.
+     * streamDocs() and loadResources() both return. The title is chosen by
+     * the rule a linked target's is ({@see preferredTitles()}), so an
+     * authority's own entity card and the facet values that point at it name
+     * it identically.
      *
      * @param  array<string, mixed> $row
      * @param  array<int, array<string, list<array{vrid:?int,value:?string,uri:?string,title:?string,vpub:bool}>>> $valuesByItem
+     * @param  array<int, string>    $titles
      * @param  array<int, list<int>> $sets
      * @param  array<int, string>    $thumbs
      * @return array{
@@ -173,14 +190,14 @@ final class OmekaSourceReader
      *     thumbnail: ?string
      * }
      */
-    private function record(array $row, array $valuesByItem, array $sets, array $thumbs): array
+    private function record(array $row, array $valuesByItem, array $titles, array $sets, array $thumbs): array
     {
         $id = (int) $row['id'];
         $values = PropertyValues::fromRows($valuesByItem[$id] ?? []);
         return [
             'item' => [
                 'id'        => $id,
-                'title'     => $values->publicMetadata()->firstDisplay('dcterms:title'),
+                'title'     => $titles[$id] ?? '',
                 'is_public' => (bool) $row['is_public'],
                 'class'     => (int) $row['resource_class_id'],
                 // Some fields are AI-generated only on a given template (the
@@ -213,39 +230,121 @@ final class OmekaSourceReader
             return [];
         }
 
+        $propertyTerms = $this->propertyTerms();
+        $propertyIds = array_keys(array_intersect($propertyTerms, $terms));
+        if ($propertyIds === []) {
+            return [];
+        }
+        $sql = 'SELECT v.resource_id AS rid, v.property_id AS pid,'
+            . ' v.value_resource_id AS vrid, v.value AS val, v.uri AS turi,'
+            . ' (v.is_public = 1 AND (v.value_resource_id IS NULL OR t.is_public = 1)) AS vpub'
+            . ' FROM `value` v LEFT JOIN resource t ON v.value_resource_id = t.id'
+            . ' WHERE v.resource_id IN (:ids) AND v.property_id IN (:properties)'
+            . ' ORDER BY v.resource_id ASC, v.id ASC';
+        $params = ['ids' => $ids, 'properties' => $propertyIds];
+        $types = ['ids' => Connection::PARAM_INT_ARRAY, 'properties' => Connection::PARAM_INT_ARRAY];
+
+        $rows = $this->connection->executeQuery($sql, $params, $types)->fetchAllAssociative();
+        $targets = [];
+        foreach ($rows as $row) {
+            if ($row['vrid'] !== null) {
+                $targets[(int) $row['vrid']] = true;
+            }
+        }
+        // Linked targets' titles in one grouped read, not a subquery per row.
+        $titles = $this->loadTitles(array_keys($targets));
+
+        $out = [];
+        foreach ($rows as $row) {
+            $vrid = $row['vrid'] !== null ? (int) $row['vrid'] : null;
+            $out[(int) $row['rid']][$propertyTerms[(int) $row['pid']]][] = [
+                'vrid'  => $vrid,
+                'value' => $row['val'] !== null ? (string) $row['val'] : null,
+                'uri'   => $row['turi'] !== null ? (string) $row['turi'] : null,
+                'title' => $vrid !== null ? ($titles[$vrid] ?? null) : null,
+                'vpub'  => (bool) $row['vpub'],
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * The display title of each resource: its public `dcterms:title`, chosen
+     * by {@see preferredTitles()}. A resource with none is absent.
+     *
+     * @param  list<int> $ids
+     * @return array<int, string>
+     */
+    private function loadTitles(array $ids): array
+    {
+        $titleId = array_search('dcterms:title', $this->propertyTerms(), true);
+        if ($ids === [] || $titleId === false) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($ids, self::TITLE_CHUNK) as $chunk) {
+            $rows = $this->connection->executeQuery(
+                self::TITLE_SQL,
+                ['ids' => $chunk, 'title_id' => $titleId],
+                ['ids' => Connection::PARAM_INT_ARRAY],
+            )->fetchAllAssociative();
+            $out += self::preferredTitles($rows);
+        }
+        return $out;
+    }
+
+    /**
+     * Which title names a resource that has several. A bilingual authority
+     * carries, say, "Union islamique" (fr) and "Islamic Union" (en): the
+     * first French title wins, else the first untagged one, else the first of
+     * any language — "first" meaning lowest value id, the order of
+     * {@see TITLE_SQL}. A record with one title, or titles all in one
+     * language, keeps the lowest-id title it always had. A bilingual one no
+     * longer changes name when its French title is re-saved (which gives that
+     * value a new, higher id), so the French label tables keep matching.
+     * Blank values never win.
+     *
+     * @param  iterable<array<string, mixed>> $rows rid, val, lang — in value-id order
+     * @return array<int, string> resource id → title
+     */
+    public static function preferredTitles(iterable $rows): array
+    {
+        $rank = [];
+        $out = [];
+        foreach ($rows as $row) {
+            $title = trim((string) ($row['val'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $lang = strtolower(trim((string) ($row['lang'] ?? '')));
+            $r = match (true) {
+                $lang === 'fr', str_starts_with($lang, 'fr-'), str_starts_with($lang, 'fr_') => 0,
+                $lang === '' => 1,
+                default => 2,
+            };
+            $rid = (int) $row['rid'];
+            if (!isset($rank[$rid]) || $r < $rank[$rid]) {
+                $rank[$rid] = $r;
+                $out[$rid] = $title;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Property id → term ("dcterms:title"), read once per reader.
+     *
+     * @return array<int, string>
+     */
+    private function propertyTerms(): array
+    {
         if ($this->propertyTerms === null) {
             $this->propertyTerms = [];
             foreach ($this->connection->executeQuery("SELECT p.id, CONCAT(vo.prefix, ':', p.local_name) AS term FROM property p JOIN vocabulary vo ON p.vocabulary_id = vo.id")->fetchAllAssociative() as $property) {
                 $this->propertyTerms[(int) $property['id']] = (string) $property['term'];
             }
         }
-        $propertyIds = array_keys(array_intersect($this->propertyTerms, $terms));
-        if ($propertyIds === []) {
-            return [];
-        }
-        $titleId = array_search('dcterms:title', $this->propertyTerms, true);
-        $sql = 'SELECT v.resource_id AS rid, v.property_id AS pid,'
-            . ' v.value_resource_id AS vrid, v.value AS val, v.uri AS turi,'
-            . ' (v.is_public = 1 AND (v.value_resource_id IS NULL OR t.is_public = 1)) AS vpub,'
-            . ' (SELECT tv.value FROM `value` tv WHERE tv.resource_id = t.id AND tv.property_id = :title_id AND tv.is_public = 1 ORDER BY tv.id LIMIT 1) AS ttitle'
-            . ' FROM `value` v LEFT JOIN resource t ON v.value_resource_id = t.id'
-            . ' WHERE v.resource_id IN (:ids) AND v.property_id IN (:properties)'
-            . ' ORDER BY v.resource_id ASC, v.id ASC';
-        $params = ['ids' => $ids, 'properties' => $propertyIds, 'title_id' => $titleId === false ? 0 : $titleId];
-        $types = ['ids' => Connection::PARAM_INT_ARRAY, 'properties' => Connection::PARAM_INT_ARRAY];
-
-        $out = [];
-        foreach ($this->connection->executeQuery($sql, $params, $types)->fetchAllAssociative() as $row) {
-            $rid = (int) $row['rid'];
-            $out[$rid][$this->propertyTerms[(int) $row['pid']]][] = [
-                'vrid'  => $row['vrid'] !== null ? (int) $row['vrid'] : null,
-                'value' => $row['val'] !== null ? (string) $row['val'] : null,
-                'uri'   => $row['turi'] !== null ? (string) $row['turi'] : null,
-                'title' => $row['ttitle'] !== null ? (string) $row['ttitle'] : null,
-                'vpub'  => (bool) $row['vpub'],
-            ];
-        }
-        return $out;
+        return $this->propertyTerms;
     }
 
     /**
