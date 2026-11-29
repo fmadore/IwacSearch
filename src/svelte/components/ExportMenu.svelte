@@ -106,7 +106,7 @@
     class="iwac-export__trigger iwac-quiet-btn"
     aria-expanded={open}
     aria-controls={open ? menuId : undefined}
-    aria-label={t('export_results')}
+    aria-label={busy ? t('exporting') : t('export_results')}
     disabled={busy}
     onclick={() => (open = !open)}
   >

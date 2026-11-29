@@ -257,9 +257,9 @@
   {#if cardData.titleMarkup}
     <!-- sanitizeHighlight escaped everything but literal mark tags -->
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-    <a href={cardData.itemUrl} lang={cardData.langTag}>{@html cardData.titleMarkup}</a>
+    <a href={cardData.itemUrl} lang={cardData.langTag} dir="auto">{@html cardData.titleMarkup}</a>
   {:else}
-    <a href={cardData.itemUrl} lang={cardData.langTag}>{cardData.title}</a>
+    <a href={cardData.itemUrl} lang={cardData.langTag} dir="auto">{cardData.title}</a>
   {/if}
 {/snippet}
 
@@ -438,13 +438,17 @@
 
         {#if cardData.snippet}
           <!-- cardData.snippet was HTML-escaped client-side; only literal mark tags survive -->
-          <p class="iwac-card__snippet" lang={cardData.langTag}>
+          <p class="iwac-card__snippet" lang={cardData.langTag} dir="auto">
             {@render aiMark()}
             <!-- eslint-disable-next-line svelte/no-at-html-tags -->
             {@html cardData.snippet}
           </p>
         {:else if cardData.abstract}
-          <p class="iwac-card__snippet iwac-card__snippet--abstract" lang={cardData.langTag}>
+          <p
+            class="iwac-card__snippet iwac-card__snippet--abstract"
+            lang={cardData.langTag}
+            dir="auto"
+          >
             {@render aiMark()}{cardData.abstract}
           </p>
         {/if}

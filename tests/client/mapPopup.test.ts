@@ -28,7 +28,7 @@ describe('mapPopupHtml', () => {
   it('renders one entity as a linked title over its type and mentions', () => {
     const html = mapPopupHtml([point(1, 'Bobo-Dioulasso', 12)], labels);
     expect(html).toBe(
-      '<div class="iwac-map__popup"><strong><a href="/item/1">Bobo-Dioulasso</a></strong>' +
+      '<div class="iwac-map__popup"><strong dir="auto"><a href="/item/1">Bobo-Dioulasso</a></strong>' +
         '<span>Places · 12 mentions</span></div>',
     );
   });
@@ -62,7 +62,7 @@ describe('mapPopupHtml', () => {
       [point(1, '<b>X</b> & co', 1, ''), point(2, 'Y', 2, '/a?b="c"')],
       labels,
     );
-    expect(html).toContain('<strong>&lt;b&gt;X&lt;/b&gt; &amp; co</strong>');
+    expect(html).toContain('<strong dir="auto">&lt;b&gt;X&lt;/b&gt; &amp; co</strong>');
     expect(html).toContain('href="/a?b=&quot;c&quot;"');
   });
 
