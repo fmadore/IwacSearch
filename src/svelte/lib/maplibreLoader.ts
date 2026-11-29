@@ -123,6 +123,7 @@ export interface MapLibrePopupLike {
   setLngLat(lngLat: [number, number]): MapLibrePopupLike;
   setHTML(html: string): MapLibrePopupLike;
   addTo(map: MapLibreMapLike): MapLibrePopupLike;
+  remove(): MapLibrePopupLike;
 }
 
 export interface MapLibreGlobal {
