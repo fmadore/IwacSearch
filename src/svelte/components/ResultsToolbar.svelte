@@ -300,10 +300,10 @@
         border-color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1)),
         color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
     }
-    .iwac-search__filters-trigger:hover {
+    .iwac-search__filters-trigger:hover:not(:disabled) {
       background: var(--surface, #fdfcfb);
       border-color: var(--primary, #18298d);
-      color: var(--primary, #18298d);
+      color: var(--primary-hover, #132278);
     }
     .iwac-search__filters-trigger:focus-visible {
       outline: var(--focus-outline, 2px solid #18298d);

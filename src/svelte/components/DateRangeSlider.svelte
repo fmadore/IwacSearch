@@ -388,7 +388,9 @@
     padding: 0;
     margin-inline-start: var(--space-2, 0.5rem);
   }
-  .iwac-daterange__reset:hover {
+  .iwac-daterange__reset:hover:not(:disabled) {
+    background: none;
+    color: var(--primary-hover, #132278);
     text-decoration: underline;
     text-underline-offset: 2px;
   }

@@ -78,7 +78,7 @@
     font-size: var(--text-sm, 0.9375rem);
     color: var(--ink-strong, #05070c);
   }
-  .iwac-chip:hover {
+  .iwac-chip:hover:not(:disabled) {
     background: color-mix(in oklab, var(--primary, #18298d) 10%, transparent);
     border-color: var(--primary, #18298d);
     color: var(--ink-strong, #05070c);

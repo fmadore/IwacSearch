@@ -431,7 +431,7 @@
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-facet__heading:hover {
+  .iwac-facet__heading:hover:not(:disabled) {
     color: var(--primary-hover, #132278);
     background: none;
   }
@@ -494,8 +494,10 @@
     appearance: none;
     display: none;
   }
+  /* box-shadow: the theme rings input[type=search]:focus-visible too. */
   .iwac-facet__search-input:focus {
     border-color: var(--primary, #18298d);
+    box-shadow: none;
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
   }
@@ -522,7 +524,7 @@
       color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1)),
       background var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-facet__search-clear:hover {
+  .iwac-facet__search-clear:hover:not(:disabled) {
     background: var(--surface-sunken, #f4f1ef);
     color: var(--ink, #13161c);
     transform: translateY(-50%);
@@ -618,6 +620,11 @@
     vertical-align: middle;
     cursor: pointer;
   }
+  /* The row draws the focus indicator; the theme's ring on the box itself
+     (input[type=checkbox]:focus-visible, 0,2,1) would be a second one. */
+  .iwac-facet__checkbox:focus-visible {
+    box-shadow: none;
+  }
   .iwac-facet__option .iwac-facet__checkbox::before {
     /* Suppress the pseudo-element used by the theme's custom checkbox. */
     content: none;
@@ -646,8 +653,9 @@
     padding: var(--space-1, 0.25rem) 0;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-facet__more:hover {
+  .iwac-facet__more:hover:not(:disabled) {
     background: none;
+    color: var(--primary-hover, #132278);
     text-decoration: underline;
     text-underline-offset: 2px;
   }

@@ -238,7 +238,7 @@
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-  .iwac-summary__clear:hover {
+  .iwac-summary__clear:hover:not(:disabled) {
     background: none;
     color: var(--primary-hover, #132278);
   }

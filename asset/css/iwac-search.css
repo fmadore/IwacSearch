@@ -282,6 +282,10 @@
  * on specificity. The copies did not: their primary hover never showed, and
  * Go turned filled-and-glowing under the pointer. Hover text is --primary-hover, the primary that clears
  * 4.5:1 on every ground; the border may stay --primary (non-text, 3:1).
+ * Every other module button does the same: its hover selector repeats the
+ * theme's `:not(:disabled)` guard, which with Svelte's scoping class makes
+ * (0,4,0) against the theme's (0,3,1), and the rule restates background and
+ * colour, which the theme's hover sets.
  */
 .iwac-search-block__root .iwac-quiet-btn {
   display: inline-flex;

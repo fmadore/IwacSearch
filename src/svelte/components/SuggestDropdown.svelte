@@ -446,9 +446,10 @@
     border-bottom: none;
   }
   .iwac-suggest__item--active,
-  .iwac-suggest__item:hover,
+  .iwac-suggest__item:hover:not(:disabled),
   .iwac-suggest__item:focus-visible {
     background: color-mix(in oklab, var(--primary, #18298d) 8%, var(--surface, #fdfcfb));
+    color: var(--ink-strong, #05070c);
   }
   /* --active is the aria-activedescendant highlight (focus stays in the
      input), so it keeps the tint alone. Real keyboard focus on the row gets a
@@ -498,9 +499,9 @@
     color: var(--muted, #66696e);
     cursor: pointer;
   }
-  .iwac-suggest__clear:hover,
+  .iwac-suggest__clear:hover:not(:disabled),
   .iwac-suggest__clear:focus-visible {
-    color: var(--primary, #18298d);
+    color: var(--primary-hover, #132278);
     background: transparent;
     text-decoration: underline;
   }

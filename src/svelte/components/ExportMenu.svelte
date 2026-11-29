@@ -224,9 +224,10 @@
   .iwac-export__item:last-of-type {
     border-bottom: none;
   }
-  .iwac-export__item:hover,
+  .iwac-export__item:hover:not(:disabled),
   .iwac-export__item:focus-visible {
     background: color-mix(in oklab, var(--primary, #18298d) 8%, var(--surface, #fdfcfb));
+    color: var(--ink-strong, #05070c);
   }
   .iwac-export__item:focus-visible {
     /* Inset: the menu is a clipped panel and these items run its full

@@ -742,7 +742,7 @@
     padding-block: 0.15rem;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-card__type--filter:hover {
+  .iwac-card__type--filter:hover:not(:disabled) {
     background: transparent;
     color: var(--ink-strong, #05070c);
   }
@@ -810,7 +810,7 @@
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-card__author:hover {
+  .iwac-card__author:hover:not(:disabled) {
     color: var(--primary-hover, #132278);
     background: none;
     text-decoration: underline;
@@ -903,7 +903,7 @@
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-card__cite-link:hover {
+  .iwac-card__cite-link:hover:not(:disabled) {
     color: var(--primary-hover, #132278);
     background: none;
     text-decoration: underline;
@@ -1103,7 +1103,7 @@
     box-shadow: none;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-card__chip--filter:hover {
+  .iwac-card__chip--filter:hover:not(:disabled) {
     background: transparent;
     color: var(--primary-hover, #132278);
     text-decoration: underline;

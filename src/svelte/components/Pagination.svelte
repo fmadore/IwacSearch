@@ -220,7 +220,7 @@
   .iwac-pager__nav:hover:not(:disabled) {
     background: var(--surface, #fdfcfb);
     border-color: var(--primary, #18298d);
-    color: var(--primary, #18298d);
+    color: var(--primary-hover, #132278);
   }
   .iwac-pager__page:focus-visible,
   .iwac-pager__nav:focus-visible {
@@ -309,8 +309,11 @@
     font-size: var(--text-sm, 0.9375rem);
     font-variant-numeric: tabular-nums;
   }
+  /* box-shadow: the theme's input:focus-visible ring (0,2,1) beat the base
+     rule's reset; the outline is the one indicator. */
   .iwac-pager__jump-input:focus {
     border-color: var(--primary, #18298d);
+    box-shadow: none;
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
   }
@@ -331,9 +334,13 @@
   .iwac-pager__size-select {
     margin: 0;
     box-sizing: border-box;
+    /* The theme's select rule sets `width: 100%`, the end padding and the
+       caret (a background-image): keep the last two, so only the start
+       padding and the background colour are set here. */
+    width: auto;
     height: var(--size-control-sm, 2.25rem);
-    padding-inline: var(--space-2, 0.5rem);
-    background: var(--surface, #fdfcfb);
+    padding-inline-start: var(--space-2, 0.5rem);
+    background-color: var(--surface, #fdfcfb);
     color: var(--ink, #13161c);
     border: 1px solid var(--border, #ced1d6);
     border-radius: var(--radius-md, 0);

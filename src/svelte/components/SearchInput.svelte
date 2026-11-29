@@ -194,8 +194,10 @@
   .iwac-input__field:hover {
     border-color: var(--border-strong, #aeb1b7);
   }
+  /* box-shadow: the theme rings input[type=search]:focus-visible too. */
   .iwac-input__field:focus {
     border-color: var(--primary, #18298d);
+    box-shadow: none;
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
   }
@@ -217,7 +219,7 @@
     cursor: pointer;
     border-radius: var(--radius-sm, 0);
   }
-  .iwac-input__clear:hover {
+  .iwac-input__clear:hover:not(:disabled) {
     background: var(--surface-sunken, #f4f1ef);
     color: var(--ink, #13161c);
   }

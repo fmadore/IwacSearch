@@ -299,8 +299,9 @@
     font-weight: 500;
     padding: 0;
   }
-  .iwac-facets__clear-all:hover {
+  .iwac-facets__clear-all:hover:not(:disabled) {
     background: none;
+    color: var(--primary-hover, #132278);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -371,7 +372,7 @@
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
-  .iwac-facets__group-heading:hover {
+  .iwac-facets__group-heading:hover:not(:disabled) {
     color: var(--primary-hover, #132278);
     background: none;
   }
