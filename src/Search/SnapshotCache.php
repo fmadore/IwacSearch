@@ -28,6 +28,10 @@ namespace IwacSearch\Search;
  * path, concurrency handling and its own eviction, to speed up a request that
  * already works. If APCu is absent the module simply pays the Typesense round
  * trip it pays today, which is the current behaviour and a fine floor.
+ *
+ * The outage breaker (markUnavailable()) needs only APCu, not a TTL: an
+ * instance that caches no snapshots (ttl 0) still spares every page view the
+ * Typesense timeout during an outage.
  */
 final class SnapshotCache implements SnapshotCacheInterface
 {
@@ -84,20 +88,24 @@ final class SnapshotCache implements SnapshotCacheInterface
 
     public function markUnavailable(int $seconds): void
     {
-        if ($this->enabled()) {
+        if (self::apcu()) {
             apcu_store(self::PREFIX . 'unavailable', true, max(1, $seconds));
         }
     }
 
     public function isUnavailable(): bool
     {
-        return $this->enabled() && apcu_fetch(self::PREFIX . 'unavailable') === true;
+        return self::apcu() && apcu_fetch(self::PREFIX . 'unavailable') === true;
     }
 
+    /** Whether snapshots are stored: APCu, and a TTL above 0. */
     public function enabled(): bool
     {
-        return $this->ttlSeconds > 0
-            && function_exists('apcu_enabled')
-            && apcu_enabled();
+        return $this->ttlSeconds > 0 && self::apcu();
+    }
+
+    private static function apcu(): bool
+    {
+        return function_exists('apcu_enabled') && apcu_enabled();
     }
 }
