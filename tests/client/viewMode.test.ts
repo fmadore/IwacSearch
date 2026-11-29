@@ -43,7 +43,6 @@ function make(opts: {
   return createViewMode({
     modes: opts.modes ?? CONTENT,
     syncUrl: opts.syncUrl ?? true,
-    urlPrefix: '',
     initialView: opts.initialView ?? null,
   });
 }
