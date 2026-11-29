@@ -65,6 +65,18 @@ final class InitialResponseRenderer
      */
     private const UNAVAILABLE_SECONDS = 20;
 
+    /**
+     * The journal reads, memoised for this instance's life: one request (the
+     * service is shared within the request's container, and PHP-FPM builds a
+     * container per request). A page with several blocks used to read the
+     * pending IDs and the change epoch once per block. Never across requests.
+     *
+     * @var list<int>|null
+     */
+    private ?array $hiddenMemo = null;
+    private bool $hiddenRead = false;
+    private ?string $versionMemo = null;
+
     public function __construct(
         // Lazily-resolved, memoizing client factory (TypesenseClientLazy) —
         // a missing secret / down Typesense surfaces inside render()'s
@@ -178,7 +190,7 @@ final class InitialResponseRenderer
         $cacheKey = null;
         if ($this->cache !== null && $this->cache->enabled()) {
             try {
-                $cacheBody = $this->cacheVersion === null ? $body : [...$body, '_epoch' => ($this->cacheVersion)()];
+                $cacheBody = $this->cacheVersion === null ? $body : [...$body, '_epoch' => $this->versionMemo ??= ($this->cacheVersion)()];
                 $cacheKey = $this->cache->key($cacheBody);
             } catch (Throwable) {
                 // Cache metadata must never take down the public page.
@@ -206,11 +218,22 @@ final class InitialResponseRenderer
     /**
      * The pending IDs to exclude, or null when the SSR must not run: more
      * pending than can be listed, or a journal that cannot be read (fail
-     * closed — the client's own key carries the exclusion).
+     * closed — the client's own key carries the exclusion). Read once per
+     * request, failure included.
      *
      * @return list<int>|null
      */
     private function hiddenIds(): ?array
+    {
+        if (!$this->hiddenRead) {
+            $this->hiddenMemo = $this->readHiddenIds();
+            $this->hiddenRead = true;
+        }
+        return $this->hiddenMemo;
+    }
+
+    /** @return list<int>|null */
+    private function readHiddenIds(): ?array
     {
         if ($this->hiddenIds === null) {
             return [];
