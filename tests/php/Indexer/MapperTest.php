@@ -460,8 +460,40 @@ final class MapperTest extends TestCase
         );
 
         self::assertTrue($doc['has_fulltext']);
-        // The FIRST non-empty value is the indexed body, regardless.
-        self::assertSame('restricted', $doc['ocr_text']);
+        // The readable value is the indexed body, so the flag and the text
+        // (and its word count) describe the same thing (#140).
+        self::assertSame('public', $doc['ocr_text']);
+        self::assertSame(1, $doc['nb_words']);
+    }
+
+    public function testWithNoPublicValueTheFirstRestrictedOneIsTheBody(): void
+    {
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['bibo:content' => [
+                ['value' => '  ', 'vpub' => true],
+                ['value' => 'first restricted', 'vpub' => false],
+                ['value' => 'second restricted', 'vpub' => false],
+            ]]),
+            null
+        );
+
+        self::assertFalse($doc['has_fulltext']);
+        self::assertSame('first restricted', $doc['ocr_text']);
+    }
+
+    public function testMalformedUtf8OcrGetsNoWordCount(): void
+    {
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['bibo:content' => [['value' => "bad \xC3\x28 bytes", 'vpub' => true]]]),
+            null
+        );
+
+        // preg_match_all() returns false here; the count must be absent, not false.
+        self::assertArrayNotHasKey('nb_words', $doc);
     }
 
     public function testAnAudiovisualTranscriptIsIndexedLikeAnyOtherFullText(): void

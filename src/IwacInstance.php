@@ -173,9 +173,10 @@ final class IwacInstance
      *
      * The keys are the FRENCH place headings and the values the facet
      * spelling, so this table is also where the two disagree: the place
-     * authority is `Nigéria`, the facet value is `Nigeria`. Both spellings
-     * are listed because a heading may be recatalogued either way; matching
-     * is lowercased but NOT accent-folded, so each form must be explicit.
+     * authority is `Nigéria`, the facet value is `Nigeria`. Matching is
+     * lowercased and accent-folded (CountryResolver::normalise()), so a
+     * heading recatalogued with or without its accent resolves either way;
+     * both spellings stay listed so the table reads as the record of both.
      *
      * @var array<string, string>
      */

@@ -203,6 +203,36 @@ final class CountryResolverTest extends TestCase
         self::assertSame(['Bénin'], $resolver->forNewspapers(['Crystal News']));
     }
 
+    public function testEveryKeyOfTheNewspaperTableStillResolvesToItsOwnCountry(): void
+    {
+        // Folding diacritics into the lookup key must not merge two titles
+        // of different countries, nor lose any title the table lists.
+        $map = json_decode((string) file_get_contents(self::MAP), true);
+        self::assertIsArray($map);
+        $resolver = $this->resolver();
+        $checked = 0;
+        foreach ($map as $newspaper => $country) {
+            if (!is_string($newspaper) || str_starts_with($newspaper, '_') || !is_string($country)) {
+                continue;
+            }
+            self::assertSame([$country], $resolver->forNewspapers([$newspaper]), $newspaper);
+            ++$checked;
+        }
+        self::assertGreaterThan(100, $checked);
+    }
+
+    public function testATitleTypedWithoutItsAccentsStillResolves(): void
+    {
+        $resolver = $this->resolver();
+        self::assertSame(["Côte d'Ivoire"], $resolver->forNewspapers(['Le Nouveau Reveil']));
+        self::assertSame(["Côte d'Ivoire"], $resolver->forNewspapers(['FRATERNITE MATIN']));
+        self::assertSame(['Bénin'], $resolver->forNewspapers(['24 heures au benin']));
+        // The returned value is the facet spelling, never the folded key.
+        self::assertSame(['Nigeria'], $resolver->forPlaces(['NIGERIA']));
+        self::assertSame(['Bénin'], $resolver->forPlaces(['benin']));
+        self::assertSame(["Côte d'Ivoire"], $resolver->forPlaces(["cote d\u{2019}ivoire"]));
+    }
+
     public function testACurlyApostropheMatchesTheStraightOne(): void
     {
         self::assertSame(['Burkina Faso'], $this->resolver()->forNewspapers(["Aujourd\u{2019}hui au Faso"]));

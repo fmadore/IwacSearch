@@ -201,7 +201,11 @@ final class EntityAuthority
             if ($e === null || !$e['is_public'] || $e['bucket'] === null) {
                 continue; // unknown target, or a "Notices d'autorité" (not a facet)
             }
-            $buckets[$e['bucket']][] = $e['title'];
+            // An authority with no public title still counts as linked (ids,
+            // aliases), but an empty string is no facet value.
+            if (trim($e['title']) !== '') {
+                $buckets[$e['bucket']][] = $e['title'];
+            }
             $entityIds[] = $id;
             foreach ($e['aliases'] as $alias) {
                 $aliases[] = $alias;

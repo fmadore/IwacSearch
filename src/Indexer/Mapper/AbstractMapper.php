@@ -431,33 +431,44 @@ abstract class AbstractMapper implements MapperInterface
      * without OCR get an honest `false`; references never call this, so
      * the field stays absent there (and the facet hidden).
      *
+     * One value is the body. With several, the first PUBLIC one wins over an
+     * earlier restricted one, so when the flag says the text is readable the
+     * indexed body (and its word count) is the text a visitor can open; with
+     * none public, the first value.
+     *
      * (lda_topic_label is dropped in the MySQL model — HF-only LDA.)
      *
      * @param array<string, mixed> $doc
      */
     protected function addBodyFields(array &$doc, PropertyValues $values): void
     {
-        $hasPublic = false;
-        $ocr = '';
+        $public = '';
+        $restricted = '';
         foreach ($values->rows('bibo:content') as $v) {
             $s = trim((string) ($v['value'] ?? ''));
             if ($s === '') {
                 continue;
             }
-            if ($ocr === '') {
-                $ocr = $s;
-            }
             if ($v['vpub'] ?? true) {
-                $hasPublic = true;
+                $public = $s;
+                break;
+            }
+            if ($restricted === '') {
+                $restricted = $s;
             }
         }
-        $doc['has_fulltext'] = $hasPublic;
+        $doc['has_fulltext'] = $public !== '';
+        $ocr = $public !== '' ? $public : $restricted;
         if ($ocr === '') {
             return;
         }
         $doc['ocr_text'] = $ocr;
-        // Unicode-aware word count (French accents stay inside words).
-        $doc['nb_words'] = preg_match_all('/[\p{L}\p{N}]+/u', $ocr);
+        // Unicode-aware word count (French accents stay inside words). False
+        // only on malformed UTF-8: then no count rather than a non-integer.
+        $words = preg_match_all('/[\p{L}\p{N}]+/u', $ocr);
+        if ($words !== false) {
+            $doc['nb_words'] = $words;
+        }
     }
 
     /**
