@@ -91,7 +91,7 @@ return [
                                     ],
                                 ],
                             ],
-                            // POST handler: /admin/iwac-search/maintenance/reindex
+                            // POST handler: /admin/iwac-search/maintenance/retry-changes
                             'maintenance-retry-changes' => [
                                 'type' => \Laminas\Router\Http\Literal::class,
                                 'options' => ['route' => '/maintenance/retry-changes', 'defaults' => [

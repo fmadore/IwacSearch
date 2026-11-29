@@ -145,7 +145,13 @@ final class CollectionOps
         return (int) $this->client()->collections[$collection]->retrieve()['num_documents'];
     }
 
-    /** @return array<string, mixed>|null */
+    /**
+     * One document, or null when absent. Only the integration suite reads
+     * documents back one at a time; production code uses documentsById().
+     *
+     * @internal
+     * @return array<string, mixed>|null
+     */
     public function document(string $collection, string $id): ?array
     {
         try {

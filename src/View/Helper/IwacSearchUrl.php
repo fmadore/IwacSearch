@@ -48,8 +48,9 @@ final class IwacSearchUrl extends AbstractHelper
             return $view->basePath('/search/everything');
         }
 
-        // Reuse the shared slug→locale heuristic so the /recherche vs /search
-        // choice stays consistent with the rest of the discovery surface.
+        // Reuse IwacLocale (the site's locale setting, else its slug) so the
+        // /recherche vs /search choice stays consistent with the rest of the
+        // discovery surface.
         $locale = 'fr';
         try {
             $locale = (string) $view->iwacLocale();

@@ -10,14 +10,14 @@ use Laminas\Form\Form;
 /**
  * Minimal form for the maintenance page.
  *
- * Carries only a CSRF token — the action (reindex vs. sync stopwords)
- * is determined by the route the form posts to, not by a hidden field.
- * Two route actions = two POST endpoints = no need to discriminate
- * inside the form payload.
+ * Carries only a CSRF token — the action (reindex, stopwords, synonyms,
+ * analytics, retry, cleanup) is determined by the route the form posts to,
+ * not by a hidden field: one POST endpoint per action, so nothing in the
+ * payload needs to discriminate.
  *
- * Both buttons on the page reuse the same form instance via the view
- * helper; the rendered <form> tags wrap each submit button so the CSRF
- * token gets a fresh nonce per render.
+ * The controller builds one instance per action and the page wraps each
+ * submit button in its own <form>; the reindex form also carries an
+ * `allow_shrink` checkbox, written in the view and read from the POST.
  *
  * @extends Form<array<string, mixed>>
  */

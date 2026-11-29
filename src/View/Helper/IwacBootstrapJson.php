@@ -12,9 +12,10 @@ use Laminas\View\Helper\AbstractHelper;
  *
  *   - JSON_UNESCAPED_SLASHES    keep `/path/segments/` legible
  *   - JSON_UNESCAPED_UNICODE    keep diacritics + Arabic readable on the wire
- *   - JSON_HEX_TAG              `<` becomes `<` so a stray `</script>`
- *                               in a string can't break out of the script tag
- *   - JSON_HEX_AMP              `&` becomes `&` (defence in depth)
+ *   - JSON_HEX_TAG              `<` / `>` become `\u003C` / `\u003E`, so a
+ *                               stray `</script>` in a string can't break
+ *                               out of the script tag
+ *   - JSON_HEX_AMP              `&` becomes `\u0026` (defence in depth)
  *   - JSON_HEX_APOS / HEX_QUOT  any quote characters can't bust out either
  *
  * The flag combination is the security-relevant part of the contract — once
