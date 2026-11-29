@@ -55,8 +55,8 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         ?\Closure $pendingIds = null,
     ): RecordingKeyMinter {
         $client = (new \ReflectionClass(TypesenseClient::class))->newInstanceWithoutConstructor();
-        $client->keys = new class ($this->created, $this->signed, $this->listed) extends Keys {
-            public function __construct(private CallLog $created, private CallLog $signed, private CallLog $listed)
+        $client->keys = new class ($this->created, $this->listed) extends Keys {
+            public function __construct(private CallLog $created, private CallLog $listed)
             {
             }
 

@@ -59,7 +59,7 @@ parameters:
             identifier: nullsafe.neverNull
             paths:
                 - src/Controller/SearchController.php
-                - src/Site/BlockLayout/IwacSearchBlock.php
+                - src/Site/BlockLayout/BlockSettings.php
 
         # Test doubles of the view renderer. The module's API takes the
         # PhpRenderer that Omeka hands block layouts and view helpers, so a

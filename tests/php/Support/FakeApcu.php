@@ -20,7 +20,11 @@ final class FakeApcu
     /** @var array<string, mixed> */
     public static array $store = [];
 
-    /** TTLs passed to apcu_store(), by key. @var array<string, int> */
+    /**
+     * TTLs passed to apcu_store(), by key.
+     *
+     * @var array<string, int>
+     */
     public static array $ttls = [];
 
     public static function reset(bool $enabled): void
