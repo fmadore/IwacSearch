@@ -30,9 +30,10 @@
  * The Typesense round trips a page makes on load (the scoped key, then each
  * multi_search) are budgeted on their own, with no headroom. The first page of
  * results is server-rendered into the bootstrap, so what the client still
- * asks for on load is secondary — the year histogram on /search, the tab
- * counts on /search/everything — and one more is a reader waiting on the
- * search server for something the server could have rendered. The fixture
+ * asks for on load is secondary — the year histogram (the tab counts on
+ * /search/everything are read from the snapshot since 3.29.0) — and one more
+ * is a reader waiting on the search server for something the server could
+ * have rendered. The fixture
  * server answers them with empty pages, so those panels render empty here.
  *
  * SEO is not measured. A fixture's <head> is the harness's: the theme and

@@ -10,8 +10,10 @@ coverage/
 # The compiled client bundles (npm run build). A build product: the release
 # zip carries the copy release.yml builds from the tag.
 asset/dist/
-# Lighthouse reports and the measured baseline (scripts/check-lighthouse.js).
+# Lighthouse reports and the measured baseline (scripts/check-lighthouse.js),
+# and Playwright's traces; Playwright's HTML report (`npx playwright show-report`).
 test-results/
+playwright-report/
 
 # Editor / OS
 .idea/
