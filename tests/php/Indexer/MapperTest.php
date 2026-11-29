@@ -758,7 +758,7 @@ final class MapperTest extends TestCase
         );
         self::assertArrayNotHasKey('newspaper_ss', $doc);
 
-        // The spatial heading is the only country signal these carry.
+        // Its YouTube set (108260) and its place heading agree.
         self::assertSame(['Burkina Faso'], $doc['country_ss']);
         self::assertSame(2026, $doc['pub_year']);
         self::assertSame('https://www.youtube.com/watch?v=vtrJSbeZNsg', $doc['source_url']);
@@ -770,6 +770,42 @@ final class MapperTest extends TestCase
         // transcript, so without it the card would be a bare title.
         self::assertStringContainsString('Djama Bêog-Nêrê', $doc['abstract']);
         self::assertFalse($doc['has_fulltext']);
+    }
+
+    public function testAYoutubeVideoTakesItsCountryFromItsSetBeforeThePlaceHeading(): void
+    {
+        $values = self::youtubeVideo();
+        unset($values['dcterms:spatial']);
+        $mapper = $this->registry->get('audiovisual');
+
+        // No place heading at all: the Togo YouTube set is the signal.
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [110812]]),
+            self::values($values),
+            null
+        );
+        self::assertSame(['Togo'], $doc['country_ss']);
+
+        // The set outranks a heading naming another country...
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [2194]]),
+            self::values(self::youtubeVideo()),
+            null
+        );
+        self::assertSame(['Bénin'], $doc['country_ss']);
+
+        // ...and a publisher the newspaper table knows outranks the set.
+        $values = self::youtubeVideo();
+        $values['dcterms:publisher'] = [['value' => 'La Nation']];
+        $doc = self::doc(
+            $mapper,
+            self::item(['class' => IwacInstance::CLASS_AUDIOVISUAL, 'item_sets' => [110812]]),
+            self::values($values),
+            null
+        );
+        self::assertSame(['Bénin'], $doc['country_ss']);
     }
 
     public function testAYoutubeRecordKeepsItsPosterFrameButNotTheEmptyIiifManifest(): void

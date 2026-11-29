@@ -16,14 +16,17 @@ use RuntimeException;
  *   - Articles / publications: from the newspaper/publisher name
  *     (`dcterms:publisher`, a literal) via the ported country_mapper
  *     table in data/newspaper-countries.json.
- *   - References / documents / photographs: from membership in a per-country
- *     item set ({@see IwacInstance::COUNTRY_ITEM_SETS}) — those records carry
- *     no newspaper.
- *   - Audiovisual: from a place authority naming a country
- *     ({@see IwacInstance::COUNTRY_PLACE_NAMES}) — recordings have neither a
- *     newspaper nor a per-country set, so `dcterms:spatial` is all they have.
- *     Deliberately NOT applied to the press subsets, where an article merely
- *     *mentioning* a neighbouring country would acquire its flag.
+ *   - References / documents / photographs (and YouTube videos, below):
+ *     from membership in a per-country item set
+ *     ({@see IwacInstance::COUNTRY_ITEM_SETS}) — those records carry no
+ *     newspaper.
+ *   - Audiovisual: the publisher, then a per-country YouTube set, then a
+ *     place authority naming a country
+ *     ({@see IwacInstance::COUNTRY_PLACE_NAMES}) — the deposited recordings
+ *     have neither a known publisher nor a per-country set, so
+ *     `dcterms:spatial` is all they have. The place path is deliberately NOT
+ *     applied to the press subsets, where an article merely *mentioning* a
+ *     neighbouring country would acquire its flag.
  *
  * Output values are whatever the `country_ss` facet stores, so they match the
  * preset locked filters exactly — Typesense filter_by is accent- and

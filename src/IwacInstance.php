@@ -124,9 +124,10 @@ final class IwacInstance
 
     /**
      * Per-country item set → country name (accented display form), for the
-     * subsets that carry no newspaper: the "Références", "Documents divers"
-     * and "Photographies" set families. The families don't overlap, so one
-     * lookup serves them all.
+     * subsets that carry no newspaper: the "Références", "Documents divers",
+     * "Photographies" and YouTube set families. The families don't overlap,
+     * so one lookup serves them all. Audiovisual reads it after the publisher
+     * and before the place heading (see AudiovisualMapper).
      *
      * Names must match the `country_ss` facet value EXACTLY — Typesense
      * filter_by is accent- and case-sensitive, and the preset locked filters
@@ -153,6 +154,10 @@ final class IwacInstance
         2216 => "Côte d'Ivoire",
         2220 => 'Niger',
         2227 => 'Togo',
+        // YouTube videos (audiovisual, resource template 23)
+        2194 => 'Bénin',
+        108260 => 'Burkina Faso',
+        110812 => 'Togo',
     ];
 
     // ────────────────────────────────────────────────────────────────────

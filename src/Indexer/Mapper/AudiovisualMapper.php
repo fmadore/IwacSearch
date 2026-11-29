@@ -36,16 +36,21 @@ use IwacSearch\Indexer\PropertyValues;
  *     manifest resolves 200 with ZERO canvases. The thumbnail is real and is
  *     kept.
  *
- * Country needs its own fallback here. The deposited recordings carry a
- * producer rather than a newspaper ("Daarul Hadeethis Salafiyyah" for 44 of
- * the 47), Nigerian outlets are absent from the newspaper→country map, and the
- * topical sets they sit in ("Enregistrements audio", "Collection de sermons
- * islamiques sur vidéo") are not per-country either. Their `dcterms:spatial`
- * DOES name the country (45 of 47 under the "Nigéria" place authority), and so
- * does every YouTube record ("Burkina Faso"), so that is the signal we read.
- * Without it every recording indexed with no country_ss at all and the whole
- * /browse/nigeria scope came back empty, since per-country references are
- * excluded from country presets.
+ * Country needs its own fallbacks here, read in order:
+ *   1. the publisher, as for the press (a broadcaster already in
+ *      data/newspaper-countries.json wins);
+ *   2. a per-country YouTube set (2194 Bénin, 108260 Burkina Faso, 110812
+ *      Togo, in IwacInstance::COUNTRY_ITEM_SETS) — a video filed in one
+ *      gets that country even when it names no country place;
+ *   3. the place heading. The deposited recordings carry a producer rather
+ *      than a newspaper ("Daarul Hadeethis Salafiyyah" for 44 of the 47),
+ *      Nigerian outlets are absent from the newspaper→country map, and the
+ *      topical sets they sit in ("Enregistrements audio", "Collection de
+ *      sermons islamiques sur vidéo") are not per-country. Their
+ *      `dcterms:spatial` DOES name the country (45 of 47 under the "Nigéria"
+ *      place authority). Without it every recording indexed with no
+ *      country_ss at all and the whole /browse/nigeria scope came back empty,
+ *      since per-country references are excluded from country presets.
  */
 final class AudiovisualMapper extends AbstractMapper
 {
@@ -88,8 +93,11 @@ final class AudiovisualMapper extends AbstractMapper
         $this->maybeAdd($doc, 'source_url', $values->firstScalar('fabio:hasURL'));
 
         $this->addCommonFacets($doc, $values, 'channel_ss');
-        // Neither a newspaper nor a per-country set; the place heading is the
-        // remaining country signal (see the class docblock).
+        // No known publisher: the per-country YouTube set, then the place
+        // heading (see the class docblock).
+        if (!isset($doc['country_ss'])) {
+            $this->maybeAddList($doc, 'country_ss', $this->countries->forItemSets($item['item_sets']));
+        }
         if (!isset($doc['country_ss'])) {
             $this->maybeAddList(
                 $doc,

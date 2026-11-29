@@ -63,6 +63,15 @@ final class CountryResolverTest extends TestCase
         self::assertSame(['Togo'], $this->resolver()->forItemSets([2227]));
     }
 
+    public function testTheYoutubeSetsResolveToTheirCountry(): void
+    {
+        // The per-country YouTube sets audiovisual reads before the place
+        // heading (#140).
+        self::assertSame(['Bénin'], $this->resolver()->forItemSets([2194]));
+        self::assertSame(['Burkina Faso'], $this->resolver()->forItemSets([108260]));
+        self::assertSame(['Togo'], $this->resolver()->forItemSets([110812]));
+    }
+
     public function testPlaceHeadingsResolveForSubsetsWithNeitherSignal(): void
     {
         // Audiovisual carries a producer rather than a newspaper and sits in

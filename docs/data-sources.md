@@ -163,18 +163,19 @@ target's `dcterms:alternative`; `entity_ids` are the linked `o:id`s.
   from the HF `country_mapper`).
 - **references / documents** — from membership in a per-country item set
   (Références / Documents divers).
-- **audiovisual** — from a place heading naming a country (`dcterms:spatial`
-  against `IwacInstance::COUNTRY_PLACE_NAMES`). These have neither signal
-  above: the deposited recordings carry a producer ("Daarul Hadeethis
-  Salafiyyah" for 44 of the 47) rather than a newspaper and sit in topical
-  sets ("Enregistrements audio", "Collection de sermons islamiques sur
-  vidéo"), while the YouTube records carry a channel and sit in a per-platform
-  set (`108260 YouTube videos Burkina Faso`) — neither is a per-country set.
-  The place heading is reliable on both: every YouTube record names "Burkina
-  Faso", 45 of 47 recordings name "Nigéria".
+- **audiovisual** — the publisher first, then a per-country YouTube set,
+  then a place heading naming a country (`dcterms:spatial` against
+  `IwacInstance::COUNTRY_PLACE_NAMES`). The YouTube records carry a channel
+  and sit in their country's YouTube set (`2194` Bénin, `108260` Burkina
+  Faso, `110812` Togo — listed in `COUNTRY_ITEM_SETS` beside the other set
+  families). The deposited recordings have neither: they carry a producer
+  ("Daarul Hadeethis Salafiyyah" for 44 of the 47) rather than a newspaper and
+  sit in topical sets ("Enregistrements audio", "Collection de sermons
+  islamiques sur vidéo"), so the place heading is their signal — 45 of 47 name
+  "Nigéria".
   The publisher path still runs FIRST and wins when it resolves, which is how
   a Burkinabè broadcaster already in `newspaper-countries.json` (Radio Oméga,
-  Burkina Info) beats a place heading pointing elsewhere.
+  Burkina Info) beats a set or place heading pointing elsewhere.
 
 The place path is **audiovisual-only** on purpose. Press items routinely
 mention neighbouring countries in `dcterms:spatial`, and reading country from
