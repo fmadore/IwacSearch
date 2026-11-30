@@ -179,6 +179,20 @@ describe('fetching', () => {
     expect(options()).toHaveLength(3);
   });
 
+  it('says the suggestions are unavailable when the request fails, not "No matches"', async () => {
+    runSuggest.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { input } = mount();
+    await typeAndSettle(input, 'Ouaga');
+    const status = document.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('Suggestions indisponibles.');
+    // The "Search for…" row stays: the plain search still works.
+    expect(options()).toHaveLength(1);
+    // The next answer is a real one again.
+    runSuggest.mockResolvedValueOnce({ articles: [], entities: [] });
+    await typeAndSettle(input, 'zzzz');
+    expect(status.textContent).toBe('Aucune correspondance.');
+  });
+
   it('says nothing in its live region until the answer arrives', async () => {
     // "No matches" used to be written into the role=status line on every
     // keystroke, before the debounce had even sent the request, so a screen

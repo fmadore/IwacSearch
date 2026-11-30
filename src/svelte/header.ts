@@ -174,6 +174,13 @@ export class HeaderSearch {
   private request: AbortController | null = null;
   /** A close cancelled the fetch for the text in the box: its rows are not its answer. */
   private unanswered = false;
+  /**
+   * The suggestions for the current text failed (network, timeout, server).
+   * The status line then says the suggestions are unavailable rather than
+   * "No matches": a screen reader was told there was nothing to find when the
+   * request had only failed, and the plain submit still works either way.
+   */
+  private failed = false;
 
   constructor(
     private readonly form: HTMLFormElement,
@@ -316,6 +323,7 @@ export class HeaderSearch {
     this.request = null;
     this.inflight++;
     this.pending = false;
+    this.failed = false;
   }
 
   private onInput(): void {
@@ -342,10 +350,12 @@ export class HeaderSearch {
           this.setRows(r);
         })
         .catch(() => {
-          // Typeahead failures stay silent — the plain form submit still works.
-          // An abort lands here too, always for a superseded token.
+          // A failure keeps the "Search for…" row — the plain submit still
+          // works — and says so in the status line (see `failed`). An abort
+          // lands here too, always for a superseded token.
           if (token !== this.inflight) return;
           this.pending = false;
+          this.failed = true;
           this.setRows({ articles: [], entities: [] });
         });
     }, DEBOUNCE_MS);
@@ -367,7 +377,7 @@ export class HeaderSearch {
     this.status.textContent =
       hasSuggestions || this.pending || !this.isOpen
         ? ''
-        : translateSuggest(this.locale, 'no_matches');
+        : translateSuggest(this.locale, this.failed ? 'suggestions_unavailable' : 'no_matches');
     this.renderHighlight();
     // Row content (and therefore the panel's width) just changed — re-clamp.
     if (this.isOpen) this.clampHorizontal();

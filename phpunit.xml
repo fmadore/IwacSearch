@@ -4,10 +4,12 @@
   Typesense nor MySQL nor an Omeka bootstrap.
 
   Deliberately NOT covered: OmekaSourceReader (its whole job is SQL, and
-  Doctrine DBAL is an Omeka-core dependency this module doesn't ship), the
-  controllers and the block layout (they extend Laminas/Omeka base classes
-  that aren't installable standalone), and the Job classes (thin wrappers
-  over an AbstractJob we don't have). Those seams are exercised by the
+  Doctrine DBAL is an Omeka-core dependency this module doesn't ship) and
+  the Job classes (thin wrappers over an AbstractJob we don't have). The
+  controllers and the block layout extend Laminas/Omeka base classes that
+  aren't installable standalone, so only their seams are pinned here: the
+  route table, the ACL contract, the error envelope, the shell titles, and
+  the block form and settings. Those seams are exercised by the
   stack in IWAC-docker; what's here is what can be pinned honestly and
   fast, which is also where the behaviour actually lives.
 -->

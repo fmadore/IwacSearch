@@ -42,6 +42,17 @@ final class SearchDefaults
     public const ENTITY_HIGHLIGHT_FIELDS = 'title_txt';
 
     /**
+     * The most results one page may hold, on every server-side surface: the
+     * block form's input, the saved setting's clamp (BlockSettings) and the
+     * SSR snapshot's `per_page` (InitialResponseRenderer). Three copies of
+     * `50` could drift apart, and a form that accepts a size the renderer
+     * then clamps shows the reader a first page that doesn't match the
+     * setting. The client's `?per=` allowlist (urlState.ts PAGE_SIZES) tops
+     * out at the same figure.
+     */
+    public const MAX_RESULTS_PER_PAGE = 50;
+
+    /**
      * Above-the-fold facet stack for the full content corpus, ordered
      * coarse → fine: type, then geography, publisher, the entity
      * authorities, then the grouped sentiment trio.

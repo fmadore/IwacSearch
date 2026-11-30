@@ -106,17 +106,18 @@ const MAP_INCLUDE_FIELDS = [
   'country_ss',
 ].join(',');
 
-/**
- * Does this message mean the server has no `fr_default` stopword set?
- * Typesense phrases it the same way at the HTTP layer and inside a
- * per-search error, which is why one predicate covers both.
- */
+/** `found` from one multi_search entry, or undefined for a per-search error. */
 function readCount(
   result: IwacSearchResponse | TypesensePerSearchError | undefined,
 ): number | undefined {
   return result && 'found' in result && typeof result.found === 'number' ? result.found : undefined;
 }
 
+/**
+ * Does this message mean the server has no `fr_default` stopword set?
+ * Typesense phrases it the same way at the HTTP layer and inside a
+ * per-search error, which is why one predicate covers both.
+ */
 function isStopwordError(message: string): boolean {
   return /stopword set/i.test(message);
 }

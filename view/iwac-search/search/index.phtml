@@ -13,7 +13,7 @@
 
 $locale = $this->iwacLocale();
 $isEn   = $locale === 'en';
-$heading = $isEn ? 'Search the IWAC archive' : 'Rechercher dans les archives IWAC';
+$heading = $isEn ? 'Search the collection' : 'Rechercher dans la collection';
 // The page's own name only: the theme's layout appends the site title and
 // the installation title, so a collection name here was said twice (and in
 // English on the French site).
@@ -24,15 +24,7 @@ $this->headTitle($isEn ? 'Search' : 'Recherche');
     // compact section head), exactly like its own page titles ("Browse"). ?>
     <h1 class="title"><?= $this->escapeHtml($heading) ?></h1>
 
-    <noscript>
-        <?php // The shell's own locale switch, like the heading: this route may
-        // have no site context, so Omeka's translator locale is not the page's. ?>
-        <p><?= $isEn ? 'This search requires JavaScript. Browse the' : 'Cette recherche nécessite JavaScript. Parcourez plutôt le site en' ?>
-            <a href="<?= $this->escapeHtmlAttr($this->basePath('/s/' . \IwacSearch\IwacInstance::SITE_SLUG_FR)) ?>"><?= $isEn ? 'French' : 'français' ?></a>
-            <?= $isEn ? 'or' : 'ou en' ?>
-            <a href="<?= $this->escapeHtmlAttr($this->basePath('/s/' . \IwacSearch\IwacInstance::SITE_SLUG_EN)) ?>"><?= $isEn ? 'English' : 'anglais' ?></a><?= $isEn ? ' site instead.' : '.' ?>
-        </p>
-    </noscript>
+    <?= $this->partial('common/iwac-search-noscript', ['isEn' => $isEn]) ?>
 
     <?= $this->partial('common/iwac-search-mount', [
         'bootstrap'      => $bootstrap,

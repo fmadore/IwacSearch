@@ -8,6 +8,7 @@ use IwacSearch\Browse\FacetCatalog;
 use IwacSearch\Search\Preset;
 use IwacSearch\Search\PresetCatalog;
 use IwacSearch\Search\ScopeFilters;
+use IwacSearch\Search\SearchDefaults;
 
 /**
  * What a page block's stored data means: the catalogue rules
@@ -177,7 +178,7 @@ final class BlockSettings
     {
         $perPage = $data['results_per_page'] ?? 10;
         $perPage = is_numeric($perPage) ? (int) $perPage : 10;
-        return max(1, min(50, $perPage));
+        return max(1, min(SearchDefaults::MAX_RESULTS_PER_PAGE, $perPage));
     }
 
     /** @param array<array-key, mixed> $data */

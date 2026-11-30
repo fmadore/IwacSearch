@@ -86,6 +86,17 @@ final class IwacItemSetSearch extends AbstractHelper
                 return '';
             }
 
+            // Offer only the facets that can narrow this set, judged on its
+            // default page — the base distribution, whatever the URL carries.
+            $offered = is_array($bootstrap['prominent_facets'] ?? null) ? $bootstrap['prominent_facets'] : [];
+            $facets = ItemSetSurface::narrowingFacets(
+                array_values(array_filter($offered, 'is_string')),
+                is_array($initial['facet_counts'] ?? null) ? $initial['facet_counts'] : [],
+                $found,
+            );
+            $bootstrap['prominent_facets'] = $facets;
+            $initial = ItemSetSurface::withFacetCounts($initial, $facets);
+
             // App.svelte adopts a snapshot only for the pristine state, so a
             // URL carrying the surface's own state skips embedding it.
             if (!SearchStateQuery::carriesState((string) ($_SERVER['QUERY_STRING'] ?? ''), 'b' . ItemSetSurface::BLOCK_ID . '.')) {

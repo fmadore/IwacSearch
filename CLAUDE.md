@@ -51,7 +51,8 @@ provides the Typesense container, nginx `/search-api/` proxy, and backups.
 
 - **Admin API key never reaches the browser.** It's read from
   `/run/secrets/typesense_api_key` by `TypesenseClientFactory` (the only
-  reader). The browser only ever sees a 1h scoped key.
+  reader; it falls back to the `IWAC_TYPESENSE_API_KEY` env var for local dev
+  outside Docker, never in production). The browser only ever sees a 1h scoped key.
 
 ## Module lifecycle
 

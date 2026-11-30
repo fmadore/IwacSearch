@@ -1,0 +1,22 @@
+<?php
+/**
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var bool $isEn
+ *
+ * The no-JavaScript fallback shared by the /search and /search/everything
+ * shells: point the reader at the site in either language instead.
+ *
+ * The shell's own locale switch, like its heading: these routes may have no
+ * site context, so Omeka's translator locale is not the page's.
+ */
+
+$siteFr = $this->basePath('/s/' . \IwacSearch\IwacInstance::SITE_SLUG_FR);
+$siteEn = $this->basePath('/s/' . \IwacSearch\IwacInstance::SITE_SLUG_EN);
+?>
+<noscript>
+    <p><?= $isEn ? 'This search requires JavaScript. Browse the' : 'Cette recherche nécessite JavaScript. Parcourez plutôt le site en' ?>
+        <a href="<?= $this->escapeHtmlAttr($siteFr) ?>"><?= $isEn ? 'French' : 'français' ?></a>
+        <?= $isEn ? 'or' : 'ou en' ?>
+        <a href="<?= $this->escapeHtmlAttr($siteEn) ?>"><?= $isEn ? 'English' : 'anglais' ?></a><?= $isEn ? ' site instead.' : '.' ?>
+    </p>
+</noscript>

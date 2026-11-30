@@ -221,6 +221,35 @@ final class IwacItemSetSearchTest extends TestCase
         self::assertArrayNotHasKey('per_page', $query);
     }
 
+    public function testOnlyTheFacetsThatCanNarrowTheSetAreOffered(): void
+    {
+        $response = ['results' => [[
+            'hits' => [],
+            'found' => 25,
+            'page' => 1,
+            'facet_counts' => [
+                ['field_name' => 'newspaper_ss', 'counts' => [['value' => 'Le Pays', 'count' => 25]]],
+                ['field_name' => 'channel_ss', 'counts' => []],
+                ['field_name' => 'topics_ss', 'counts' => [['value' => 'Ramadan', 'count' => 9], ['value' => 'Hadj', 'count' => 4]]],
+            ],
+        ]]];
+
+        $this->search($response, 25, self::site());
+        $bootstrap = $this->partials[0][1]['bootstrap'];
+
+        self::assertNotContains('newspaper_ss', $bootstrap['prominent_facets']);
+        self::assertNotContains('channel_ss', $bootstrap['prominent_facets']);
+        self::assertContains('topics_ss', $bootstrap['prominent_facets']);
+        self::assertContains('persons_ss', $bootstrap['prominent_facets'], 'no counts came back for it: kept');
+        self::assertSame(['topics_ss'], array_column($bootstrap['initial_response']['facet_counts'], 'field_name'));
+
+        // A URL carrying the surface's state gets no snapshot, but the same
+        // facets: they are judged on the set's default page, not the URL.
+        $_SERVER['QUERY_STRING'] = 'bset.f.topics_ss=Ramadan';
+        $this->search($response, 25, self::site());
+        self::assertSame($bootstrap['prominent_facets'], $this->partials[1][1]['bootstrap']['prominent_facets']);
+    }
+
     public function testAUrlCarryingTheSurfacesStateSkipsTheSnapshot(): void
     {
         // The client adopts a snapshot only for the pristine state.

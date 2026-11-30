@@ -70,13 +70,6 @@ export function createFilterState(
       onChange();
     },
 
-    clearField(field: string): void {
-      const next = { ...filters };
-      delete next[field];
-      filters = next;
-      onChange();
-    },
-
     clearAll(): void {
       filters = {};
       yearRange = null;

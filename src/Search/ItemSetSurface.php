@@ -73,6 +73,75 @@ final class ItemSetSurface
     }
 
     /**
+     * The facets, of those offered, that can narrow the set (#95).
+     *
+     * The bootstrap offers the corpus-wide stack, so most sets showed groups
+     * that select nothing: a newspaper set's one newspaper, a YouTube
+     * channel's one channel, the channel group on a press set (no values at
+     * all), the type on a single-class set. A group is kept when the set's
+     * base distribution — its default page, which carries the locked filter
+     * and nothing else — has two or more values, or one value that only part
+     * of the set carries (selecting it still narrows). The base distribution,
+     * never the reader's filtered one, so a group does not vanish while the
+     * reader narrows it; a value a stale link selects in a dropped group
+     * still shows, because the client facets on every selected field.
+     *
+     * A facet the response says nothing about is kept: no evidence is not a
+     * reason to hide it.
+     *
+     * @param  list<string>            $facets       Offered facets, in order.
+     * @param  array<array-key, mixed> $facetCounts  The default page's `facet_counts`.
+     * @param  int                     $found        The default page's `found`.
+     * @return list<string>                          The ones to keep, order preserved.
+     */
+    public static function narrowingFacets(array $facets, array $facetCounts, int $found): array
+    {
+        $values = [];
+        foreach ($facetCounts as $entry) {
+            if (is_array($entry) && is_string($entry['field_name'] ?? null) && is_array($entry['counts'] ?? null)) {
+                $values[$entry['field_name']] = $entry['counts'];
+            }
+        }
+        return array_values(array_filter($facets, static function (string $field) use ($values, $found): bool {
+            if (!isset($values[$field])) {
+                return true;
+            }
+            $counts = $values[$field];
+            if (count($counts) >= 2) {
+                return true;
+            }
+            if (count($counts) === 0) {
+                return false;
+            }
+            $only = reset($counts);
+            $count = is_array($only) && is_numeric($only['count'] ?? null) ? (int) $only['count'] : $found;
+            return $count < $found;
+        }));
+    }
+
+    /**
+     * The default page with only the kept facets' counts: the client renders
+     * whatever `facet_counts` the adopted snapshot holds, so a dropped group
+     * would otherwise paint on the first frame and vanish on the next fetch.
+     *
+     * @param  array<string, mixed> $response
+     * @param  list<string>         $facets
+     * @return array<string, mixed>
+     */
+    public static function withFacetCounts(array $response, array $facets): array
+    {
+        if (!is_array($response['facet_counts'] ?? null)) {
+            return $response;
+        }
+        $keep = array_fill_keys($facets, true);
+        $response['facet_counts'] = array_values(array_filter(
+            $response['facet_counts'],
+            static fn (mixed $entry): bool => is_array($entry) && isset($keep[$entry['field_name'] ?? null]),
+        ));
+        return $response;
+    }
+
+    /**
      * Whether the index can stand in for core's listing of the set.
      *
      * @param ?int $found      Typesense's count for the set's default page, or

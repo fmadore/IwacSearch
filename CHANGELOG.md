@@ -6,8 +6,16 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Changed
+
+- An item set's search shows only the filters that can narrow that set, judged on the set as a whole: a newspaper set no longer offers its one newspaper, a YouTube channel set its one channel, a press set the empty channel filter, or a single-type set the type filter. A filter whose only value is carried by part of the set stays, since selecting it still narrows (#95).
+- The `/search` page is headed "Search the collection" / « Rechercher dans la collection » instead of calling the collection an archive.
+- The 50-results-per-page ceiling is one constant shared by the block form, the saved setting and the server-rendered first page.
+- The collection cleanup (`prune`) skips its sweep of old unrecorded collections when Typesense's alias table cannot be read, instead of failing the whole cleanup, and one collection that fails to drop no longer stops the others.
+
 ### Fixed
 
+- When the header search box's suggestions fail to load, it announces "Suggestions unavailable" to screen readers instead of "No matches", as the search page's own box already did.
 - BibTeX export now drops backslashes and braces and escapes `& % # _ $` in a single pass, which clears the CodeQL incomplete-sanitization alert.
 - `check:lighthouse` reads the committed baseline once instead of checking that it exists first.
 

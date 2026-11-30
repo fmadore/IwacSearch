@@ -155,17 +155,5 @@ final class PropertyValuesTest extends TestCase
         self::assertSame('', $v->firstLiteral('dcterms:subject'));
         self::assertSame('', $v->firstPublicLiteral('dcterms:subject'));
         self::assertSame('', $v->firstScalar('dcterms:subject'));
-        self::assertFalse($v->has('dcterms:subject'));
-    }
-
-    public function testHasReportsPresence(): void
-    {
-        $v = PropertyValues::fromRows([
-            'dcterms:subject' => [self::row(['value' => 'x'])],
-            'dcterms:spatial' => [],
-        ]);
-
-        self::assertTrue($v->has('dcterms:subject'));
-        self::assertFalse($v->has('dcterms:spatial'));
     }
 }

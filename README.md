@@ -67,7 +67,9 @@ Visual styling consumes design tokens from
 under any theme; `var()` fallbacks cover the case where IWAC-theme isn't
 active.
 
-The Typesense admin API key is mounted as `/run/secrets/typesense_api_key`.
+The Typesense admin API key is mounted as `/run/secrets/typesense_api_key`
+(for local development outside Docker, the `IWAC_TYPESENSE_API_KEY`
+environment variable is read when that file is missing).
 The module never reads it from the database, and never sends it to the
 browser — see [SECURITY.md](SECURITY.md).
 

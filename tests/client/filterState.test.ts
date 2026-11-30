@@ -61,12 +61,6 @@ describe('createFilterState', () => {
     expect(state.filters).not.toBe(before);
   });
 
-  it('clears one field without touching the others', () => {
-    const { state } = make({ country_ss: ['Niger'], topics_ss: ['Islam'] });
-    state.clearField('country_ss');
-    expect(state.filters).toEqual({ topics_ss: ['Islam'] });
-  });
-
   it('clears everything, year range included', () => {
     const { state } = make({ country_ss: ['Niger'] }, { from: 1990 });
     state.clearAll();
@@ -77,7 +71,7 @@ describe('createFilterState', () => {
   it('notifies on every mutation, so the caller can reset the page', () => {
     const { state, onChange } = make({ country_ss: ['Niger'] });
     state.toggle('topics_ss', 'Islam', true);
-    state.clearField('topics_ss');
+    state.toggle('topics_ss', 'Islam', false);
     state.setYearRange({ from: 1990 });
     state.clearAll();
     expect(onChange).toHaveBeenCalledTimes(4);

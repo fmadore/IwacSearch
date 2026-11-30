@@ -70,7 +70,6 @@
     labels?: Record<string, string>;
     onToggle: (field: string, value: string, nextChecked: boolean) => void;
     onClearAll: () => void;
-    onClearField: (field: string) => void;
     onYearRangeChange: (next: YearRange | null) => void;
     /**
      * Search a facet field's values server-side (beyond the top-N the main
@@ -89,7 +88,6 @@
     labels,
     onToggle,
     onClearAll,
-    onClearField,
     onYearRangeChange,
     onFacetSearch,
   }: Props = $props();
@@ -119,17 +117,6 @@
   const sentimentActiveCount = $derived(
     sentimentFacets.reduce((n, f) => n + (selected[f.field_name]?.length ?? 0), 0),
   );
-
-  // Shared toggle wrapper: unchecking the last value in a field drops the
-  // whole field key (keeps URL/filter state clean) — same logic the flat
-  // list used before the sentiment split.
-  function toggleFacet(field: string, value: string, nextChecked: boolean): void {
-    if (!nextChecked && (selected[field]?.length ?? 0) === 1) {
-      onClearField(field);
-    } else {
-      onToggle(field, value, nextChecked);
-    }
-  }
 
   let panelEl: HTMLElement | null = $state(null);
 
@@ -215,7 +202,7 @@
           totalValues={f.stats?.total_values}
           selected={selected[f.field_name] ?? []}
           label={labels?.[f.field_name]}
-          onToggle={toggleFacet}
+          {onToggle}
           {onFacetSearch}
         />
       {/each}
@@ -252,7 +239,7 @@
                   label={labels?.[f.field_name]}
                   sortMode={NUMERIC_FACET_FIELDS.has(f.field_name) ? 'value-asc' : 'count'}
                   nested
-                  onToggle={toggleFacet}
+                  {onToggle}
                   {onFacetSearch}
                 />
               {/each}

@@ -63,12 +63,12 @@ final class ScopeFiltersTest extends TestCase
     {
         // Newspapers and languages are corpus data that grows; types,
         // countries and the 1–5 scale are enums this codebase declares.
-        self::assertTrue(ScopeFilters::isOpenVocabulary('newspaper_ss'));
-        self::assertTrue(ScopeFilters::isOpenVocabulary('language_ss'));
-        self::assertTrue(ScopeFilters::isOpenVocabulary('gpt_5_6_luna_polarite_ss'));
+        self::assertSame([], ScopeFilters::staticOptions('newspaper_ss'));
+        self::assertSame([], ScopeFilters::staticOptions('language_ss'));
+        self::assertSame([], ScopeFilters::staticOptions('gpt_5_6_luna_polarite_ss'));
 
-        self::assertFalse(ScopeFilters::isOpenVocabulary('type_s'));
-        self::assertFalse(ScopeFilters::isOpenVocabulary('country_ss'));
+        self::assertNotSame([], ScopeFilters::staticOptions('type_s'));
+        self::assertNotSame([], ScopeFilters::staticOptions('country_ss'));
         self::assertSame(['1', '2', '3', '4', '5'], ScopeFilters::staticOptions('gpt_5_6_luna_subjectivite'));
     }
 

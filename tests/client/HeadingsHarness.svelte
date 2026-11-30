@@ -31,7 +31,6 @@
   yearRange={null}
   onToggle={noop}
   onClearAll={noop}
-  onClearField={noop}
   onYearRangeChange={noop}
 />
 <ResultItem {hit} activeFilters={{}} onFacetToggle={noop} />

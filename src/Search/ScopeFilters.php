@@ -204,12 +204,6 @@ final class ScopeFilters
         ));
     }
 
-    /** Whether a field's vocabulary is open data rather than a closed enum. */
-    public static function isOpenVocabulary(string $field): bool
-    {
-        return self::staticOptions($field) === [];
-    }
-
     /** Display label for one value of a picker; raw value when unmapped. */
     public static function valueLabel(string $field, string $value): string
     {

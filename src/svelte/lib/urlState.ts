@@ -1,5 +1,6 @@
 import type { ActiveFilters, SearchState, ViewMode, YearRange } from './types';
 import { SORT_VALUES } from './i18n';
+import { sameYearRange } from './yearBounds';
 
 /**
  * URL state codec for search surfaces.
@@ -456,12 +457,6 @@ export function onUrlPop(
   const listener = (): void => handler(readUrlState(window.location.href, prefix, defaultSort));
   window.addEventListener('popstate', listener);
   return () => window.removeEventListener('popstate', listener);
-}
-
-function sameYearRange(a: YearRange | null, b: YearRange | null): boolean {
-  if (a === null && b === null) return true;
-  if (a === null || b === null) return false;
-  return a.from === b.from && a.to === b.to;
 }
 
 function sameFilters(a: ActiveFilters, b: ActiveFilters): boolean {

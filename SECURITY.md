@@ -28,7 +28,9 @@ either one failing alone should not disclose anything, and neither is driven by
 site configuration. Anything that widens or bypasses that key is in scope.
 
 **The admin API key.** It is read from `/run/secrets/typesense_api_key` by
-`Service\TypesenseClientFactory`, which is the only reader. It must never reach
+`Service\TypesenseClientFactory`, which is the only reader. Outside Docker,
+for local development only, the same class falls back to the
+`IWAC_TYPESENSE_API_KEY` environment variable when the file is missing. It must never reach
 a response body, a template, a log line, or the browser. The browser only ever
 receives a scoped key.
 

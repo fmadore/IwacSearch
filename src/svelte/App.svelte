@@ -607,7 +607,6 @@
     distribution={results.yearDistribution}
     onToggle={(f, v, c) => filterState.toggle(f, v, c)}
     onClearAll={() => filterState.clearAll()}
-    onClearField={(f) => filterState.clearField(f)}
     onYearRangeChange={(r) => filterState.setYearRange(r)}
     onFacetSearch={handleFacetSearch}
   />

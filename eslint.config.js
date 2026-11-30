@@ -1,6 +1,6 @@
 // Flat config (ESLint 9+/10).
-// Lints the Svelte client only; PHP linting is handled separately
-// (composer run-script lint when we add it).
+// Lints the Svelte client and the JS tooling; PHP is linted separately
+// (composer run-script lint, i.e. phpcs).
 
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';

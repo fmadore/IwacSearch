@@ -215,9 +215,4 @@ final class PropertyValues
     {
         return $this->byTerm[$term] ?? [];
     }
-
-    public function has(string $term): bool
-    {
-        return ($this->byTerm[$term] ?? []) !== [];
-    }
 }

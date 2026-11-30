@@ -232,7 +232,7 @@ $t       = fn(string $s): string => (string) $this->translate($s);
         <label for="iwac-search-perpage-<?= $escAttr($uid) ?>"><?= $esc($t('Results per page')) ?></label>
     </div>
     <div class="inputs">
-        <input id="iwac-search-perpage-<?= $escAttr($uid) ?>" type="number" min="1" max="50" step="1"
+        <input id="iwac-search-perpage-<?= $escAttr($uid) ?>" type="number" min="1" max="<?= \IwacSearch\Search\SearchDefaults::MAX_RESULTS_PER_PAGE ?>" step="1"
                name="<?= $escAttr($name_prefix) ?>[results_per_page]"
                value="<?= $escAttr((string) $results_per_page) ?>">
     </div>

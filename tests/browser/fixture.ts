@@ -298,12 +298,12 @@ function pageHtml(surface: Surface): string {
     switch (surface) {
       case 'search':
         return [
-          'Search the IWAC archive',
+          'Search the collection',
           searchMount('standalone', contentBootstrap('standalone', false), 2),
         ];
       case 'search-ssr':
         return [
-          'Search the IWAC archive',
+          'Search the collection',
           searchMount('standalone', contentBootstrap('standalone', true), 2),
         ];
       case 'block':

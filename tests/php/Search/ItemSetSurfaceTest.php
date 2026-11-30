@@ -40,6 +40,75 @@ final class ItemSetSurfaceTest extends TestCase
         self::assertArrayNotHasKey('diversify_tag', $bootstrap, 'a curated scope keeps raw order');
     }
 
+    /**
+     * @param list<array{value: string, count: int}> $counts
+     * @return array{field_name: string, counts: list<array{value: string, count: int}>}
+     */
+    private static function facet(string $field, array $counts): array
+    {
+        return ['field_name' => $field, 'counts' => $counts];
+    }
+
+    public function testANewspaperSetDropsTheFacetsThatCannotNarrowIt(): void
+    {
+        // Set 2201, Le Pays: 400 articles, one newspaper, one country, no channel.
+        $kept = ItemSetSurface::narrowingFacets(
+            ['type_s', 'country_ss', 'newspaper_ss', 'channel_ss', 'persons_ss', 'topics_ss'],
+            [
+                self::facet('type_s', [['value' => 'article', 'count' => 400]]),
+                self::facet('country_ss', [['value' => 'Burkina Faso', 'count' => 400]]),
+                self::facet('newspaper_ss', [['value' => 'Le Pays', 'count' => 400]]),
+                self::facet('channel_ss', []),
+                self::facet('persons_ss', [['value' => 'A', 'count' => 30], ['value' => 'B', 'count' => 12]]),
+                self::facet('topics_ss', [['value' => 'Ramadan', 'count' => 40], ['value' => 'Hadj', 'count' => 9]]),
+            ],
+            400,
+        );
+
+        self::assertSame(['persons_ss', 'topics_ss'], $kept);
+    }
+
+    public function testOneValueThatOnlyPartOfTheSetCarriesStillNarrows(): void
+    {
+        $kept = ItemSetSurface::narrowingFacets(
+            ['persons_ss', 'has_fulltext'],
+            [
+                self::facet('persons_ss', [['value' => 'A', 'count' => 3]]),
+                self::facet('has_fulltext', [['value' => 'true', 'count' => 120]]),
+            ],
+            120,
+        );
+
+        self::assertSame(['persons_ss'], $kept, 'full text on every item narrows nothing');
+    }
+
+    public function testAFacetTheResponseIsSilentAboutIsKept(): void
+    {
+        self::assertSame(['type_s', 'topics_ss'], ItemSetSurface::narrowingFacets(['type_s', 'topics_ss'], [], 25));
+        self::assertSame(
+            ['topics_ss'],
+            ItemSetSurface::narrowingFacets(['topics_ss'], [['field_name' => 'topics_ss']], 25),
+            'a malformed entry is no evidence either',
+        );
+    }
+
+    public function testTheSnapshotKeepsOnlyTheKeptFacetsCounts(): void
+    {
+        $response = [
+            'found' => 400,
+            'facet_counts' => [
+                self::facet('newspaper_ss', [['value' => 'Le Pays', 'count' => 400]]),
+                self::facet('topics_ss', [['value' => 'Ramadan', 'count' => 40]]),
+            ],
+        ];
+
+        $pruned = ItemSetSurface::withFacetCounts($response, ['topics_ss']);
+
+        self::assertSame([self::facet('topics_ss', [['value' => 'Ramadan', 'count' => 40]])], $pruned['facet_counts']);
+        self::assertSame(400, $pruned['found']);
+        self::assertSame(['found' => 1], ItemSetSurface::withFacetCounts(['found' => 1], []), 'no facet_counts, nothing to prune');
+    }
+
     public function testTheIndexCoversASetItHoldsWhole(): void
     {
         self::assertTrue(ItemSetSurface::covers(1234, 1234));

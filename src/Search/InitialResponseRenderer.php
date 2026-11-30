@@ -309,7 +309,7 @@ final class InitialResponseRenderer
                 'filter_by'             => $filterBy,
                 'sort_by'               => $sort,
                 'page'                  => 1,
-                'per_page'              => max(1, min(50, $perPage)),
+                'per_page'              => max(1, min(SearchDefaults::MAX_RESULTS_PER_PAGE, $perPage)),
                 // Drop full body fields and bound the excerpts — the same
                 // policy the scoped key enforces for the live client
                 // (exclude_fields, highlight_full_fields, snippet_threshold,

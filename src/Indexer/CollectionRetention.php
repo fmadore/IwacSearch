@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use IwacSearch\IwacInstance;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Throwable;
 use Typesense\Client;
 
 /**
@@ -64,7 +65,16 @@ final class CollectionRetention
     /** @return list<string> */
     private function pruneUnrecorded(CollectionOps $ops, GenerationLedger $ledger): array
     {
-        $active = array_fill_keys($ops->aliasTargets(), true);
+        // Fail closed, as GenerationCleanup does: an unreadable alias table
+        // means no legacy name can be proven unaliased, so the sweep skips
+        // this run instead of failing the whole prune after the ledger-backed
+        // cleanup above has already done its part.
+        try {
+            $active = array_fill_keys($ops->aliasTargets(), true);
+        } catch (Throwable $e) {
+            $this->logger->warning('Could not read alias targets; legacy collection sweep skipped', ['error' => $e->getMessage()]);
+            return [];
+        }
         $recorded = $ledger->generations();
         $hasRollback = [];
         foreach ($recorded as $row) {
@@ -92,8 +102,10 @@ final class CollectionRetention
                 if ($date === false || $date->getTimestamp() > time() - 7 * 86400) {
                     continue;
                 }
-                $this->client->collections[$entry['name']]->delete();
-                $removed[] = $entry['name'];
+                // Logs and moves on: one failed drop must not abort the rest.
+                if ($ops->safelyDropCollection($entry['name'])) {
+                    $removed[] = $entry['name'];
+                }
             }
         }
         return $removed;

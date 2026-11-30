@@ -143,7 +143,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     histogram_unavailable: 'La répartition par année est indisponible.',
     retry_search: 'Réessayer',
     search_failed_hint: "La recherche n'a pas pu aboutir. Réessayez dans un instant.",
-    suggestions_unavailable: 'Suggestions indisponibles.',
     map_empty: 'Aucun lieu géolocalisé dans ces résultats.',
     map_fetch_failed: "Les lieux de ces résultats n'ont pas pu être chargés.",
     map_capped: 'Carte limitée aux {n} lieux les plus mentionnés.',
@@ -297,7 +296,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     histogram_unavailable: 'The year distribution is unavailable.',
     retry_search: 'Retry',
     search_failed_hint: 'The search could not be completed. Try again in a moment.',
-    suggestions_unavailable: 'Suggestions unavailable.',
     map_empty: 'No geo-located places in these results.',
     map_fetch_failed: 'The places for these results could not be loaded.',
     map_capped: 'Map limited to the {n} most-mentioned places.',
@@ -360,7 +358,7 @@ const STRINGS: Record<Locale, Record<string, string>> = {
  *
  * Kept OUT of STRINGS on purpose. The header bundle loads on every public
  * page, and importing `translate()` pulled the whole app table — both
- * locales, ~270 keys — into it for the sake of three strings. The bundler can
+ * locales, ~270 keys — into it for the sake of a handful of strings. The bundler can
  * drop STRINGS from the header only if nothing it imports reads STRINGS, so
  * `translateSuggest()` reads this table alone; `translate()` falls back to it,
  * so the app's `t('no_matches')` etc. are unchanged. Parity is checked like
@@ -369,11 +367,13 @@ const STRINGS: Record<Locale, Record<string, string>> = {
 const SUGGEST_STRINGS: Record<Locale, Record<string, string>> = {
   fr: {
     no_matches: 'Aucune correspondance.',
+    suggestions_unavailable: 'Suggestions indisponibles.',
     suggestions: 'Suggestions',
     search_for: 'Rechercher « {q} »',
   },
   en: {
     no_matches: 'No matches.',
+    suggestions_unavailable: 'Suggestions unavailable.',
     suggestions: 'Suggestions',
     search_for: 'Search for “{q}”',
   },
