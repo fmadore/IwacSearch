@@ -110,6 +110,35 @@ describe('DateRangeSlider', () => {
     expect(onChange).toHaveBeenLastCalledWith({ from: 2011, to: 2090 });
   });
 
+  it('commits a typed year, clamped to the span, and orders a reversed pair', () => {
+    const { onChange, from, to } = setup({ from: 2010, to: 2090 });
+    const [fromBox, toBox] = [
+      ...document.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+    ];
+    const type = (box: HTMLInputElement | undefined, text: string): void => {
+      const el = defined(box, 'a year box');
+      el.value = text;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      flushSync();
+    };
+
+    type(fromBox, '2042');
+    expect(onChange).toHaveBeenLastCalledWith({ from: 2042, to: 2090 });
+    expect(from.getAttribute('aria-valuenow')).toBe('2042');
+
+    type(toBox, '3000'); // past the span: clamps to its end, which is no bound at all
+    expect(onChange).toHaveBeenLastCalledWith({ from: 2042 });
+    expect(defined(toBox, 'to box').value).toBe('2100');
+
+    type(toBox, '2020'); // below From: the pair is ordered, not refused
+    expect(onChange).toHaveBeenLastCalledWith({ from: 2020, to: 2042 });
+    expect(to.getAttribute('aria-valuenow')).toBe('2042');
+
+    type(fromBox, 'abc'); // not a year: that end goes back to its bound
+    expect(onChange).toHaveBeenLastCalledWith({ to: 2042 });
+    expect(defined(fromBox, 'from box').value).toBe('2000');
+  });
+
   it('reads a year, not NaN, from a track with no width', () => {
     width = 0;
     const { onChange, from, to } = setup({ from: 2010, to: 2090 });

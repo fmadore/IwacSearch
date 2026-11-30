@@ -6,6 +6,12 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Added
+
+- Under the search box, a one-line tip names the two search operators the module already honoured: `"exact phrase"` to match a phrase and `-word` to leave a word out (#144).
+- The year filter takes typed years: the two years above the slider are now boxes, so a precise year no longer depends on a drag of about 2px a year. A year outside the collection's span is brought back inside it, and a start year after the end year swaps the two (#144).
+- Person, place, organisation, event and subject cards in the index link to the documents that mention them ("See the documents"), on the reader's own site (#144).
+
 ### Changed
 
 - An item set's search shows only the filters that can narrow that set, judged on the set as a whole: a newspaper set no longer offers its one newspaper, a YouTube channel set its one channel, a press set the empty channel filter, or a single-type set the type filter. A filter whose only value is carried by part of the set stays, since selecting it still narrows (#95).

@@ -40,6 +40,8 @@
      * collections and the distinction matters to a screen-reader user.
      */
     ariaLabel?: string;
+    /** Id of a hint the input names as its description (the search-syntax line). */
+    describedBy?: string;
   }
 
   const {
@@ -51,6 +53,7 @@
     expanded = false,
     activeDescendant = null,
     ariaLabel,
+    describedBy,
   }: Props = $props();
 
   const { t } = useI18n();
@@ -133,6 +136,7 @@
     type="search"
     role={listboxId ? 'combobox' : undefined}
     aria-label={accessibleName}
+    aria-describedby={describedBy}
     aria-autocomplete={listboxId ? 'list' : undefined}
     aria-expanded={listboxId ? expanded : undefined}
     aria-controls={listboxId && expanded ? listboxId : undefined}

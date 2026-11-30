@@ -57,10 +57,11 @@ const MAX_SUGGEST_ENTITIES = 6;
 
 /**
  * Entity-index `entity_type_s` → the content facet field a suggestion
- * picked from the index collection should toggle. "Notices d'autorité"
- * are deliberately absent (they never feed content facets).
+ * picked from the index collection should toggle, and an entity card's
+ * "documents" link filters on (resultCard.ts). "Notices d'autorité" are
+ * deliberately absent (they never feed content facets).
  */
-const ENTITY_TYPE_FACET: Record<string, string> = {
+export const ENTITY_TYPE_FACET: Record<string, string> = {
   Personnes: 'persons_ss',
   Lieux: 'places_ss',
   Organisations: 'organisations_ss',

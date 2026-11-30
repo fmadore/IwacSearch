@@ -63,3 +63,16 @@ describe('SearchInput', () => {
     expect(input.value).toBe('');
   });
 });
+
+describe('SearchInput description', () => {
+  it('names the hint it is given as its description', () => {
+    app = mount(SearchInput, {
+      target: document.body,
+      props: { value: '', onChange: () => {}, describedBy: 'iwac-syntax-hint-1' },
+    });
+    flushSync();
+    expect(defined(document.querySelector('input'), 'input').getAttribute('aria-describedby')).toBe(
+      'iwac-syntax-hint-1',
+    );
+  });
+});

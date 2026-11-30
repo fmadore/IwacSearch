@@ -220,6 +220,26 @@
 
   let fromThumb: HTMLElement | null = $state(null);
 
+  /**
+   * Typed years (#144): on a 240px track a century is about 2px a year, so
+   * picking 1987 by drag is luck. Each box commits on change (Enter or
+   * leaving it), like the thumbs: out-of-span years clamp to the span, a
+   * From past the To swaps (emit orders them), and an empty or non-numeric
+   * box resets that end to its bound.
+   */
+  function commitTyped(which: 'from' | 'to', e: Event): void {
+    const input = e.currentTarget as HTMLInputElement;
+    const n = Number.parseInt(input.value, 10);
+    const bound = which === 'from' ? min : max;
+    const year = Number.isFinite(n) ? onTrack(n) : bound;
+    if (which === 'from') fromHandle = year;
+    else toHandle = year;
+    emit();
+    // A clamp to the value already held changes no state, so the box would
+    // keep showing what was typed.
+    input.value = String(which === 'from' ? fromHandle : toHandle);
+  }
+
   function reset(): void {
     fromHandle = min;
     toHandle = max;
@@ -298,7 +318,27 @@
   <header class="iwac-daterange__header">
     <span class="iwac-daterange__label">{t('year')}</span>
     <span class="iwac-daterange__range" class:iwac-daterange__range--dirty={isDirty}>
-      {fromHandle} – {toHandle}
+      <input
+        class="iwac-daterange__year"
+        type="number"
+        inputmode="numeric"
+        {min}
+        {max}
+        value={fromHandle}
+        aria-label={t('year_from_field')}
+        onchange={(e) => commitTyped('from', e)}
+      />
+      <span aria-hidden="true">–</span>
+      <input
+        class="iwac-daterange__year"
+        type="number"
+        inputmode="numeric"
+        {min}
+        {max}
+        value={toHandle}
+        aria-label={t('year_to_field')}
+        onchange={(e) => commitTyped('to', e)}
+      />
     </span>
     {#if isDirty}
       <button type="button" class="iwac-daterange__reset" onclick={reset}>{t('reset')}</button>
@@ -398,6 +438,27 @@
   }
   .iwac-daterange__range--dirty {
     color: var(--primary-hover, #132278);
+  }
+  .iwac-daterange__year {
+    width: 4.5em;
+    padding: 0 var(--space-1, 0.25rem);
+    border: 1px solid var(--border, #ced1d6);
+    border-radius: 0;
+    background: var(--surface, #fdfcfb);
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+  }
+  .iwac-daterange__year::-webkit-inner-spin-button,
+  .iwac-daterange__year::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  .iwac-daterange__year:focus-visible {
+    outline: var(--focus-outline, 2px solid #18298d);
+    outline-offset: 1px;
   }
   .iwac-daterange__reset {
     background: none;

@@ -453,8 +453,10 @@
       placeholder={t('search_everything')}
       ariaLabel={t('search_everything')}
       onChange={commitQuery}
+      describedBy="iwac-syntax-hint-federated"
     />
   </div>
+  <p class="iwac-syntax-hint" id="iwac-syntax-hint-federated">{t('search_syntax_hint')}</p>
 
   <!-- Focus lives on the tab buttons (roving tabindex); the tablist itself
        only routes arrow keys, so it needs no tabindex of its own. -->

@@ -3,6 +3,7 @@ import {
   SITE_SLUG_EN,
   SITE_SLUG_FR,
   currentSiteSlug,
+  documentsSearchUrl,
   itemPath,
   localizeSiteUrl,
 } from '../../src/svelte/lib/siteUrl';
@@ -87,5 +88,22 @@ describe('itemPath', () => {
     // Off-site (the global /search route) there is nothing to localise onto,
     // and the French URL is the one the index would have written anyway.
     expect(itemPath(42, null)).toBe('/s/afrique_ouest/item/42');
+  });
+});
+
+describe('documentsSearchUrl', () => {
+  it("lands on the reader's own site's search page, filtered on the value", () => {
+    expect(
+      documentsSearchUrl('persons_ss', 'Cheikh Ibrahim Niass', '/s/afrique_ouest/recherche'),
+    ).toBe('/s/afrique_ouest/recherche?f.persons_ss=Cheikh+Ibrahim+Niass');
+    expect(documentsSearchUrl('places_ss', 'Bobo-Dioulasso', '/s/westafrica/item/9')).toBe(
+      '/s/westafrica/search?f.places_ss=Bobo-Dioulasso',
+    );
+  });
+
+  it('uses the global route off-site, and encodes what a URL cannot carry', () => {
+    expect(documentsSearchUrl('topics_ss', 'Laïcité & État', '/search/everything')).toBe(
+      '/search?f.topics_ss=La%C3%AFcit%C3%A9+%26+%C3%89tat',
+    );
   });
 });

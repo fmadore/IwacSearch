@@ -3,6 +3,8 @@ import type { Locale } from './i18n';
 import { countryLabel, facetLabel, mediaPlatformLabel } from './i18n';
 import { languageTag } from './languages';
 import { sanitizeHighlight } from './sanitize';
+import { documentsSearchUrl } from './siteUrl';
+import { ENTITY_TYPE_FACET } from './suggestQuery';
 
 /**
  * Every field a result card displays, derived from one Typesense hit.
@@ -459,4 +461,15 @@ export function resultLanguageTag(d: IwacDoc): string | undefined {
     if (tag) tags.add(tag);
   }
   return tags.size === 1 ? [...tags][0] : undefined;
+}
+
+/**
+ * An entity card's way into the documents that mention it (#144): the
+ * content search filtered on the entity, through the facet its type feeds.
+ * Null for a type that feeds none (authority records) or an untitled entry.
+ */
+export function entityDocumentsUrl(d: IwacDoc, pathname?: string): string | null {
+  const field = d.entity_type_s ? ENTITY_TYPE_FACET[d.entity_type_s] : undefined;
+  const value = (d.title ?? '').trim();
+  return field && value ? documentsSearchUrl(field, value, pathname) : null;
 }

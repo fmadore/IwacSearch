@@ -7,6 +7,7 @@ import {
   buildByline,
   buildCitationParts,
   buildSourceChips,
+  entityDocumentsUrl,
   formatDate,
   formatDuration,
   formatYearRange,
@@ -177,6 +178,7 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
   // fallback used to hardcode the French slug too, which sent an English
   // reader across editions even for a document with no indexed URL at all.
   const itemUrl = $derived(doc.omeka_url ? localizeSiteUrl(doc.omeka_url) : itemPath(doc.id));
+  const documentsUrl = $derived(isEntity ? entityDocumentsUrl(doc) : null);
 
   return {
     get doc() {
@@ -190,6 +192,9 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
     },
     get itemUrl() {
       return itemUrl;
+    },
+    get documentsUrl() {
+      return documentsUrl;
     },
     get dateLabel() {
       return dateLabel;

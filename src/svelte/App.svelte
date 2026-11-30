@@ -529,6 +529,9 @@
   // skip link that jumped to another block's results would be worse than
   // none. block_id never changes post-mount (server-emitted).
   const resultsId = $derived(`iwac-results-${bootstrap.block_id}`);
+  // The operators queryBuilders.ts already honours ("phrase", -term), which
+  // nothing on the page mentioned (#144).
+  const syntaxHintId = $derived(`iwac-syntax-hint-${bootstrap.block_id}`);
   const resultsHeadingId = $derived(`iwac-results-heading-${bootstrap.block_id}`);
 
   /** The results landmark, focused by the skip link and by pagination. */
@@ -667,6 +670,7 @@
         listboxId={suggest.listboxId}
         expanded={suggest.expanded}
         activeDescendant={suggest.activeId}
+        describedBy={syntaxHintId}
       />
       <SuggestDropdown
         bind:this={suggest.ref}
@@ -681,6 +685,7 @@
         onClose={() => suggest.close()}
       />
     </form>
+    <p class="iwac-syntax-hint" id={syntaxHintId}>{t('search_syntax_hint')}</p>
   {/if}
 
   {#if results.yearsUnavailable}
@@ -942,6 +947,15 @@
   /* Anchors the floating SuggestDropdown — must be positioned. */
   .iwac-search__searchbox {
     position: relative;
+  }
+
+  /* The search-syntax line under a search box. Outside the form so the
+     suggestion panel stays anchored to the box; pulled up against it, out of
+     the column's gap. Global: the federated page's box uses it too. */
+  :global(.iwac-syntax-hint) {
+    margin: calc(-1 * var(--space-3, 0.75rem)) 0 0;
+    font-size: var(--text-xs, 0.8125rem);
+    color: var(--muted, #66696e);
   }
 
   /*

@@ -387,6 +387,11 @@
             {@render identifierLinks()}
           </ul>
         {/if}
+
+        {#if cardData.documentsUrl}
+          <!-- The way from an entity to what was written about it (#144). -->
+          <a class="iwac-card__docs" href={cardData.documentsUrl}>{t('see_documents')}</a>
+        {/if}
       {:else}
         <header class="iwac-card__head">
           {@render typeBadge()}{@render eyebrowDate()}{@render eyebrowDuration()}
@@ -1078,6 +1083,12 @@
    * Source line: quiet text tokens separated by interpuncts — a byline, not a
    * chip tray. Plain INLINE flow so every token shares one baseline.
    */
+  .iwac-card__docs {
+    align-self: flex-start;
+    font-size: var(--text-xs, 0.8125rem);
+    font-weight: 600;
+    color: var(--primary-hover, #132278);
+  }
   .iwac-card__source {
     list-style: none;
     margin: var(--space-1, 0.25rem) 0 0;

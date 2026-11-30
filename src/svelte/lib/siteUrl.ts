@@ -80,3 +80,25 @@ export function localizeSiteUrl(url: string, slug: string | null = currentSiteSl
 export function itemPath(id: string | number, slug: string | null = currentSiteSlug()): string {
   return `/s/${slug ?? SITE_SLUG_FR}/item/${id}`;
 }
+
+/**
+ * The content search filtered on one facet value, on the site the reader is
+ * on: `/s/<fr>/recherche`, `/s/<en>/search`, or the global `/search`. Bare
+ * `f.<field>` params, the standalone surface's own encoding (urlState.ts).
+ */
+export function documentsSearchUrl(
+  field: string,
+  value: string,
+  pathname: string | undefined = typeof window === 'undefined'
+    ? undefined
+    : window.location.pathname,
+): string {
+  const slug = currentSiteSlug(pathname);
+  const base =
+    slug === SITE_SLUG_FR
+      ? `/s/${slug}/recherche`
+      : slug === null
+        ? '/search'
+        : `/s/${slug}/search`;
+  return `${base}?${new URLSearchParams({ [`f.${field}`]: value }).toString()}`;
+}

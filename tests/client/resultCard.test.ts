@@ -5,6 +5,7 @@ import {
   buildCitation,
   buildCitationParts,
   buildSourceChips,
+  entityDocumentsUrl,
   formatDate,
   formatDuration,
   formatYearRange,
@@ -592,5 +593,34 @@ describe('resultLanguageTag', () => {
     expect(resultLanguageTag(doc({ language_ss: ['Français', 'French'] }))).toBe('fr');
     expect(resultLanguageTag(doc({ language_ss: ['Kabyè', 'Kabiyè'] }))).toBe('kbp');
     expect(resultLanguageTag(doc({ language_ss: ['Gulmancema', 'Arabe'] }))).toBe('ar');
+  });
+});
+
+describe('entityDocumentsUrl', () => {
+  const entity = (d: Partial<IwacDoc>): IwacDoc => ({ id: '1', ...d }) as IwacDoc;
+
+  it("filters the content search on the facet the entity's type feeds", () => {
+    expect(
+      entityDocumentsUrl(
+        entity({ entity_type_s: 'Personnes', title: ' Hamallah ' }),
+        '/s/westafrica/search',
+      ),
+    ).toBe('/s/westafrica/search?f.persons_ss=Hamallah');
+    expect(
+      entityDocumentsUrl(
+        entity({ entity_type_s: 'Sujets', title: 'Hadj' }),
+        '/s/afrique_ouest/recherche',
+      ),
+    ).toBe('/s/afrique_ouest/recherche?f.topics_ss=Hadj');
+  });
+
+  it('gives no link for a type that feeds no facet, or an untitled entry', () => {
+    expect(
+      entityDocumentsUrl(entity({ entity_type_s: "Notices d'autorité", title: 'X' }), '/search'),
+    ).toBeNull();
+    expect(
+      entityDocumentsUrl(entity({ entity_type_s: 'Lieux', title: '  ' }), '/search'),
+    ).toBeNull();
+    expect(entityDocumentsUrl(entity({ title: 'Ouagadougou' }), '/search')).toBeNull();
   });
 });
