@@ -23,6 +23,9 @@ Versions that were never published (tagged and released) are folded into the nex
 - README, roadmap, code map, deployment checklist and the 3.27 operations notes match the current module; the README now says search lists keyword matches by default, with semantic results on request (#128).
 - The integration harness checks the Omeka S zip and the Typesense server tarball against pinned sha256 hashes and retries failed downloads, and the integration CI job runs on PHP 8.5, like production. Upgrading either download in `tests/integration/setup-local.sh` now means updating its hash there too (#142).
 - Compact and results-only search blocks no longer request facet counts they never display (#136).
+- A search result whose record lists several languages no longer takes the first one as its `lang`: like the theme's item page, it gets a language tag only when the record names exactly one language (#139).
+- `npm run lint`'s schema check also holds the year and "Full text available" filters to their schema types, the block form's numeric pickers to the schema, the public key's hidden fields to the client's requests, the export, map and suggestion field lists to the schemas, and the synonym and curation set names to the sets the reindex creates (#143).
+- The search block form describes the Compact mode as what it is, a search box with its results and no filters, and the Maintenance page no longer gives an outdated corpus size for the reindex (#128).
 
 ### Fixed
 
@@ -55,10 +58,12 @@ Versions that were never published (tagged and released) are folded into the nex
 - A search block set to the Entity index ignores the value pickers the entity collection does not have, instead of failing every search; the block form still shows those pickers, and a save now drops them. A Custom block saved before a facet was retired no longer fails on its first interaction (#136).
 - The reindex job's flash message on the Maintenance page no longer drops the word "<timestamp>" from the collection name it describes, and the block form's "locked filter is too long" error is translated into French like the other locked-filter errors (#124).
 - The release zip no longer ships `playwright.config.ts`, and its leak check also catches `src/svelte-shared` (#142).
+- After a full reindex, items edited while it ran are no longer indexed a second time by the next queue drain, nor hidden from public search until that drain runs: promoting the new collections marks every change they already hold as applied (#141).
 
 ### Removed
 
 - A two-word stopword that could never match, an unused client string, an unused view-mode option, an unreachable drawer handler and some dead style rules (#128).
+- The `minimatch` override in `package.json`, no longer needed: every dependency now requires a fixed release (#143).
 
 ## [3.29.4] - 2026-11-26
 

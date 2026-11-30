@@ -18,7 +18,7 @@ use Typesense\Client as TypesenseClient;
  *
  * Useful when:
  *   - You've edited data/synonyms-fr.json (new transliteration variant)
- *     and want it live without reindexing the 14K-doc collection —
+ *     and want it live without reindexing the whole collection —
  *     synonym expansion is search-time, so no reindex is needed.
  *   - The set is missing on a fresh Typesense volume.
  */

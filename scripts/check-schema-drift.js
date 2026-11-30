@@ -27,6 +27,21 @@
  *      without its schema fields is stored but never indexed (no facet, and a
  *      filter on it fails the search), and a subjectivité field missing from
  *      NUMERIC_FACET_FIELDS 400s any search filtered on it.
+ *   5. Filter quoting by schema type: every numeric facet field in either
+ *      schema must be in i18n.ts NUMERIC_FACET_FIELDS and every boolean one
+ *      in BOOLEAN_FACET_FIELDS (a backticked number or boolean 400s the
+ *      search), each member of those sets must be a facet of that type, and
+ *      ScopeFilters::NUMERIC_FIELDS must be exactly the numeric pickers of
+ *      ScopeFilters::FIELDS (the block form's compiler of the same rule).
+ *   6. The public projection: PublicSearchPolicy's exclude_fields names
+ *      content fields, every client `exclude_fields` literal restates it,
+ *      its highlight_full_fields is declared, and the export / map /
+ *      typeahead include lists name only fields their collection declares
+ *      and the key does not strip: an unknown or excluded field there is
+ *      silently missing from every exported row or marker.
+ *   7. The linked server sets: the collections' `synonym_sets` and
+ *      `curation_sets` name SynonymsSync::SET_NAME and CurationSync::SET_NAME,
+ *      the sets the rebuild provisions.
  *
  * It also prints (informational, non-fatal) the schema facet fields NOT in
  * the catalog, so deliberate exclusions stay visible.
@@ -53,13 +68,13 @@ const read = (rel) => readFileSync(join(root, rel), 'utf8');
  *   - `- name: embedding` followed by indented attribute lines
  */
 function parseSchemaFields(yamlText, label) {
-  const fields = new Map(); // name → { facet: boolean }
+  const fields = new Map(); // name → { facet: boolean, type: string }
   const lines = yamlText.split(/\r?\n/);
   let block = null; // { name, facet } for the multi-line style
 
   const commit = () => {
     if (block) {
-      fields.set(block.name, { facet: block.facet });
+      fields.set(block.name, { facet: block.facet, type: block.type });
       block = null;
     }
   };
@@ -68,13 +83,16 @@ function parseSchemaFields(yamlText, label) {
     const inline = line.match(/^\s*-\s*\{\s*name:\s*([A-Za-z0-9_]+)\s*,(.*)\}\s*(#.*)?$/);
     if (inline) {
       commit();
-      fields.set(inline[1], { facet: /facet:\s*true/.test(inline[2]) });
+      fields.set(inline[1], {
+        facet: /facet:\s*true/.test(inline[2]),
+        type: inline[2].match(/type:\s*"?([a-z0-9[\]]+)"?/)?.[1] ?? '',
+      });
       continue;
     }
     const blockStart = line.match(/^\s*-\s*name:\s*([A-Za-z0-9_]+)\s*(#.*)?$/);
     if (blockStart) {
       commit();
-      block = { name: blockStart[1], facet: false };
+      block = { name: blockStart[1], facet: false, type: '' };
       continue;
     }
     if (block) {
@@ -83,6 +101,9 @@ function parseSchemaFields(yamlText, label) {
         commit();
       } else if (/^\s+facet:\s*true\s*(#.*)?$/.test(line)) {
         block.facet = true;
+      } else {
+        const type = line.match(/^\s+type:\s*"?([a-z0-9[\]]+)"?\s*(#.*)?$/);
+        if (type) block.type = type[1];
       }
     }
   }
@@ -95,6 +116,23 @@ function parseSchemaFields(yamlText, label) {
     );
   }
   return fields;
+}
+
+/**
+ * The items of a top-level YAML list (`key:` then `  - item` lines), or null
+ * when the key is absent.
+ */
+function parseYamlList(yamlText, key) {
+  const lines = yamlText.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.startsWith(`${key}:`));
+  if (start === -1) return null;
+  const items = [];
+  for (const line of lines.slice(start + 1)) {
+    const item = line.match(/^\s+-\s*"?([A-Za-z0-9_]+)"?\s*(#.*)?$/);
+    if (!item) break;
+    items.push(item[1]);
+  }
+  return items;
 }
 
 /** Keys of FacetCatalog::FACETABLE_FIELDS (a pure-data PHP const). */
@@ -221,6 +259,39 @@ function parseTsStringSet(tsText, name, label) {
   }
   const body = tsText.slice(start, tsText.indexOf(']);', start));
   return new Set([...body.matchAll(/'([A-Za-z0-9_]+)'/g)].map((m) => m[1]));
+}
+
+/** The members of a PHP `const NAME = [ 'a', 'b', … ];` list. */
+function parsePhpStringList(phpText, name, label) {
+  const start = phpText.indexOf(`const ${name} = [`);
+  if (start === -1) {
+    throw new Error(`${label}: const ${name} not found — update the drift check.`);
+  }
+  const body = phpText.slice(start, phpText.indexOf('];', start));
+  return [...body.matchAll(/^\s*'([A-Za-z0-9_]+)'\s*,/gm)].map((m) => m[1]);
+}
+
+/** The value of a `'key' => '…'` entry in a PHP array literal. */
+function parsePhpArrayString(phpText, key, label) {
+  const m = phpText.match(new RegExp(`'${key}'\\s*=>\\s*'([^']*)'`));
+  if (!m) {
+    throw new Error(`${label}: '${key}' not found — update the drift check.`);
+  }
+  return m[1];
+}
+
+/** The members of a TS `const NAME = [ '…', … ].join(',');` field list. */
+function parseTsJoinedList(tsText, name, label) {
+  const start = tsText.indexOf(`const ${name} = [`);
+  if (start === -1) {
+    throw new Error(`${label}: const ${name} not found — update the drift check.`);
+  }
+  const body = tsText.slice(start, tsText.indexOf("].join(',')", start));
+  const fields = [...body.matchAll(/^\s*'([A-Za-z0-9_]+)'\s*,/gm)].map((m) => m[1]);
+  if (fields.length < 2) {
+    throw new Error(`${label}: parsed only ${fields.length} ${name} entries — format drift?`);
+  }
+  return fields;
 }
 
 /** Sort values from a PHP `const NAME = [ 'value' => 'Label', … ];` map. */
@@ -508,7 +579,170 @@ try {
     }
   }
 
+  // ── Filter quoting by schema type (schema ↔ client ↔ ScopeFilters) ──
+  // Numbers and booleans go into filter_by bare, strings backticked; the
+  // client decides by set membership, so a numeric or boolean facet missing
+  // from its set is quoted and Typesense rejects the whole search. Only the
+  // sentiment `_subjectivite` fields were held to this before; pub_year and
+  // has_fulltext were not.
+  const numericType = /^(int32|int64|float)(\[\])?$/;
+  const boolType = /^bool(\[\])?$/;
+  const booleanSet = parseTsStringSet(i18n, 'BOOLEAN_FACET_FIELDS', 'i18n.ts');
+  const facetsOfType = (re) => {
+    const names = new Set();
+    for (const { fields } of schemas) {
+      for (const [name, meta] of fields) {
+        if (meta.facet && re.test(meta.type)) names.add(name);
+      }
+    }
+    return names;
+  };
+  const typeChecks = [
+    { kind: 'numeric', re: numericType, set: numericSet, name: 'NUMERIC_FACET_FIELDS' },
+    { kind: 'boolean', re: boolType, set: booleanSet, name: 'BOOLEAN_FACET_FIELDS' },
+  ];
+  for (const { kind, re, set, name } of typeChecks) {
+    const schemaFields = facetsOfType(re);
+    for (const field of schemaFields) {
+      if (!set.has(field)) {
+        fail(
+          `'${field}' is a ${kind} facet in the schema but missing from i18n.ts ${name}: ` +
+            'a filter on it would be backtick-quoted and Typesense rejects the whole search.',
+        );
+      }
+    }
+    for (const field of set) {
+      if (!schemaFields.has(field)) {
+        fail(`i18n.ts ${name} names '${field}', which no schema declares as a ${kind} facet.`);
+      }
+    }
+  }
+  const scopeFiltersPhp = read('src/Search/ScopeFilters.php');
+  const pickers = parsePhpStringList(scopeFiltersPhp, 'FIELDS', 'ScopeFilters.php');
+  const pickerNumeric = parsePhpStringList(scopeFiltersPhp, 'NUMERIC_FIELDS', 'ScopeFilters.php');
+  const numericFacets = facetsOfType(numericType);
+  const expectedPickerNumeric = pickers.filter((f) => numericFacets.has(f));
+  if (
+    pickers.length < 3 ||
+    !sameList([...pickerNumeric].sort(), [...expectedPickerNumeric].sort())
+  ) {
+    fail(
+      'ScopeFilters::NUMERIC_FIELDS must be exactly the numeric facets among ScopeFilters::FIELDS.\n' +
+        `      NUMERIC_FIELDS: ${pickerNumeric.join(', ') || '(none)'}\n` +
+        `      expected:       ${expectedPickerNumeric.join(', ') || '(none)'}`,
+    );
+  }
+
+  // ── The public projection (PublicSearchPolicy ↔ client ↔ schema) ────
+  // The scoped key embeds PublicSearchPolicy, so the server enforces it
+  // whatever the client sends; the client restates exclude_fields on its
+  // own requests. The include lists are checked against the collection
+  // they read: Typesense drops an unknown field from include_fields
+  // without an error, as the key's exclude_fields drops an excluded one.
+  const policyPhp = read('src/Search/PublicSearchPolicy.php');
+  const excluded = parsePhpArrayString(policyPhp, 'exclude_fields', 'PublicSearchPolicy.php');
+  const excludedSet = new Set(excluded.split(','));
+  for (const field of excludedSet) {
+    if (!contentFields.has(field)) {
+      fail(`PublicSearchPolicy excludes '${field}', which data/schema.yaml does not declare.`);
+    }
+  }
+  const fullHighlight = parsePhpArrayString(
+    policyPhp,
+    'highlight_full_fields',
+    'PublicSearchPolicy.php',
+  );
+  for (const field of fullHighlight.split(',')) {
+    if (!contentFields.has(field)) {
+      fail(
+        `PublicSearchPolicy highlight_full_fields names '${field}', which data/schema.yaml ` +
+          'does not declare.',
+      );
+    }
+  }
+  for (const rel of ['src/svelte/lib/queryPolicy.ts', 'src/svelte/lib/suggestQuery.ts']) {
+    const literals = [...read(rel).matchAll(/exclude_fields:\s*'([^']*)'/g)].map((m) => m[1]);
+    if (literals.length === 0) {
+      fail(`${rel}: no exclude_fields literal found — update the drift check.`);
+    }
+    for (const literal of literals) {
+      if (literal !== excluded) {
+        fail(
+          `${rel} sends exclude_fields '${literal}', but PublicSearchPolicy embeds '${excluded}'.`,
+        );
+      }
+    }
+  }
+  const typesenseTs = read('src/svelte/lib/typesense.ts');
+  const includeLists = [
+    {
+      label: 'typesense.ts EXPORT_INCLUDE_FIELDS',
+      fields: parseTsJoinedList(typesenseTs, 'EXPORT_INCLUDE_FIELDS', 'typesense.ts'),
+      schema: schemas[0],
+    },
+    {
+      label: 'typesense.ts MAP_INCLUDE_FIELDS',
+      fields: parseTsJoinedList(typesenseTs, 'MAP_INCLUDE_FIELDS', 'typesense.ts'),
+      schema: schemas[1],
+    },
+  ];
+  const suggestInclude = read('src/svelte/lib/suggestQuery.ts').match(
+    /include_fields:\s*'([^']*)'/,
+  );
+  if (!suggestInclude) {
+    fail('suggestQuery.ts: no entity include_fields literal found — update the drift check.');
+  } else {
+    includeLists.push({
+      label: 'suggestQuery.ts include_fields',
+      fields: suggestInclude[1].split(','),
+      schema: schemas[1],
+    });
+  }
+  for (const { label, fields, schema } of includeLists) {
+    for (const field of fields) {
+      // `id` is every document's key, never declared as a schema field.
+      if (field !== 'id' && !schema.fields.has(field)) {
+        fail(`${label} names '${field}', which ${schema.label} does not declare.`);
+      }
+      if (excludedSet.has(field)) {
+        fail(`${label} names '${field}', which the public key's exclude_fields strips.`);
+      }
+    }
+  }
+
+  // ── Linked server sets (schema ↔ the sync that provisions them) ──────
+  const synonymSet = parsePhpStringConst(
+    read('src/Indexer/SynonymsSync.php'),
+    'SET_NAME',
+    'SynonymsSync.php',
+  );
+  const curationSet = parsePhpStringConst(
+    read('src/Indexer/CurationSync.php'),
+    'SET_NAME',
+    'CurationSync.php',
+  );
+  const linkedSets = [
+    ['data/schema.yaml', 'synonym_sets', synonymSet, 'SynonymsSync::SET_NAME'],
+    ['data/schema-index.yaml', 'synonym_sets', synonymSet, 'SynonymsSync::SET_NAME'],
+    ['data/schema.yaml', 'curation_sets', curationSet, 'CurationSync::SET_NAME'],
+  ];
+  for (const [file, key, want, source] of linkedSets) {
+    const got = parseYamlList(read(file), key);
+    if (got === null || !sameList(got, [want])) {
+      fail(
+        `${file} ${key} is [${(got ?? []).join(', ')}], but the rebuild provisions ` +
+          `${source} ('${want}').`,
+      );
+    }
+  }
+
   if (!failed) {
+    console.log(
+      `✅ filter quoting: ${numericSet.size} numeric and ${booleanSet.size} boolean facets ` +
+        'match the schema types (i18n.ts / ScopeFilters.php); exclude_fields and the export, ' +
+        'map and typeahead include lists match PublicSearchPolicy and the schemas; synonym ' +
+        'and curation sets match their syncs',
+    );
     console.log(
       `✅ legacy field aliases: ${phpAliases.size} consistent across FacetCatalog.php / ` +
         'urlState.ts / schema.yaml',

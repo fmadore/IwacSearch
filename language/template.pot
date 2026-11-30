@@ -146,7 +146,7 @@ msgid "Full (search box + facets + results)"
 msgstr ""
 
 #: src/Browse/FacetCatalog.php
-msgid "Compact (search box only — links to /search)"
+msgid "Compact (search box and results, no filters)"
 msgstr ""
 
 #: src/Browse/FacetCatalog.php
@@ -340,7 +340,7 @@ msgid "Render mode"
 msgstr ""
 
 #: view/common/block-layout/iwac-search-block-form.phtml
-msgid "Full = standalone discovery surface. Compact = header search box. Results only = curated grid (e.g. \"latest from Sidwaya\")."
+msgid "Full = standalone discovery surface. Compact = search box and results, without filters. Results only = curated grid (e.g. \"latest from Sidwaya\")."
 msgstr ""
 
 #: view/common/block-layout/iwac-search-block-form.phtml
@@ -576,7 +576,7 @@ msgid "Duration:"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
-msgid "5–15 minutes for the full ~14K-doc corpus. Live search keeps serving the previous collection until the swap completes, so there is no downtime."
+msgid "5–15 minutes for the full corpus. Live search keeps serving the previous collection until the swap completes, so there is no downtime."
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml

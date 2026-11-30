@@ -44,6 +44,7 @@ $stats = (new ReindexOrchestrator($client, $db, dirname(__DIR__, 2), $logger))->
 // The two edits land during the content stream, so they are replayed in the
 // unlocked phase; nothing changed after the second watermark.
 check($stats['catch_up']['ok'] && $stats['catch_up']['unlocked_items'] === 2 && $stats['catch_up']['items'] === 0, 'rebuild replays changes before cutover');
+check($stats['catch_up']['acknowledged'] > 0 && $journal->status()['pending'] === 0, 'promotion acknowledges the replayed changes, so the drain does not apply them again');
 check(isset($stats['gate_held_seconds']), 'cutover reports how long it held the write gate');
 check($ops->document('iwac_current', '1')['is_public'] === false && $ops->document('iwac_current', '2') === null, 'cutover includes privatization and deletion');
 check($ops->documentCount($previous) > 0, 'previous collection retained after promotion');

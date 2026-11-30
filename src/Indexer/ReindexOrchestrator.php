@@ -29,7 +29,9 @@ use Typesense\Client as TypesenseClient;
  *       re-read from the catalog, and the entity collection is built.
  *   ▸   Gate held: only IDs journaled since W2 are replayed into BOTH new
  *       collections; expected counts are adjusted by that replay's outcome
- *       and checked against the server; both aliases are promoted.
+ *       and checked against the server; both aliases are promoted, and every
+ *       journal row up to the gate's watermark is acknowledged (the new
+ *       generations hold it), so the drain does not apply it again.
  *
  * Why that is exact: a write takes the gate on its pre event and journals
  * again on its post event, after its data is committed. Any change after W2
@@ -173,6 +175,9 @@ final class ReindexOrchestrator
                 $publish->acquire(self::LOCK_WAIT_SECONDS);
                 try {
                     // Deleted IDs remain in the journal after their source row is gone.
+                    // No save can journal while the gate is held, so every row up
+                    // to $through is in the new generations once $late is replayed.
+                    $through = $journal->watermark();
                     $late = $journal->changedSince($settled);
                     $outcome = IncrementalIndexer::create($ops, $this->connection, $this->moduleRoot, $content, $index, $this->logger)
                         ->reindexItems($late);
@@ -220,6 +225,8 @@ final class ReindexOrchestrator
                         IwacInstance::CONTENT_ALIAS => [$content, $oldContent],
                         IwacInstance::INDEX_ALIAS => [$index, $oldIndex],
                     ]);
+                    // Still under both locks, so no drain batch is in flight.
+                    $acknowledged = $this->acknowledgeReplayed($journal, $through);
                 } finally {
                     $publish->release();
                 }
@@ -230,7 +237,7 @@ final class ReindexOrchestrator
 
             $stats['indexed'] = array_sum($expected);
             $stats['verified_counts'] = $expected;
-            $stats['catch_up'] = ['items' => count($late), 'unlocked_items' => count($early), 'ok' => true];
+            $stats['catch_up'] = ['items' => count($late), 'unlocked_items' => count($early), 'acknowledged' => $acknowledged, 'ok' => true];
             $indexStats['indexed'] = count($entityIds);
             $stats['index'] = $indexStats;
         } catch (Throwable $e) {
@@ -262,6 +269,24 @@ final class ReindexOrchestrator
             } catch (Throwable $e) {
                 $this->logger->error('Alias promoted, but the generation ledger could not record it', ['alias' => $alias, 'collection' => $live, 'error' => $e->getMessage()]);
             }
+        }
+    }
+
+    /**
+     * The promoted generations hold every change journaled up to $through:
+     * pass 1 streamed the catalog after the first watermark, and the two
+     * replays cover every row above it. Acknowledge those rows, so the next
+     * drain does not apply them again and public search stops hiding them
+     * as pending. Best effort, like the ledger: left pending, they are only
+     * applied twice.
+     */
+    private function acknowledgeReplayed(ChangeJournal $journal, int $through): int
+    {
+        try {
+            return $journal->acknowledgeAllThrough($through);
+        } catch (Throwable $e) {
+            $this->logger->warning('Aliases promoted, but the replayed journal rows could not be acknowledged; the next drain applies them again', ['through' => $through, 'error' => $e->getMessage()]);
+            return 0;
         }
     }
 

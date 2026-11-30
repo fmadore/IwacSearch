@@ -20,7 +20,7 @@ use Typesense\Client as TypesenseClient;
  * Useful when:
  *   - The set is missing on a fresh Typesense volume.
  *   - You've edited data/stopwords-fr.json and want it live without
- *     reindexing the 14K-doc collection.
+ *     reindexing the whole collection.
  */
 class SyncStopwords extends AbstractTypesenseJob
 {

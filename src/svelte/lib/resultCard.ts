@@ -446,11 +446,17 @@ export function buildSourceChips(
 
 /**
  * BCP-47 tag for a result's text, or undefined when the record names no
- * language this table knows. Reads the FIRST value only: a multilingual
- * record has no single tag for its title, and `lang` takes exactly one.
+ * language this table knows, or more than one. A multilingual record has no
+ * single tag for its title and `lang` takes exactly one, so it gets none
+ * rather than a guess — the rule of IWAC-theme's ResourceLanguage helper,
+ * which the item page follows: values this table cannot map are ignored, two
+ * spellings of one language count once, two languages mean no tag.
  */
 export function resultLanguageTag(d: IwacDoc): string | undefined {
-  const raw = d.language_ss?.[0];
-  if (!raw) return undefined;
-  return languageTag(raw);
+  const tags = new Set<string>();
+  for (const raw of d.language_ss ?? []) {
+    const tag = languageTag(raw);
+    if (tag) tags.add(tag);
+  }
+  return tags.size === 1 ? [...tags][0] : undefined;
 }

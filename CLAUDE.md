@@ -141,8 +141,11 @@ The cutover, retention and retry contracts are documented in `docs/operations-3.
   when `FacetCatalog::FACETABLE_FIELDS`, the schema YAMLs, and the i18n
   `FACET_LABELS` disagree. If you add a facet, all four must move together.
   The same script also pins the server contracts the client restates:
-  query_by/highlight constants, sort sets, the multi-search limit and the
-  stopword set name. `AbstractMapper::SENTIMENT_MODELS` itself is held to
+  query_by/highlight constants, sort sets, the multi-search limit, the
+  stopword, synonym and curation set names, the filter quoting of every
+  numeric and boolean facet (client sets and `ScopeFilters::NUMERIC_FIELDS`
+  against the schema types), and the public projection (`PublicSearchPolicy`
+  against the client's `exclude_fields` and its export/map include lists). `AbstractMapper::SENTIMENT_MODELS` itself is held to
   IwacVisualizations' `config/sentiment-models.json` (its `active[]` list)
   by `npm run check:sentiment`, weekly in `sentiment-models.yml`.
 - **PHP strings are gettext msgids.** A literal passed to `translate()` /

@@ -129,8 +129,8 @@ msgstr "Titre (A–Z)"
 msgid "Full (search box + facets + results)"
 msgstr "Complet (champ de recherche + facettes + résultats)"
 
-msgid "Compact (search box only — links to /search)"
-msgstr "Compact (champ de recherche seul — renvoie vers /search)"
+msgid "Compact (search box and results, no filters)"
+msgstr "Compact (champ de recherche et résultats, sans filtres)"
 
 msgid "Results only (curated grid, no search box)"
 msgstr "Résultats seuls (grille éditorialisée, sans champ de recherche)"
@@ -256,8 +256,8 @@ msgstr "Personnalisé…"
 msgid "Render mode"
 msgstr "Mode d'affichage"
 
-msgid "Full = standalone discovery surface. Compact = header search box. Results only = curated grid (e.g. \"latest from Sidwaya\")."
-msgstr "Complet = interface de recherche autonome. Compact = champ de recherche de l'en-tête. Résultats seuls = grille éditorialisée (par ex. « les derniers articles de Sidwaya »)."
+msgid "Full = standalone discovery surface. Compact = search box and results, without filters. Results only = curated grid (e.g. \"latest from Sidwaya\")."
+msgstr "Complet = interface de recherche autonome. Compact = champ de recherche et résultats, sans filtres. Résultats seuls = grille éditorialisée (par ex. « les derniers articles de Sidwaya »)."
 
 msgid "Title (optional)"
 msgstr "Titre (facultatif)"
@@ -434,8 +434,8 @@ msgstr "Lit les données à jour directement dans la base de données Omeka, con
 msgid "Duration:"
 msgstr "Durée :"
 
-msgid "5–15 minutes for the full ~14K-doc corpus. Live search keeps serving the previous collection until the swap completes, so there is no downtime."
-msgstr "5 à 15 minutes pour l'ensemble du corpus (environ 14 000 documents). La recherche publique continue de servir la collection précédente jusqu'à la bascule : aucune interruption de service."
+msgid "5–15 minutes for the full corpus. Live search keeps serving the previous collection until the swap completes, so there is no downtime."
+msgstr "5 à 15 minutes pour l'ensemble du corpus. La recherche publique continue de servir la collection précédente jusqu'à la bascule : aucune interruption de service."
 
 msgid "Run reindex"
 msgstr "Lancer la réindexation"

@@ -30,7 +30,7 @@ use Typesense\Client as TypesenseClient;
  * Idempotent: PUT /synonym_sets/{name} replaces the whole set. Safe (and
  * cheap) to call on every reindex; also invocable standalone via
  * cli/synonyms-sync.php or the admin "Sync synonyms" button, because a
- * synonym edit must not require rebuilding 14K+ docs.
+ * synonym edit must not require rebuilding the corpus.
  *
  * Requires typesense/typesense-php ^6 (the `synonymSets` resource is the
  * v30 client API) and Typesense >= 30.

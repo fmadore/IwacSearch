@@ -578,8 +578,19 @@ describe('resultLanguageTag', () => {
     expect(resultLanguageTag(doc({ language_ss: ['Gulmancema'] }))).toBeUndefined();
   });
 
-  /** `lang` takes exactly one tag; a multilingual record has no single one. */
-  it('reads the first value only', () => {
-    expect(resultLanguageTag(doc({ language_ss: ['Arabe', 'Français'] }))).toBe('ar');
+  /**
+   * `lang` takes exactly one tag, and a multilingual record has no single
+   * one: it gets none, as on the theme's item page (ResourceLanguage), rather
+   * than its first language.
+   */
+  it('tags a multilingual record with nothing', () => {
+    expect(resultLanguageTag(doc({ language_ss: ['Arabe', 'Français'] }))).toBeUndefined();
+    expect(resultLanguageTag(doc({ language_ss: ['Français', 'Anglais', 'Ewé'] }))).toBeUndefined();
+  });
+
+  it('counts two spellings of one language once and ignores unknown values', () => {
+    expect(resultLanguageTag(doc({ language_ss: ['Français', 'French'] }))).toBe('fr');
+    expect(resultLanguageTag(doc({ language_ss: ['Kabyè', 'Kabiyè'] }))).toBe('kbp');
+    expect(resultLanguageTag(doc({ language_ss: ['Gulmancema', 'Arabe'] }))).toBe('ar');
   });
 });

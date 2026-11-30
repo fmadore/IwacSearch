@@ -159,7 +159,7 @@ final class FacetCatalog
 
     public const RENDER_MODES = [
         'full'         => 'Full (search box + facets + results)', // @translate
-        'compact'      => 'Compact (search box only — links to /search)', // @translate
+        'compact'      => 'Compact (search box and results, no filters)', // @translate
         'results-only' => 'Results only (curated grid, no search box)', // @translate
     ];
 

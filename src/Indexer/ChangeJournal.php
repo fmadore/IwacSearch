@@ -26,13 +26,20 @@ final class ChangeJournal
     private const ACKNOWLEDGE_SQL = 'UPDATE iwac_search_change SET processed = 1'
         . ' WHERE processed = 0 AND item_id IN (?) AND id <= ?';
 
+    /** {@see acknowledgeAllThrough()} */
+    private const ACKNOWLEDGE_ALL_SQL = 'UPDATE iwac_search_change SET processed = 1'
+        . ' WHERE processed = 0 AND id <= ?';
+
     public function __construct(private readonly Connection $connection)
     {
     }
 
     /**
      * Create the journal and the module's other tables (see IndexingSchema),
-     * which the dashboard probe below requires together.
+     * which the dashboard probe below requires together. Only the integration
+     * suite calls it; Module::install()/upgrade() call IndexingSchema itself.
+     *
+     * @internal
      */
     public static function install(Connection $connection): void
     {
@@ -141,6 +148,27 @@ final class ChangeJournal
             [$items, $through],
             [Connection::PARAM_INT_ARRAY]
         );
+    }
+
+    /**
+     * Acknowledge every pending row up to $through, whatever its item: for
+     * the rebuild, right after it promoted generations that already hold
+     * every change journaled up to that watermark ({@see ReindexOrchestrator}).
+     * Left pending, those rows would be applied again by the next drain, and
+     * kept hidden from public search until it did. A row journaled after the
+     * watermark stays pending.
+     *
+     * Call it while holding the whole mutation gate and the publish lock, the
+     * watermark read under that same gate.
+     *
+     * @return int rows acknowledged
+     */
+    public function acknowledgeAllThrough(int $through): int
+    {
+        if ($through <= 0) {
+            return 0;
+        }
+        return (int) $this->connection->executeStatement(self::ACKNOWLEDGE_ALL_SQL, [$through]);
     }
 
     /**

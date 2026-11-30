@@ -12,7 +12,8 @@ use ReflectionClassConstant;
 
 /**
  * The drain's batch: distinct items, acknowledged up to the snapshot's newest
- * row (#133).
+ * row (#133); and the rebuild's acknowledgement of everything its promoted
+ * generations hold (#141).
  *
  * ChangeJournal talks to Doctrine DBAL, which Omeka ships and this suite does
  * not, so these tests run the class's own two statements against SQLite —
@@ -86,6 +87,34 @@ final class ChangeJournalBatchTest extends TestCase
         self::assertSame([5, 9, 6], $this->batch(50)['items']);
     }
 
+    public function testARebuildAcknowledgesEveryRowItsGenerationsHold(): void
+    {
+        // Rows from before the rebuild, from the unlocked replay and from the
+        // gated replay: the promoted generations hold them all (#141).
+        $this->append([1, 2]);
+        $this->append([3, 3]);
+        $this->append([4]);
+        $through = 5;
+        // A save journaled after the gate's watermark (its pre event, waiting
+        // on the gate) stays for the drain.
+        $this->append([2]);
+
+        self::assertSame(5, $this->acknowledgeAll($through));
+        $next = $this->batch(50);
+        self::assertSame([2], $next['items']);
+        self::assertSame(6, $next['through']);
+    }
+
+    public function testARebuildLeavesAcknowledgedRowsAlone(): void
+    {
+        // The drain applied item 1 to the old generation while the rebuild ran.
+        $this->append([1, 2]);
+        $this->acknowledge([1], 1);
+
+        self::assertSame(1, $this->acknowledgeAll(2));
+        self::assertSame([], $this->batch(50)['items']);
+    }
+
     public function testAnEmptyJournalYieldsNoBatch(): void
     {
         self::assertSame(['items' => [], 'through' => 0], $this->batch(50));
@@ -121,6 +150,13 @@ final class ChangeJournalBatchTest extends TestCase
         $sql = str_replace('IN (?)', 'IN (' . implode(',', array_fill(0, count($items), '?')) . ')', self::sql('ACKNOWLEDGE_SQL'));
         $statement = $this->db->prepare($sql);
         $statement->execute([...$items, $through]);
+        return $statement->rowCount();
+    }
+
+    private function acknowledgeAll(int $through): int
+    {
+        $statement = $this->db->prepare(self::sql('ACKNOWLEDGE_ALL_SQL'));
+        $statement->execute([$through]);
         return $statement->rowCount();
     }
 

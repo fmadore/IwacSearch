@@ -78,7 +78,8 @@ final class ScopeFilters
      * Fields whose filter_by values must be emitted BARE, not backtick-quoted.
      * Typesense rejects a backticked number on a numeric field ("Numerical
      * field has an invalid comparator"). Mirrors NUMERIC_FACET_FIELDS in
-     * src/svelte/lib/i18n.ts.
+     * src/svelte/lib/i18n.ts for the pickers above; check-schema-drift.js
+     * holds it to the numeric facets among {@see FIELDS}.
      *
      * @var list<string>
      */

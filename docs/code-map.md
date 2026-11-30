@@ -57,6 +57,7 @@ IwacSearch/
 │   │   └── CollectionRetention.php             #   old generations, journal rows, drain-job history
 │   ├── Browse/FacetCatalog.php                 # facetable fields + content/entity sort sets
 │   ├── Site/BlockLayout/IwacSearchBlock.php    # Page block — drop into any Site page (templateable)
+│   │   ├── BlockSettings.php                   #   stored block data → normalised settings, on save and on render
 │   │   ├── BlockForm.php                       #   admin form's view model (partial: view/common/block-layout/)
 │   │   ├── IntroHtml.php                       #   intro purification rules + plain text for site search
 │   │   └── IntroMigration.php                  #   3.20 upgrade step: purify + flag stored intros

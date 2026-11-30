@@ -13,9 +13,10 @@
  *
  * The first page arrives in `initial_response`, which is what lets these
  * pages render real results with no Typesense behind them: the client seeds
- * its results from it, and what it still asks for on load (the year histogram,
- * the tab counts) scripts/lighthouse/server.js answers with empty pages, while
- * the gate counts the round trips. Thumbnails stay `/files/<tier>/…` paths;
+ * its results from it, and what it still asks for on load (the year histogram;
+ * the tab counts on /search/everything are read from the snapshot since
+ * 3.29.0) scripts/lighthouse/server.js answers with empty pages, while the
+ * gate counts the round trips. Thumbnails stay `/files/<tier>/…` paths;
  * the server answers them with the placeholders beside the fixtures.
  *
  * Re-capture deliberately — the hits are a snapshot of the live index, and a
