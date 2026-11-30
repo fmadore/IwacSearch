@@ -1,6 +1,6 @@
 {
   "name": "iwac-search-client",
-  "version": "3.29.4",
+  "version": "3.30.0",
   "description": "Svelte client for the IwacSearch Omeka S module — public discovery surface backed by Typesense.",
   "private": true,
   "license": "GPL-3.0-or-later",
