@@ -288,6 +288,21 @@ const BUNDLES = [
   'iwac-search-header.css',
 ];
 
+/**
+ * The committed baseline, or an empty one when none exists yet. Read once
+ * rather than checked first, so the file cannot change between the two.
+ */
+function readBaseline() {
+  let raw;
+  try {
+    raw = readFileSync(BASELINE, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return { pages: {} };
+    throw error;
+  }
+  return JSON.parse(raw);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const pages = args.only || PAGES;
@@ -295,9 +310,7 @@ async function main() {
   if (unbuilt.length) {
     throw new Error(`asset/dist has no ${unbuilt.join(', ')}: run \`npm run build\` first`);
   }
-  const committed = existsSync(BASELINE)
-    ? JSON.parse(readFileSync(BASELINE, 'utf8'))
-    : { pages: {} };
+  const committed = readBaseline();
   mkdirSync(OUT, { recursive: true });
 
   const server = await startServer();

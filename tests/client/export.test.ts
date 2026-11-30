@@ -131,6 +131,14 @@ describe('result export serializers', () => {
     expect(bibtex).toContain('journal = {Al Mawadda}');
   });
 
+  /** A backslash or brace in a title must not open a command or a group. */
+  it('drops backslashes and braces from BibTeX values', () => {
+    const marked: IwacDoc = { ...reference, title: 'A \\textbf{bold} 50% _note_' };
+    expect(serialize('bibtex', [marked], meta, 'fr')).toContain(
+      'title = {A textbf bold 50\\% \\_note\\_}',
+    );
+  });
+
   describe('audiovisual rows', () => {
     it('carries the channel, the running time and the watch URL in text', () => {
       const text = serialize('txt', [video], meta, 'en');

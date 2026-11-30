@@ -6,6 +6,11 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Fixed
+
+- BibTeX export now drops backslashes and braces and escapes `& % # _ $` in a single pass, which clears the CodeQL incomplete-sanitization alert.
+- `check:lighthouse` reads the committed baseline once instead of checking that it exists first.
+
 ## [3.30.0] - 2026-11-30
 
 **Upgrade:** the entity schema becomes `iwac_index_v6` (content stays `iwac_v12`). Run a full reindex right after installing; it also rewrites dates, YouTube countries, bilingual titles and full-text bodies in the content index.

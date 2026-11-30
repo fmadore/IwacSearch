@@ -319,11 +319,14 @@ function bibtexType(d: IwacDoc): string {
 
 /** Minimal BibTeX escaping for the IWAC value space. */
 function bib(value: string): string {
-  return value
-    .replace(/[\\{}]/g, ' ')
-    .replace(/([&%#_$])/g, '\\$1')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    value
+      // One pass: drop backslash and braces (BibTeX markup), escape the
+      // characters it would otherwise read as commands.
+      .replace(/[\\{}&%#_$]/g, (c) => ('\\{}'.includes(c) ? ' ' : `\\${c}`))
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 function toBibtex(docs: IwacDoc[]): string {
