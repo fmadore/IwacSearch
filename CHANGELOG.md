@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.31.0] - 2026-11-30
+
 ### Added
 
 - Under the search box, a one-line tip names the two search operators the module already honoured: `"exact phrase"` to match a phrase and `-word` to leave a word out (#144).
