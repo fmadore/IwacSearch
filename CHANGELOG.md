@@ -17,6 +17,10 @@ Versions that were never published (tagged and released) are folded into the nex
 - On an item set's page, a signed-in editor who can see private items in the set gets Omeka's full listing whenever the search index (public items only) holds fewer items than they can see. Before, a set with 99 public items and one private one showed the search, without the private item.
 - On a page with two search blocks, going Back no longer erases the Forward history: the block that Back restored wrote the same search to a new history entry.
 
+### Security
+
+- The development dependency `cross-spawn` moves to 7.1.2, which clears a critical advisory (GHSA-ghv9-86vm-4v8m: command injection on Windows when spawning batch files). It is used only by the build and lint tools, not by the module on the server or the search page.
+
 ## [3.31.0] - 2026-11-30
 
 ### Added
