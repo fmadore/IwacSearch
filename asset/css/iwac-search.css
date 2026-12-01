@@ -251,23 +251,28 @@
  * image rather than an ink-able mask, and forced-colors mode leaves it alone
  * (only background-color is overridden there). The Wikidata barcode is cropped to its own 24 × 14.834 box, so it is sized by
  * height and sits on the text line.
+ *
+ * The card's link is an inline-flex row (mark, identifier, arrow never wrap
+ * apart), where vertical-align does nothing: an empty flex item sits on the
+ * baseline by its bottom edge, so each mark is nudged down by position.
  */
 .iwac-search-block__root .iwac-id-mark {
   display: inline-block;
+  position: relative;
   margin-inline-end: 0.35em;
   background: no-repeat center / contain;
 }
 .iwac-search-block__root .iwac-id-mark--doi {
   width: 1em;
   height: 1em;
-  vertical-align: -0.15em;
+  top: 0.15em;
   background-image: url('../img/doi.svg');
 }
 .iwac-search-block__root .iwac-id-mark--wikidata {
   background-image: url('../img/wikidata.svg');
   height: 0.75em;
   aspect-ratio: 24 / 14.834;
-  vertical-align: -0.02em;
+  top: 0.02em;
 }
 
 /*

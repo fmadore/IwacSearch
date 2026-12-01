@@ -229,7 +229,10 @@
           role="img"
           aria-label={link.label}
           title={link.label}
-        ></span>{link.id}<span class="iwac-card__external-icon" aria-hidden="true">
+        ></span><span class="iwac-card__id-text">{link.id}</span><span
+          class="iwac-card__external-icon"
+          aria-hidden="true"
+        >
           <Icon name="external" />
         </span>
       </a>
@@ -1169,10 +1172,24 @@
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
   }
-  /* DOI / Wikidata: a DOI has no break opportunity of its own and outruns a
-     phone's line. The arrow is the theme's external-link glyph, quieter than
-     the identifier it follows. */
+  /* DOI / Wikidata: mark, identifier and arrow are one unit — a line may wrap
+     before the chip, never between the scheme's mark and its identifier (the
+     Wikidata barcode used to end one line with its QID starting the next).
+     The flex items cannot wrap apart; a DOI longer than the whole line still
+     breaks inside its own text, because it has no break opportunity of its
+     own. The arrow is the theme's external-link glyph, quieter than the
+     identifier it follows. */
   .iwac-card__chip--id {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 100%;
+  }
+  .iwac-card__chip--id :global(.iwac-id-mark),
+  .iwac-card__chip--id .iwac-card__external-icon {
+    flex: none;
+  }
+  .iwac-card__id-text {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
   .iwac-card__external-icon {

@@ -6,9 +6,15 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.32.1] - 2026-12-01
+
 ### Changed
 
 - The entity map loads MapLibre GL 6.20.0 (from 6.16.0), the same files and SRI hashes as IwacVisualizations 2.16.0, so a visitor moving between a search map and a dashboard map downloads the library once again. Deploy it with IwacVisualizations 2.16.0 or later.
+
+### Fixed
+
+- On a phone, a result card's DOI or Wikidata link no longer leaves the scheme's mark at the end of one line and the identifier at the start of the next: the mark, the identifier and the arrow now wrap together.
 
 ## [3.32.0] - 2026-12-01
 
