@@ -5,7 +5,7 @@ The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
 baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
 the full notes of each version.
 
-## Unreleased: date precision and the December 2026 review fixes
+## 3.32.0 (2026-12-01): date precision and the December 2026 review fixes
 
 **Schema `iwac_v13` — a full reindex is required** (the entity schema is unchanged). The content
 collection gains `date_precision_s`, so a date catalogued as a month or a year is no longer shown
