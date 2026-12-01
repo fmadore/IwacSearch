@@ -82,7 +82,11 @@ final class IwacItemSetSearch extends AbstractHelper
             }
             // References, not representations: only the total is read.
             $coreCount = (int) $view->api()->search('items', $query, ['responseContent' => 'reference'])->getTotalResults();
-            if (!ItemSetSurface::covers($found, $coreCount)) {
+            // A signed-in visitor's count includes the private items they
+            // may see, which the public index never holds: for them only a
+            // full match stands in, and anything short keeps core's listing.
+            $signedIn = $view->identity() !== null;
+            if (!ItemSetSurface::covers($found, $coreCount, $signedIn)) {
                 return '';
             }
 

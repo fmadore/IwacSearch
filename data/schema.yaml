@@ -34,7 +34,7 @@
 #     dependency at search time.
 #
 # Versioning:
-#   - The actual collection is named `iwac_v12` and aliased as `iwac_current`.
+#   - The actual collection is named `iwac_v13` and aliased as `iwac_current`.
 #     (v1 → v2: French stemming + the `iwac_diversity` curation set.
 #      v2 → v3: accent-insensitive indexing (locale dropped), alt_title_txt,
 #      subjects_ss, searchable/facetable publisher_s + book_title_s, and the
@@ -89,8 +89,10 @@
 #      form whichever way bibo:doi was catalogued.
 #      v11 → v12: the sixth sentiment annotator, claude-haiku-5.5 (Omeka
 #      `iwac:claudeHaiku55*`), which IwacVisualizations' registry had listed
-#      as active while search could not filter on it. New fields only.)
-#   - Schema changes ⇒ bump the name (`iwac_v11` → `iwac_v12`), atomic-swap
+#      as active while search could not filter on it. New fields only.
+#      v12 → v13: `date_precision_s`, so a date catalogued as a month or a
+#      year is no longer shown and exported as its first day.)
+#   - Schema changes ⇒ bump the name (`iwac_v12` → `iwac_v13`), atomic-swap
 #     the alias. The browser only ever queries the alias, so swaps are
 #     zero-downtime.
 #
@@ -100,7 +102,7 @@
 # both the bulk reindex and the M4 incremental path. No Hugging Face.
 # country_ss is derived (newspaper→country / item-set). See docs/data-sources.md.
 
-name: iwac_v12
+name: iwac_v13
 
 # Global curation set linked to this collection. The set itself is created
 # (idempotently) by src/Indexer/CurationSync.php during the bulk reindex.
@@ -249,6 +251,10 @@ fields:
 
   # ── Time ──────────────────────────────────────────────────────────────
   - { name: date,           type: int64, facet: false, sort: true, optional: true }   # epoch seconds
+  # How much of `date` the cataloguer supplied: year | month | day. `date` is
+  # the period's first day (for sorting), so the card and the citation
+  # exports print only this much of it. Display-only, never queried.
+  - { name: date_precision_s, type: string, index: false, optional: true }
   - { name: date_decade_ss, type: "string[]", facet: true, optional: true }              # ["1990s"]
   - { name: pub_year,       type: int32, facet: true, sort: true, optional: true }
 

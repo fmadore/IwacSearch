@@ -58,6 +58,12 @@ Changed in v6 (schema `iwac_v6`):
 | `gpt_5_6_luna_*` (surfaced sentiment trio)       | `iwac:gpt56Luna*` — replaces the generation-1 `gemini_3_flash_preview_*` trio     |
 | `mistral_small_2603_*`, `deepseek_v4_flash_0731_*` | `iwac:mistralSmall2603*` / `iwac:deepseekV4Flash0731*` — indexed, not surfaced  |
 
+Added in v13 (schema `iwac_v13`):
+
+| Search field       | Source / behavior                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `date_precision_s` | how much of `dcterms:date` was supplied (`year`, `month`, `day`); `date` stays the period's first day |
+
 Added in v12 (schema `iwac_v12`):
 
 | Search field          | Source / behavior                                                         |

@@ -124,13 +124,23 @@ function pageRange(d: IwacDoc): [string, string] {
  * Epoch seconds → [YYYY, MM, DD] (UTC), or null when the record is undated.
  * Zero and negative epochs are real dates (1970-01-01 and anything earlier):
  * an undated record has no `date` field at all, never a 0.
+ *
+ * Only the parts the record supplies are filled: the epoch of a date
+ * catalogued as `1994-03` is 1 March, so its day is '' — and a bare year
+ * leaves both month and day empty. A collection built before iwac_v13
+ * carries no `date_precision_s` and reads as a full day.
  */
 function dateParts(d: IwacDoc): [string, string, string] | null {
   if (typeof d.date !== 'number' || !Number.isFinite(d.date)) return null;
   const dt = new Date(d.date * 1000);
   if (Number.isNaN(dt.getTime())) return null;
+  const precision = d.date_precision_s ?? 'day';
   const pad = (n: number): string => String(n).padStart(2, '0');
-  return [String(dt.getUTCFullYear()), pad(dt.getUTCMonth() + 1), pad(dt.getUTCDate())];
+  return [
+    String(dt.getUTCFullYear()),
+    precision === 'year' ? '' : pad(dt.getUTCMonth() + 1),
+    precision === 'day' ? pad(dt.getUTCDate()) : '',
+  ];
 }
 
 function year(d: IwacDoc): string {
@@ -275,8 +285,11 @@ function toRis(docs: IwacDoc[], locale: Locale): string {
     tag('SP', sp);
     tag('EP', ep);
     tag('PY', year(d));
+    // RIS DA is `YYYY/MM/DD/other`, each part optional: March 1994 is
+    // `1994/03//`. A bare year says nothing PY does not, so it gets no DA.
     const parts = dateParts(d);
-    if (parts) tag('DA', parts.join('/'));
+    if (parts && parts[1] !== '')
+      tag('DA', parts[2] === '' ? `${parts[0]}/${parts[1]}//` : parts.join('/'));
     tag('ET', d.edition_s);
     tag('LA', d.language_ss?.[0]);
     for (const kw of d.subjects_ss ?? []) tag('KW', kw);

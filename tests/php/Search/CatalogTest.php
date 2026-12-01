@@ -36,6 +36,40 @@ final class CatalogTest extends TestCase
         );
     }
 
+    public function testEachCollectionIsOfferedOnlyTheFacetsItDeclares(): void
+    {
+        $content = FacetCatalog::facetableFieldsFor(PresetCatalog::CARD_CONTENT);
+        self::assertArrayNotHasKey('entity_type_s', $content);
+        self::assertArrayNotHasKey('is_part_of_ss', $content);
+        self::assertArrayHasKey('country_ss', $content);
+        self::assertArrayHasKey('type_s', $content);
+
+        self::assertSame(
+            ['entity_type_s', 'is_part_of_ss', 'country_ss'],
+            array_keys(FacetCatalog::facetableFieldsFor(PresetCatalog::CARD_ENTITY))
+        );
+
+        self::assertSame(
+            ['country_ss'],
+            FacetCatalog::normaliseFacets(['entity_type_s', 'country_ss', 'is_part_of_ss'], PresetCatalog::CARD_CONTENT)
+        );
+        self::assertSame(
+            ['entity_type_s', 'country_ss'],
+            FacetCatalog::normaliseFacets(['entity_type_s', 'topics_ss', 'country_ss'], PresetCatalog::CARD_ENTITY)
+        );
+    }
+
+    public function testEveryPresetAsksOnlyForFacetsItsCollectionDeclares(): void
+    {
+        foreach (PresetCatalog::all() as $preset) {
+            self::assertSame(
+                $preset->facets,
+                FacetCatalog::normaliseFacets($preset->facets, $preset->card),
+                $preset->key
+            );
+        }
+    }
+
     public function testNormaliseFacetsDedupesAndDropsNonStrings(): void
     {
         self::assertSame(

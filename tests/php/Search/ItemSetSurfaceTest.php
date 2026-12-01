@@ -123,5 +123,11 @@ final class ItemSetSurfaceTest extends TestCase
         self::assertFalse(ItemSetSurface::covers(979, 1000), 'a class the index does not carry');
         self::assertFalse(ItemSetSurface::covers(40, 47), "an editor's count includes private items");
         self::assertFalse(ItemSetSurface::covers(3, 0), 'an empty set has nothing to search');
+
+        // Signed in: core's count holds the private items the index never
+        // will, so the slack is off. 99 of 100 is one private item hidden.
+        self::assertFalse(ItemSetSurface::covers(99, 100, true), 'one private item a signed-in editor may see');
+        self::assertTrue(ItemSetSurface::covers(100, 100, true));
+        self::assertTrue(ItemSetSurface::covers(99, 100), 'anonymous: the same count is lag, and covers');
     }
 }

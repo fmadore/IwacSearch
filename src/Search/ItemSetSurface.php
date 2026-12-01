@@ -148,11 +148,20 @@ final class ItemSetSurface
      *                         null when Typesense did not answer.
      * @param int  $coreCount  Core's count of the set's items, as the current
      *                         visitor may see them.
+     * @param bool $exact      The visitor is signed in. Core's count then
+     *                         includes the private items they may see and
+     *                         the public index never holds, and the slack
+     *                         cannot tell those from indexer lag: 99 public
+     *                         of 100 would pass, and the editor would lose
+     *                         the private one. Only a full match stands in.
      */
-    public static function covers(?int $found, int $coreCount): bool
+    public static function covers(?int $found, int $coreCount, bool $exact = false): bool
     {
         if ($found === null || $found <= 0 || $coreCount <= 0) {
             return false;
+        }
+        if ($exact) {
+            return $found >= $coreCount;
         }
         return $found >= (int) ceil($coreCount * self::MIN_COVERAGE);
     }

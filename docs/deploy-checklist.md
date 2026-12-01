@@ -5,6 +5,18 @@ The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
 baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
 the full notes of each version.
 
+## Unreleased: date precision and the December 2026 review fixes
+
+**Schema `iwac_v13` — a full reindex is required** (the entity schema is unchanged). The content
+collection gains `date_precision_s`, so a date catalogued as a month or a year is no longer shown
+and exported as its first day. Reindex right after installing; until then every date reads as a
+full day, as before.
+
+- [ ] Install the module update, run the full reindex, and confirm `iwac_current` points at `iwac_v13`.
+- [ ] A record catalogued with a month only (`dcterms:date` like `1994-03`) reads "mars 1994" on its card, and its RIS export has `DA  - 1994/03//`.
+- [ ] A record dated with a year only reads "1994" and its RIS export has `PY  - 1994` and no `DA`.
+- [ ] Signed in, an item set holding a private item shows Omeka's listing, not the search; signed out, the same set shows the search.
+
 ## 3.29.1 (2026-11-21): a dependency refresh
 
 **No reindex** (the schemas are unchanged). The PHP client moves to Guzzle 8.5.4 and the search

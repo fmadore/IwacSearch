@@ -50,7 +50,10 @@ final class BlockSettings
         $data['preset'] = $preset?->key ?? PresetCatalog::CUSTOM;
         $card = $preset?->card ?? PresetCatalog::CARD_CONTENT;
 
-        $data['prominent_facets'] = self::facets($data);
+        // The stored facet list is read only by the Custom scope, which
+        // always searches the content collection — so it is held to that
+        // collection whatever scope is selected now.
+        $data['prominent_facets'] = self::facets($data, PresetCatalog::CARD_CONTENT);
 
         // Value pickers: structural normalisation, then the fields the
         // scope's collection has. Deliberately NOT checked against the live
@@ -103,8 +106,10 @@ final class BlockSettings
             $card             = PresetCatalog::CARD_CONTENT;
             $lockedFilters    = self::string($data, 'locked_filters');
             // Same normaliser as the save: a field retired since the block
-            // was saved would otherwise reach the client's facet_by.
-            $prominentFacets  = self::facets($data);
+            // was saved, or one only the entity index declares (saved before
+            // the form offered each collection its own list), would
+            // otherwise reach the client's facet_by.
+            $prominentFacets  = self::facets($data, $card);
             $scopeDefaultSort = '_text_match:desc';
             // Custom blocks expose country however the editor configured it.
             $hideCountry      = false;
@@ -151,10 +156,10 @@ final class BlockSettings
      * @param  array<array-key, mixed> $data
      * @return list<string>
      */
-    private static function facets(array $data): array
+    private static function facets(array $data, string $card): array
     {
         $facets = $data['prominent_facets'] ?? null;
-        return FacetCatalog::normaliseFacets(is_iterable($facets) ? $facets : []);
+        return FacetCatalog::normaliseFacets(is_iterable($facets) ? $facets : [], $card);
     }
 
     /**

@@ -7,6 +7,7 @@ import {
   buildByline,
   buildCitationParts,
   buildSourceChips,
+  cardDatePrecision,
   entityDocumentsUrl,
   formatDate,
   formatDuration,
@@ -58,8 +59,9 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
   const typeLabel = $derived(typeKey ? typeLabelFor(typeKey, locale) : '');
   const isReference = $derived(typeKey === 'reference');
   const referenceType = $derived(doc.reference_type_ss?.[0] ?? '');
-  const dateLabel = $derived(formatDate(locale, doc.date, doc.pub_year, isReference));
-  const dateTime = $derived(isoDate(doc.date, doc.pub_year, isReference));
+  const datePrecision = $derived(cardDatePrecision(doc));
+  const dateLabel = $derived(formatDate(locale, doc.date, doc.pub_year, datePrecision));
+  const dateTime = $derived(isoDate(doc.date, doc.pub_year, datePrecision));
 
   // Thumbnail source. ONE derivation for both layouts now: `medium` is the
   // 1× answer at both the 112px list thumb and the ~190px gallery tile, and

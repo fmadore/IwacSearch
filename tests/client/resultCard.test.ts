@@ -6,6 +6,7 @@ import {
   buildCitationParts,
   buildSourceChips,
   entityDocumentsUrl,
+  cardDatePrecision,
   formatDate,
   formatDuration,
   formatYearRange,
@@ -376,9 +377,23 @@ describe('formatDate', () => {
     expect(formatDate('en', epoch, 1989)).not.toContain('3,');
   });
 
+  /**
+   * The indexer stores `1994-03` as 1 March and `1994` as 1 January; only
+   * the precision says the day (or month) was never catalogued.
+   */
+  it('prints a month-precision date as the month and year', () => {
+    const march = Date.UTC(1994, 2, 1) / 1000;
+    expect(formatDate('en', march, 1994, 'month')).toBe('March 1994');
+    expect(formatDate('fr', march, 1994, 'month')).toBe('mars 1994');
+  });
+
+  it('keeps the day of a genuine first of the month', () => {
+    expect(formatDate('fr', Date.UTC(1994, 2, 1) / 1000, 1994, 'day')).toBe('1 mars 1994');
+  });
+
   /** References carry a Jan-1 epoch: printing a day would invent precision. */
   it('prints the year only when asked, ignoring the epoch entirely', () => {
-    expect(formatDate('en', epoch, 1989, true)).toBe('1989');
+    expect(formatDate('en', epoch, 1989, 'year')).toBe('1989');
   });
 
   it('falls back to the year when there is no usable epoch', () => {
@@ -405,6 +420,18 @@ describe('formatDate', () => {
   });
 });
 
+describe('cardDatePrecision', () => {
+  it('is what the record catalogued, the year for a reference, and a day by default', () => {
+    expect(
+      cardDatePrecision({ id: '1', title: 't', type_s: 'article', date_precision_s: 'month' }),
+    ).toBe('month');
+    expect(
+      cardDatePrecision({ id: '1', title: 't', type_s: 'reference', date_precision_s: 'day' }),
+    ).toBe('year');
+    expect(cardDatePrecision({ id: '1', title: 't', type_s: 'article' })).toBe('day');
+  });
+});
+
 /** S-19: the <time datetime> beside each date label — the stored day, in UTC. */
 describe('isoDate', () => {
   it('is the stored calendar day for dated content, wherever the reader is', () => {
@@ -412,15 +439,19 @@ describe('isoDate', () => {
   });
 
   it('is the year alone where the card shows only a year, and undefined when undated', () => {
-    expect(isoDate(626140800, 1989, true)).toBe('1989');
+    expect(isoDate(626140800, 1989, 'year')).toBe('1989');
     expect(isoDate(undefined, 2016)).toBe('2016');
     expect(isoDate(undefined, undefined)).toBeUndefined();
+  });
+
+  it('is the year and month for a month-precision date', () => {
+    expect(isoDate(Date.UTC(1994, 2, 1) / 1000, 1994, 'month')).toBe('1994-03');
   });
 
   it('keeps the day for 1970-01-01 and earlier (#132)', () => {
     expect(isoDate(Date.UTC(1965, 4, 12) / 1000, 1965)).toBe('1965-05-12');
     expect(isoDate(0, 1970)).toBe('1970-01-01');
-    expect(isoDate(Date.UTC(1965, 4, 12) / 1000, 1965, true)).toBe('1965');
+    expect(isoDate(Date.UTC(1965, 4, 12) / 1000, 1965, 'year')).toBe('1965');
   });
 });
 

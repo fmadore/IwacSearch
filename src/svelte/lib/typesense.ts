@@ -56,6 +56,8 @@ const EXPORT_INCLUDE_FIELDS = [
   'creator_ss',
   'editor_ss',
   'date',
+  // How much of `date` is real, so a month or year is not exported as a day.
+  'date_precision_s',
   'pub_year',
   'publisher_s',
   'book_title_s',

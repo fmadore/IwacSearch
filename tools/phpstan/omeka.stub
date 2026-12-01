@@ -25,12 +25,15 @@ namespace Laminas\View\Renderer;
  * site, whatever its own docblock says; status() and api() have no
  * __invoke, so the call returns the helper itself), then Laminas' (basePath
  * returns a string or throws, though laminas-view's list says string|null),
- * then the module's own (config/module.config.php, view_helpers).
+ * then the module's own (config/module.config.php, view_helpers). identity()
+ * is the signed-in user or null; the module reads only whether it is null,
+ * so it is typed object|null rather than naming the Doctrine entity.
  *
  * @method string|null assetUrl(string $file, string|null $module = null, bool $override = false, bool $versioned = true, bool $absolute = false)
  * @method \Omeka\Api\Representation\SiteRepresentation|null currentSite()
  * @method \Omeka\View\Helper\Status status()
  * @method \Omeka\View\Helper\Api api()
+ * @method object|null identity()
  * @method string basePath(string|null $file = null)
  * @method string url(string|null $name = null, array<string, mixed> $params = [], array<string, mixed>|bool $options = [], bool $reuseMatchedParams = false)
  * @method string partial(string $name, array<string, mixed>|null $values = null)

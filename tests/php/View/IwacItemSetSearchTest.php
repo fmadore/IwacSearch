@@ -49,8 +49,12 @@ final class IwacItemSetSearchTest extends TestCase
     /**
      * @param array<string, mixed>|\Throwable $typesense one multi_search result, or a throwable
      */
-    private function search(array|\Throwable $typesense, int|\Throwable $coreCount, ?object $site = null): string
-    {
+    private function search(
+        array|\Throwable $typesense,
+        int|\Throwable $coreCount,
+        ?object $site = null,
+        ?object $identity = null,
+    ): string {
         $client = (new \ReflectionClass(TypesenseClient::class))->newInstanceWithoutConstructor();
         $client->multiSearch = new class ($typesense, $this->sent) extends MultiSearch {
             /** @param array<string, mixed>|\Throwable $response */
@@ -73,7 +77,7 @@ final class IwacItemSetSearchTest extends TestCase
             }
         };
         $helper = new IwacItemSetSearch(new InitialResponseRenderer(clientFactory: static fn(): TypesenseClient => $client));
-        $helper->setView($this->view($coreCount, $site));
+        $helper->setView($this->view($coreCount, $site, $identity));
         return $helper(new class {
             public function id(): int
             {
@@ -82,7 +86,7 @@ final class IwacItemSetSearchTest extends TestCase
         });
     }
 
-    private function view(int|\Throwable $coreCount, ?object $site): PhpRenderer
+    private function view(int|\Throwable $coreCount, ?object $site, ?object $identity = null): PhpRenderer
     {
         $test = $this;
         $recorder = new class {
@@ -92,13 +96,19 @@ final class IwacItemSetSearchTest extends TestCase
                 return $this;
             }
         };
-        return new class ($test, $coreCount, $site, $recorder) extends PhpRenderer {
+        return new class ($test, $coreCount, $site, $recorder, $identity) extends PhpRenderer {
             public function __construct(
                 private readonly IwacItemSetSearchTest $test,
                 private readonly int|\Throwable $coreCount,
                 private readonly ?object $site,
                 private readonly object $recorder,
+                private readonly ?object $identity,
             ) {
+            }
+
+            public function identity(): ?object
+            {
+                return $this->identity;
             }
 
             public function currentSite(): ?object
@@ -271,6 +281,20 @@ final class IwacItemSetSearchTest extends TestCase
         self::assertSame('', $this->search(['results' => [['error' => 'Not found', 'code' => 404]]], 25), 'a search error');
         self::assertSame('', $this->search(self::found(25), new RuntimeException('database gone')), 'core failing');
         self::assertSame([], $this->partials, 'nothing was mounted');
+    }
+
+    public function testASignedInVisitorKeepsCoresListingUnlessTheIndexHoldsEveryItem(): void
+    {
+        $editor = new \stdClass();
+
+        // 99 public items and one private one the editor may see: inside the
+        // anonymous slack, but the index can never show the private item.
+        self::assertSame('', $this->search(self::found(99), 100, self::site(), $editor), 'one private item of 100');
+        self::assertSame([], $this->partials);
+
+        self::assertSame('<section>mounted</section>', $this->search(self::found(100), 100, self::site(), $editor), 'all public');
+        // An anonymous visitor still gets the slack, for the indexer's lag.
+        self::assertSame('<section>mounted</section>', $this->search(self::found(99), 100, self::site()));
     }
 
     public function testCoreIsNotCountedWhenTheIndexHoldsNothingForTheSet(): void

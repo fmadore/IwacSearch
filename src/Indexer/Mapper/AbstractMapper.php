@@ -409,10 +409,14 @@ abstract class AbstractMapper implements MapperInterface
         if ($iso === '') {
             return;
         }
-        $epoch = $this->dateToEpoch($iso);
-        $year  = $this->dateToYear($iso);
-        if ($epoch !== null) {
-            $doc['date'] = $epoch;
+        $parsed = $this->parseDate($iso);
+        $year   = $this->dateToYear($iso);
+        if ($parsed !== null) {
+            $doc['date'] = $parsed['epoch'];
+            // The epoch is the period's first day, for sorting and the year
+            // slider; the precision is what the cataloguer actually said, so
+            // a card or a citation never turns "March 1994" into 1 March.
+            $doc['date_precision_s'] = $parsed['precision'];
         }
         if ($year !== null) {
             $doc['pub_year'] = $year;
@@ -613,8 +617,8 @@ abstract class AbstractMapper implements MapperInterface
     /**
      * `YYYY`, `YYYY-MM` or `YYYY-MM-DD` → Unix epoch seconds at midnight UTC
      * of the period's first day: a bare year is 1 January, a year-month the
-     * 1st. The client formats `date` as a calendar day in UTC, and a negative
-     * epoch is a real pre-1970 date.
+     * 1st. The client formats `date` in UTC to the supplied precision, and
+     * a negative epoch is a real pre-1970 date.
      *
      * Parsed strictly, never by strtotime(), which reads free text as
      * something: `1990-00-00` became 30 November 1989 under a `pub_year` of
@@ -625,8 +629,13 @@ abstract class AbstractMapper implements MapperInterface
      * ignored, for that midnight rule. Anything else — an impossible day
      * (`1990-02-30`), a range (`1990/1995`), a doubt (`1990?`), prose — gets
      * no `date`; {@see dateToYear()} still reads the year it starts with.
+     *
+     * The precision says how much of the date the value supplied: `day`,
+     * `month` (`1994-03`, `1994-03-00`) or `year` (`1994`, `1994-00-00`).
+     *
+     * @return array{epoch: int, precision: 'year'|'month'|'day'}|null
      */
-    final protected function dateToEpoch(string $iso): ?int
+    final protected function parseDate(string $iso): ?array
     {
         $matched = preg_match(
             '/^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T\d{2}(?::\d{2}(?::\d{2})?)?)?)?)?$/',
@@ -643,13 +652,17 @@ abstract class AbstractMapper implements MapperInterface
             return null;
         }
         $epoch = gmmktime(0, 0, 0, max($month, 1), max($day, 1), $year);
-        return $epoch === false ? null : $epoch;
+        if ($epoch === false) {
+            return null;
+        }
+        $precision = $month === 0 ? 'year' : ($day === 0 ? 'month' : 'day');
+        return ['epoch' => $epoch, 'precision' => $precision];
     }
 
     /**
      * The year a `dcterms:date` value starts with, for `pub_year` and the
      * decade facet — read loosely on purpose, so `1990?` and `1990/1995`
-     * still file under 1990 when {@see dateToEpoch()} refuses them a day.
+     * still file under 1990 when {@see parseDate()} refuses them a day.
      */
     final protected function dateToYear(string $iso): ?int
     {

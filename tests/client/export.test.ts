@@ -110,6 +110,29 @@ describe('result export serializers', () => {
     expect(serialize('ris', [undated], meta, 'fr')).not.toContain('DA  - ');
   });
 
+  /**
+   * `1994-03` is indexed as 1 March and `1994` as 1 January: the precision is
+   * what keeps either from being cited as a day nobody catalogued.
+   */
+  it('writes only the catalogued parts of the date into RIS DA', () => {
+    const firstOfMarch = Date.UTC(1994, 2, 1) / 1000;
+    const month: IwacDoc = { ...publication, date: firstOfMarch, date_precision_s: 'month' };
+    const day: IwacDoc = { ...publication, date: firstOfMarch, date_precision_s: 'day' };
+    const yearOnly: IwacDoc = {
+      ...publication,
+      date: Date.UTC(1994, 0, 1) / 1000,
+      date_precision_s: 'year',
+    };
+
+    const monthRis = serialize('ris', [month], meta, 'fr');
+    expect(monthRis).toContain('DA  - 1994/03//');
+    expect(monthRis).not.toContain('1994/03/01');
+    expect(serialize('ris', [day], meta, 'fr')).toContain('DA  - 1994/03/01');
+    const yearRis = serialize('ris', [yearOnly], meta, 'fr');
+    expect(yearRis).toContain('PY  - 1994');
+    expect(yearRis).not.toContain('DA  - ');
+  });
+
   /** The card marks an AI body with the EU label; the export must not launder it. */
   it('notes an AI-written abstract next to it in RIS', () => {
     const summarised: IwacDoc = { ...publication, abstract_ai: true };

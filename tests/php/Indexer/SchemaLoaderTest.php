@@ -71,8 +71,12 @@ final class SchemaLoaderTest extends TestCase
         // The collection NAME is the deployment contract: a schema change that
         // reaches production without a bump silently keeps serving the old
         // collection. v7 added the audiovisual fields asserted below; v9 the
-        // Gemma and Qwen sentiment fields.
-        self::assertSame('iwac_v12', $schema['name']);
+        // Gemma and Qwen sentiment fields; v13 date_precision_s.
+        self::assertSame('iwac_v13', $schema['name']);
+        self::assertSame(
+            ['name' => 'date_precision_s', 'type' => 'string', 'index' => false, 'optional' => true],
+            $fields['date_precision_s']
+        );
         self::assertSame('string', $toc['type']);
         self::assertTrue($toc['stem']);
         self::assertTrue($toc['optional']);

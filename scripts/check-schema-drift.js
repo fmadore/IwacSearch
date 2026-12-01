@@ -379,6 +379,43 @@ try {
     }
   }
 
+  // The per-collection lists the block form and normaliseFacets() read:
+  // a field in the wrong one makes Typesense refuse a surface's whole search
+  // (an entity-only facet on a Custom block), or hides a real facet.
+  const entityFacetable = parsePhpStringList(
+    read('src/Browse/FacetCatalog.php'),
+    'ENTITY_FACETABLE_FIELDS',
+    'FacetCatalog.php',
+  );
+  const entityOnly = parsePhpStringList(
+    read('src/Browse/FacetCatalog.php'),
+    'ENTITY_ONLY_FIELDS',
+    'FacetCatalog.php',
+  );
+  for (const key of catalogKeys) {
+    const inIndex = indexFields.has(key);
+    const inContent = contentFields.has(key);
+    if (inIndex !== entityFacetable.includes(key)) {
+      fail(
+        `FacetCatalog key '${key}' is ${inIndex ? '' : 'not '}declared in data/schema-index.yaml but ` +
+          `${inIndex ? 'missing from' : 'listed in'} FacetCatalog::ENTITY_FACETABLE_FIELDS.`,
+      );
+    }
+    if (inContent === entityOnly.includes(key)) {
+      fail(
+        `FacetCatalog key '${key}' is ${inContent ? '' : 'not '}declared in data/schema.yaml but ` +
+          `${inContent ? 'listed in' : 'missing from'} FacetCatalog::ENTITY_ONLY_FIELDS.`,
+      );
+    }
+  }
+  for (const key of [...entityFacetable, ...entityOnly]) {
+    if (!catalogKeys.includes(key)) {
+      fail(
+        `FacetCatalog per-collection list names '${key}', which FACETABLE_FIELDS does not offer.`,
+      );
+    }
+  }
+
   // Informational: which catalog keys live in both collections. These are the
   // ones the per-schema check above earns its keep on.
   const shared = catalogKeys.filter((k) => contentFields.has(k) && indexFields.has(k));

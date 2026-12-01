@@ -72,7 +72,10 @@ final class BlockForm
             'prominent_facets' => is_array($prominent)
                 ? array_values(array_filter($prominent, 'is_string'))
                 : [],
-            'facetable_fields' => FacetCatalog::FACETABLE_FIELDS,
+            // Only the Custom scope shows the picker, and Custom always
+            // searches the content collection: offering the entity
+            // index's fields there made the whole block's search fail.
+            'facetable_fields' => FacetCatalog::facetableFieldsFor(PresetCatalog::CARD_CONTENT),
             // Empty = "use the scope's own default sort". An explicit choice
             // overrides it when valid for the scope's collection (see render()).
             'default_sort'     => (string) ($data['default_sort'] ?? ''),

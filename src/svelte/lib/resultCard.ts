@@ -1,4 +1,4 @@
-import type { IwacDoc, IwacHit } from './types';
+import type { DatePrecision, IwacDoc, IwacHit } from './types';
 import type { Locale } from './i18n';
 import { countryLabel, facetLabel, mediaPlatformLabel } from './i18n';
 import { languageTag } from './languages';
@@ -293,12 +293,13 @@ export function pickIdentifierLinks(d: IwacDoc): IdentifierLink[] {
 }
 
 /**
- * Display date. `yearOnly` is for references, whose pub_date is commonly a
- * Jan-1 epoch — printing "1 janvier 2016" would invent a precision the
- * source never had.
+ * Display date, to `precision` ({@link cardDatePrecision}): the indexer
+ * stores `1994-03` as 1 March and `1994` as 1 January, so printing the day
+ * would invent a precision the source never had — "mars 1994", not
+ * "1 mars 1994". References always show the year alone.
  *
  * Always formatted in UTC. The indexer stores a date-only `dcterms:date` as
- * MIDNIGHT UTC (AbstractMapper::dateToEpoch), so formatting it in the
+ * MIDNIGHT UTC (AbstractMapper::parseDate), so formatting it in the
  * reader's zone printed the day before for everyone west of Greenwich —
  * 1989-11-04 read "3 novembre 1989" in New York — while the exports, which
  * read the getUTC* parts, said the 4th. The card and the export now agree.
@@ -313,15 +314,15 @@ export function formatDate(
   locale: Locale,
   epoch?: number,
   year?: number,
-  yearOnly = false,
+  precision: DatePrecision = 'day',
 ): string {
-  const date = yearOnly ? null : epochDate(epoch);
+  const date = precision === 'year' ? null : epochDate(epoch);
   if (date) {
     try {
       return date.toLocaleDateString(locale, {
         year: 'numeric',
         month: 'long',
-        day: 'numeric',
+        ...(precision === 'day' ? { day: 'numeric' } : {}),
         timeZone: 'UTC',
       });
     } catch {
@@ -333,13 +334,29 @@ export function formatDate(
 
 /**
  * The machine-readable twin of {@link formatDate}, for `<time datetime>`:
- * `YYYY-MM-DD` (the stored calendar day, so UTC), or just `YYYY` where the
- * card shows only a year. Undefined for an undated record.
+ * `YYYY-MM-DD` (the stored calendar day, so UTC), `YYYY-MM` for a month, or
+ * just `YYYY` where the card shows only a year. Undefined for an undated
+ * record.
  */
-export function isoDate(epoch?: number, year?: number, yearOnly = false): string | undefined {
-  const date = yearOnly ? null : epochDate(epoch);
-  if (date) return date.toISOString().slice(0, 10);
+export function isoDate(
+  epoch?: number,
+  year?: number,
+  precision: DatePrecision = 'day',
+): string | undefined {
+  const date = precision === 'year' ? null : epochDate(epoch);
+  if (date) return date.toISOString().slice(0, precision === 'month' ? 7 : 10);
   return year ? String(year).padStart(4, '0') : undefined;
+}
+
+/**
+ * How much of a record's date its card shows: a reference shows its year
+ * alone, as a citation does; anything else what was catalogued. A document
+ * from a collection built before iwac_v13 carries no precision and reads as
+ * a full day, as it always did.
+ */
+export function cardDatePrecision(doc: IwacDoc): DatePrecision {
+  if (doc.type_s === 'reference') return 'year';
+  return doc.date_precision_s ?? 'day';
 }
 
 /**

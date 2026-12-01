@@ -325,7 +325,10 @@ final class InitialResponseRenderer
                 // rendering. Same normaliser the block form applies on save.
                 'facet_by'              => $facets === []
                     ? null
-                    : (implode(',', FacetCatalog::normaliseFacets($facets)) ?: null),
+                    : (implode(',', FacetCatalog::normaliseFacets(
+                        $facets,
+                        (string) ($bootstrap['card'] ?? PresetCatalog::CARD_CONTENT)
+                    )) ?: null),
                 'max_facet_values'      => 50,
                 // No limit_hits — the live client pages through all matches
                 // (Typesense default is uncapped); the SSR only renders page 1,

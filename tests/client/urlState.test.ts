@@ -385,6 +385,64 @@ describe('createUrlSync', () => {
     expect(window.history.state).toEqual({ owner: 'theme', scroll: 420 });
   });
 
+  /**
+   * Two blocks on one page: Back restores an address whose keys the restored
+   * block would write in another order. That write used to push a fresh
+   * entry, which threw away the Forward history.
+   */
+  it('keeps Forward working after Back on a page with two blocks', () => {
+    window.history.replaceState({}, '', '/page');
+    const a = createUrlSync('b1.', FALLBACK_SORT);
+    const b = createUrlSync('b2.', FALLBACK_SORT);
+
+    a.push(state({ q: 'tabaski' })); // first write: replace
+    b.push(state({ q: 'ramadan' })); // first write: replace
+    a.push(state({ q: 'maouloud' })); // push: b1 now sits after b2
+    const before = window.location.search;
+    expect(before).toBe('?b2.q=ramadan&b1.q=maouloud');
+
+    // What Back restores: the same search for b1, its keys first.
+    window.history.replaceState({}, '', '/page?b1.q=maouloud&b2.q=ramadan');
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+
+    // onUrlPop hydrates b1 with that state; its effect writes it back.
+    a.push(state({ q: 'maouloud' }));
+    b.push(state({ q: 'ramadan' }));
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('?b1.q=maouloud&b2.q=ramadan');
+  });
+
+  it('restores the revised search on Back and Forward with two blocks', async () => {
+    window.history.replaceState({}, '', '/page');
+    const a = createUrlSync('b1.', FALLBACK_SORT);
+    const b = createUrlSync('b2.', FALLBACK_SORT);
+
+    a.push(state({ q: 'tabaski' }));
+    b.push(state({ q: 'ramadan' }));
+    a.push(state({ q: 'tabaski', filters: { country_ss: ['Niger'] } })); // revise A: push
+    const revised = window.location.search;
+
+    const popped = (): Promise<void> =>
+      new Promise((resolve) =>
+        window.addEventListener('popstate', () => resolve(), { once: true }),
+      );
+
+    let wait = popped();
+    window.history.back();
+    await wait;
+    const restoredA = readUrlState(window.location.href, 'b1.', FALLBACK_SORT);
+    expect(restoredA.filters).toEqual({});
+    a.push(restoredA); // the popstate hydration writes A's restored state back
+    b.push(readUrlState(window.location.href, 'b2.', FALLBACK_SORT));
+
+    wait = popped();
+    window.history.forward();
+    await wait;
+    expect(window.location.search).toBe(revised);
+  });
+
   /** #137: the first write used to rebuild the URL from path + query alone. */
   it('keeps the #hash through a replace and a push', () => {
     window.history.replaceState({}, '', '/search?b7.q=keep#resultats');

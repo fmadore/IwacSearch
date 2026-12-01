@@ -6,6 +6,15 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+**Upgrade:** the content schema becomes `iwac_v13` (the entity schema stays `iwac_index_v6`). Run a full reindex right after installing (`discovery:reindex` or the admin button). Until then, dates keep showing as full days.
+
+### Fixed
+
+- A date catalogued as a month or a year is no longer shown and cited as its first day. A record dated March 1994 read "1 March 1994" on its card and exported `DA - 1994/03/01` to RIS; one dated 1994 read "1 January 1994". Cards now show "March 1994" or "1994", and RIS writes `DA - 1994/03//` or leaves the year to `PY`. A date genuinely on the 1st keeps its day. Sorting and the year filter are unchanged.
+- A Custom page block no longer offers the index's "Entity type" and "Part of (entity category)" facets, which the content collection does not have: ticking either made the block's whole search fail. Blocks already saved with them recover without being re-saved.
+- On an item set's page, a signed-in editor who can see private items in the set gets Omeka's full listing whenever the search index (public items only) holds fewer items than they can see. Before, a set with 99 public items and one private one showed the search, without the private item.
+- On a page with two search blocks, going Back no longer erases the Forward history: the block that Back restored wrote the same search to a new history entry.
+
 ## [3.31.0] - 2026-11-30
 
 ### Added

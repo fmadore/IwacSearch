@@ -92,6 +92,9 @@ export interface ScopedKeyResponse {
   collection: string;
 }
 
+/** How much of a record's date was catalogued (`AbstractMapper::parseDate()`). */
+export type DatePrecision = 'year' | 'month' | 'day';
+
 /**
  * Subset of the Typesense document shape we render. Optional fields
  * track schema.yaml — the server may or may not emit them per row.
@@ -113,7 +116,14 @@ export interface IwacDoc {
   wikidata_id?: string;
   title: string;
   type_s?: 'article' | 'publication' | 'document' | 'audiovisual' | 'photograph' | 'reference';
-  date?: number; // unix epoch seconds
+  /** Unix epoch seconds, midnight UTC of the period's first day. */
+  date?: number;
+  /**
+   * How much of `date` the record supplies: a value catalogued as `1994-03`
+   * is stored as 1 March, and only this says the day is not known. Absent on
+   * collections built before iwac_v13, which are read as `day`.
+   */
+  date_precision_s?: DatePrecision;
   pub_year?: number;
   /**
    * Public-safe display body — the human-written abstract for references,

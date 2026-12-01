@@ -115,6 +115,23 @@ final class BlockSettingsTest extends TestCase
         self::assertSame('_text_match:desc', $scope['defaultSort']);
     }
 
+    public function testACustomBlockNeverAsksTheContentCollectionForAnEntityOnlyFacet(): void
+    {
+        // The form used to offer entity_type_s / is_part_of_ss on a Custom
+        // block, which always searches the content collection: Typesense
+        // then refused the block's whole search. A block saved that way
+        // recovers on render; a new save drops them.
+        $stored = [
+            'preset'           => PresetCatalog::CUSTOM,
+            'prominent_facets' => ['entity_type_s', 'country_ss', 'is_part_of_ss', 'type_s'],
+        ];
+
+        $scope = BlockSettings::resolve($stored);
+        self::assertSame(PresetCatalog::CARD_CONTENT, $scope['card']);
+        self::assertSame(['country_ss', 'type_s'], $scope['prominentFacets']);
+        self::assertSame(['country_ss', 'type_s'], BlockSettings::normalise($stored)['prominent_facets']);
+    }
+
     public function testABlockSwitchedToTheEntityIndexDropsItsContentPickersOnRender(): void
     {
         // Stored before the save rule existed: the render must not hand the

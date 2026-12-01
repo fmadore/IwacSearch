@@ -100,6 +100,49 @@ final class FacetCatalog
     ];
 
     /**
+     * The FACETABLE_FIELDS keys the ENTITY collection (schema-index.yaml)
+     * declares as facets. Everything else is content-only.
+     *
+     * @var list<string>
+     */
+    public const ENTITY_FACETABLE_FIELDS = [
+        'entity_type_s',
+        'is_part_of_ss',
+        'country_ss',
+    ];
+
+    /**
+     * The FACETABLE_FIELDS keys the CONTENT collection (schema.yaml) does not
+     * declare. Typesense refuses a whole search whose facet_by names a field
+     * the collection lacks, so a content surface must never ask for these.
+     * scripts/check-schema-drift.js holds both lists to the two schemas.
+     *
+     * @var list<string>
+     */
+    public const ENTITY_ONLY_FIELDS = [
+        'entity_type_s',
+        'is_part_of_ss',
+    ];
+
+    /**
+     * FACETABLE_FIELDS narrowed to what one card's collection declares:
+     * what the block form offers and what {@see normaliseFacets()} keeps.
+     *
+     * @return array<string, string> field => label
+     */
+    public static function facetableFieldsFor(string $card): array
+    {
+        $entity = $card === 'entity';
+        return array_filter(
+            self::FACETABLE_FIELDS,
+            static fn (string $field): bool => $entity
+                ? in_array($field, self::ENTITY_FACETABLE_FIELDS, true)
+                : !in_array($field, self::ENTITY_ONLY_FIELDS, true),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
      * Retired field name => current one.
      *
      * Page-block configs are JSON in `site_page_block.data` and hold field
@@ -183,15 +226,21 @@ final class FacetCatalog
      * IwacSearchBlock::onHydrate().
      *
      * Retired names are upgraded via LEGACY_FIELD_ALIASES first, so a block
-     * saved before a rename keeps its facets. Deduplication happens AFTER
+     * saved before a rename keeps its facets.
+     *
+     * With a `$card`, only the fields that card's collection declares are
+     * kept ({@see facetableFieldsFor()}): a Custom block saved with the
+     * entity index's `entity_type_s` would otherwise make every search on
+     * the content collection fail. Deduplication happens AFTER
      * that hop — a config naming both the old and the new spelling collapses
      * to one entry rather than emitting a duplicate facet_by field.
      *
      * @param iterable<mixed> $submitted
      * @return list<string>
      */
-    public static function normaliseFacets(iterable $submitted): array
+    public static function normaliseFacets(iterable $submitted, ?string $card = null): array
     {
+        $allowed = $card === null ? self::FACETABLE_FIELDS : self::facetableFieldsFor($card);
         $seen = [];
         $out = [];
         foreach ($submitted as $field) {
@@ -199,7 +248,7 @@ final class FacetCatalog
                 continue;
             }
             $field = self::canonicalField($field);
-            if (!isset(self::FACETABLE_FIELDS[$field])) {
+            if (!isset($allowed[$field])) {
                 continue;
             }
             if (isset($seen[$field])) {

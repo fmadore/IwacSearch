@@ -227,6 +227,19 @@ function parseYearOrNull(raw: string | null): number | null {
  * and filter keys by the `${prefix}f.` stem.
  */
 function clearPrefixedKeys(params: URLSearchParams, prefix: string): void {
+  const owns = ownedKeyTest(prefix);
+  // Collect first, then delete — mutating while iterating keys() is unsafe.
+  const toDelete: string[] = [];
+  for (const key of params.keys()) {
+    if (owns(key)) {
+      toDelete.push(key);
+    }
+  }
+  for (const key of toDelete) params.delete(key);
+}
+
+/** Whether a query key belongs to the surface writing under `prefix`. */
+function ownedKeyTest(prefix: string): (key: string) => boolean {
   const filterKey = `${prefix}${FILTER_PREFIX}`;
   const scalars = new Set([
     `${prefix}q`,
@@ -237,14 +250,26 @@ function clearPrefixedKeys(params: URLSearchParams, prefix: string): void {
     `${prefix}per`,
     `${prefix}view`,
   ]);
-  // Collect first, then delete — mutating while iterating keys() is unsafe.
-  const toDelete: string[] = [];
-  for (const key of params.keys()) {
-    if (scalars.has(key) || key.startsWith(filterKey)) {
-      toDelete.push(key);
-    }
-  }
-  for (const key of toDelete) params.delete(key);
+  return (key) => scalars.has(key) || key.startsWith(filterKey);
+}
+
+/**
+ * Whether two query strings say the same thing for the surface under
+ * `prefix`, whatever order its keys sit in. writeUrlState() re-appends a
+ * surface's keys after its siblings', so on a page with two blocks the
+ * address a popstate restored and the one the restored state rewrites differ
+ * as strings while meaning the same search.
+ */
+function sameOwnedParams(a: string, b: string, prefix: string): boolean {
+  const owns = ownedKeyTest(prefix);
+  const entries = (search: string): string[] =>
+    [...new URLSearchParams(search)]
+      .filter(([key]) => owns(key))
+      .map(([key, value]) => `${key}=${value}`)
+      .sort();
+  const ea = entries(a);
+  const eb = entries(b);
+  return ea.length === eb.length && ea.every((entry, i) => entry === eb[i]);
 }
 
 /** Write this prefix's keys into `params`, in place. Defaults are omitted. */
@@ -346,6 +371,17 @@ export function syncToUrl(
   const { hash } = window.location;
   const newUrl = `${pathname}${qs}${hash}`;
   if (newUrl === window.location.pathname + window.location.search + hash) {
+    return;
+  }
+  // The address already holds this surface's state, its keys in another
+  // order. That is the state Back or Forward just restored (onUrlPop), and
+  // writing it would push a duplicate entry and discard the Forward history.
+  // writeUrlState() leaves every other key as it found it, so only this
+  // surface's keys can differ.
+  if (
+    pathname === window.location.pathname &&
+    sameOwnedParams(qs, window.location.search, prefix)
+  ) {
     return;
   }
   const onlyPaginationChanged =
