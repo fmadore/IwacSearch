@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Changed
+
+- The entity map loads MapLibre GL 6.20.0 (from 6.16.0), the same files and SRI hashes as IwacVisualizations 2.16.0, so a visitor moving between a search map and a dashboard map downloads the library once again. Deploy it with IwacVisualizations 2.16.0 or later.
+
 ## [3.32.0] - 2026-12-01
 
 **Upgrade:** the content schema becomes `iwac_v13` (the entity schema stays `iwac_index_v6`). Run a full reindex right after installing (`discovery:reindex` or the admin button). Until then, dates keep showing as full days.

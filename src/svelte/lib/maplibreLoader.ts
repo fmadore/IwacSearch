@@ -15,10 +15,11 @@
  * MapLibre 6 is ESM-ONLY: there is no `dist/maplibre-gl.js`, so the library is
  * `import()`ed, and its namespace published as `window.maplibregl` — the global
  * IwacVisualizations publishes too, so whichever module loads first, the other
- * reuses it. `import()` takes no `integrity`, so the entry and its ~500 KB
+ * reuses it. `import()` takes no `integrity`, so the entry and its shared
  * chunk are `modulepreload`ed with their hashes and the import waits for the
- * entry's preload: it then resolves against the verified module-map entry
- * (and the chunk downloads in parallel instead of after the entry). The
+ * entry's preload: it then resolves against the verified module-map entry.
+ * (Since 6.16 the chunk is an empty file, its code inlined into the entry;
+ * it stays pinned because IwacVisualizations preloads the same URL.) The
  * worker needs no configuration: v6 boots it from a blob that re-imports the
  * CDN URL, which requires `blob:` in `worker-src` wherever a CSP is enforced.
  *
@@ -26,7 +27,7 @@
  * module — see MapView.svelte.
  */
 
-const MAPLIBRE_VERSION = '6.16.0';
+const MAPLIBRE_VERSION = '6.20.0';
 const CDN = `https://cdn.jsdelivr.net/npm/maplibre-gl@${MAPLIBRE_VERSION}/dist/`;
 
 export const MAPLIBRE_FILES = {
@@ -38,7 +39,7 @@ export const MAPLIBRE_FILES = {
 /** sha384 per pinned file — identical to IwacVisualizations' `$cdnIntegrity`. */
 export const MAPLIBRE_INTEGRITY: Readonly<Record<string, string>> = {
   [MAPLIBRE_FILES.module]:
-    'sha384-uLwQnFL74rrONqIWx/ubL4wcAtA2h08tbMDZd9U4KbQ7GhaA7S1XKepHU89UkU7C',
+    'sha384-DuR2y8bnIeEFo3Tp4r2J9SqN197QwqqBnSWgug70FtayOT+CtRKoHOrv2kU7KNI8',
   [MAPLIBRE_FILES.chunk]: 'sha384-OLBgp1GsljhM2TJ+sbHjaiH9txEUvgdDTAzHv2P24donTt6/529l+9Ua0vFImLlb',
   [MAPLIBRE_FILES.css]: 'sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09',
 };
