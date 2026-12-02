@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.32.2] - 2026-12-02
+
 ### Fixed
 
 - On the map, a place's popup no longer hides the end of its name under a wide close button: the close button is a small square in the corner, and long names wrap before it.
