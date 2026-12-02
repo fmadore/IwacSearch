@@ -7,8 +7,10 @@
   /**
    * Single-track dual-thumb year range slider.
    *
-   *   Year                                           1989 – 2010    Reset
+   *   Year                                                      Reset
+   *   ▁▁▂▃▅▇ (histogram)
    *   ──────────●═══════════════════●──────────
+   *   [1989] ─────────────────────────── [2010]
    *
    * Why custom (not stacked native <input type="range">):
    *   The previous implementation stacked two native range inputs on top
@@ -317,29 +319,6 @@
 <div class="iwac-daterange" role="group" aria-label={t('year_range')}>
   <header class="iwac-daterange__header">
     <span class="iwac-daterange__label">{t('year')}</span>
-    <span class="iwac-daterange__range" class:iwac-daterange__range--dirty={isDirty}>
-      <input
-        class="iwac-daterange__year"
-        type="number"
-        inputmode="numeric"
-        {min}
-        {max}
-        value={fromHandle}
-        aria-label={t('year_from_field')}
-        onchange={(e) => commitTyped('from', e)}
-      />
-      <span aria-hidden="true">–</span>
-      <input
-        class="iwac-daterange__year"
-        type="number"
-        inputmode="numeric"
-        {min}
-        {max}
-        value={toHandle}
-        aria-label={t('year_to_field')}
-        onchange={(e) => commitTyped('to', e)}
-      />
-    </span>
     {#if isDirty}
       <button type="button" class="iwac-daterange__reset" onclick={reset}>{t('reset')}</button>
     {/if}
@@ -408,6 +387,35 @@
       onblur={flushKeyCommit}
     ></div>
   </div>
+
+  <!-- The typed ends sit under the track's ends they set, From at the
+       start and To at the end, joined by a rule: the range reads as a span
+       rather than as two loose boxes crowding the label. -->
+  <div class="iwac-daterange__fields">
+    <input
+      class="iwac-daterange__year"
+      class:iwac-daterange__year--set={fromHandle !== min}
+      type="number"
+      inputmode="numeric"
+      {min}
+      {max}
+      value={fromHandle}
+      aria-label={t('year_from_field')}
+      onchange={(e) => commitTyped('from', e)}
+    />
+    <span class="iwac-daterange__rule" aria-hidden="true"></span>
+    <input
+      class="iwac-daterange__year"
+      class:iwac-daterange__year--set={toHandle !== max}
+      type="number"
+      inputmode="numeric"
+      {min}
+      {max}
+      value={toHandle}
+      aria-label={t('year_to_field')}
+      onchange={(e) => commitTyped('to', e)}
+    />
+  </div>
 </div>
 
 <style>
@@ -428,28 +436,47 @@
     font-size: var(--text-sm, 0.9375rem);
     font-weight: 600;
   }
-  .iwac-daterange__range {
+  .iwac-daterange__fields {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+  }
+  .iwac-daterange__rule {
     flex: 1;
-    font-size: var(--text-sm, 0.9375rem);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted, #66696e);
-    text-align: end;
+    height: 1px;
+    background: var(--border, #ced1d6);
   }
-  .iwac-daterange__range--dirty {
-    color: var(--primary-hover, #132278);
-  }
+  /* Every declaration the theme's form base sets is restated: it makes
+     inputs display:block with a bottom margin and its own height, which
+     stacked the two boxes above and below the label. */
   .iwac-daterange__year {
+    display: block;
+    flex: none;
+    box-sizing: border-box;
     width: 4.5em;
+    height: var(--size-control-xs, 1.75rem);
+    min-height: 0;
+    margin: 0;
     padding: 0 var(--space-1, 0.25rem);
     border: 1px solid var(--border, #ced1d6);
     border-radius: 0;
     background: var(--surface, #fdfcfb);
-    color: inherit;
-    font: inherit;
+    box-shadow: none;
+    color: var(--muted, #66696e);
+    font-family: inherit;
+    font-size: var(--text-sm, 0.9375rem);
+    font-weight: 500;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     text-align: center;
     appearance: textfield;
+  }
+  /* An end moved off its bound is the filter: it takes ink and the brand
+     rule, the untouched end stays quiet. */
+  .iwac-daterange__year--set {
+    border-color: var(--primary, #18298d);
+    color: var(--ink-strong, #05070c);
+    font-weight: 600;
   }
   .iwac-daterange__year::-webkit-inner-spin-button,
   .iwac-daterange__year::-webkit-outer-spin-button {
@@ -468,7 +495,8 @@
     font-weight: 500;
     cursor: pointer;
     padding: 0;
-    margin-inline-start: var(--space-2, 0.5rem);
+    min-height: 0;
+    box-shadow: none;
   }
   .iwac-daterange__reset:hover:not(:disabled) {
     background: none;

@@ -153,6 +153,18 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     // Plusieurs entrées aux mêmes coordonnées : aucun zoom ne les sépare.
     map_here_one: '{n} entrée à cet endroit',
     map_here_other: '{n} entrées à cet endroit',
+    // MapLibre's own controls and hints (MapView passes them as its `locale`).
+    map_ui_title: 'Carte',
+    map_ui_close_popup: 'Fermer',
+    map_ui_zoom_in: 'Zoom avant',
+    map_ui_zoom_out: 'Zoom arrière',
+    map_ui_reset_bearing: 'Faire glisser pour pivoter la carte, cliquer pour revenir au nord',
+    map_ui_fullscreen_enter: 'Passer en plein écran',
+    map_ui_fullscreen_exit: 'Quitter le plein écran',
+    map_ui_toggle_attribution: 'Afficher ou masquer les crédits',
+    map_ui_gesture_windows: 'Utilisez Ctrl + molette pour zoomer sur la carte',
+    map_ui_gesture_mac: 'Utilisez ⌘ + molette pour zoomer sur la carte',
+    map_ui_gesture_mobile: 'Utilisez deux doigts pour déplacer la carte',
     copy_link: 'Copier le lien',
     link_copied: 'Lien copié !',
     copy_failed: 'Copie impossible',
@@ -310,6 +322,19 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     // Several entries at identical coordinates: no zoom level separates them.
     map_here_one: '{n} entry at this location',
     map_here_other: '{n} entries at this location',
+    // MapLibre's own controls and hints: its English defaults, restated so
+    // both locales go through one path.
+    map_ui_title: 'Map',
+    map_ui_close_popup: 'Close popup',
+    map_ui_zoom_in: 'Zoom in',
+    map_ui_zoom_out: 'Zoom out',
+    map_ui_reset_bearing: 'Drag to rotate map, click to reset north',
+    map_ui_fullscreen_enter: 'Enter fullscreen',
+    map_ui_fullscreen_exit: 'Exit fullscreen',
+    map_ui_toggle_attribution: 'Toggle attribution',
+    map_ui_gesture_windows: 'Use Ctrl + scroll to zoom the map',
+    map_ui_gesture_mac: 'Use ⌘ + scroll to zoom the map',
+    map_ui_gesture_mobile: 'Use two fingers to move the map',
     copy_link: 'Copy link',
     link_copied: 'Link copied!',
     copy_failed: 'Could not copy',

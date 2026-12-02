@@ -6,6 +6,12 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Fixed
+
+- On the map, a place's popup no longer hides the end of its name under a wide close button: the close button is a small square in the corner, and long names wrap before it.
+- The Year filter's two boxes no longer sit above and below the "Year" label. They now sit under the ends of the slider they set, joined by a rule, and a box set away from its bound is outlined in the brand colour; "Reset" moves to the label's line.
+- On the French site, the map's own controls now speak French: the zoom, north and fullscreen buttons, the credits toggle, the popup's close button and the "Ctrl + scroll to zoom" hint were in English.
+
 ## [3.32.1] - 2026-12-01
 
 ### Changed

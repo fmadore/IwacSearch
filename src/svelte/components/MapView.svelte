@@ -152,9 +152,24 @@
           center: DEFAULT_CENTER,
           zoom: DEFAULT_ZOOM,
           // Scroll shouldn't hijack the page — require ctrl/cmd (or two
-          // fingers), with MapLibre's built-in localized hint overlay.
+          // fingers), with MapLibre's hint overlay.
           cooperativeGestures: true,
           attributionControl: { compact: true },
+          // MapLibre ships English labels only (the hint, the controls'
+          // names, the popup's close button); it merges this over them.
+          locale: {
+            'Map.Title': t('map_ui_title'),
+            'Popup.Close': t('map_ui_close_popup'),
+            'NavigationControl.ZoomIn': t('map_ui_zoom_in'),
+            'NavigationControl.ZoomOut': t('map_ui_zoom_out'),
+            'NavigationControl.ResetBearing': t('map_ui_reset_bearing'),
+            'FullscreenControl.Enter': t('map_ui_fullscreen_enter'),
+            'FullscreenControl.Exit': t('map_ui_fullscreen_exit'),
+            'AttributionControl.ToggleAttribution': t('map_ui_toggle_attribution'),
+            'CooperativeGesturesHandler.WindowsHelpText': t('map_ui_gesture_windows'),
+            'CooperativeGesturesHandler.MacHelpText': t('map_ui_gesture_mac'),
+            'CooperativeGesturesHandler.MobileHelpText': t('map_ui_gesture_mobile'),
+          },
         });
         map.addControl(new maplibre.NavigationControl({ visualizePitch: false }), 'top-right');
         map.addControl(new maplibre.FullscreenControl(), 'top-right');
@@ -397,6 +412,10 @@
      theme's lightened primary/muted inks measure under 3:1 on white. The
      popup takes the page's own surface and ink instead, tip included. */
   .iwac-map :global(.maplibregl-popup-content) {
+    /* The end padding is the close button's lane, so a long title wraps
+       before it instead of running underneath. */
+    padding-block: var(--space-3, 0.75rem);
+    padding-inline: var(--space-3, 0.75rem) var(--space-8, 2rem);
     background: var(--surface, #fdfcfb);
     color: var(--ink, #13161c);
   }
@@ -414,8 +433,38 @@
   .iwac-map :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
     border-left-color: var(--surface, #fdfcfb);
   }
+  /* The theme's base <button> (padding 8px 24px, a hairline border) turned
+     MapLibre's bare "×" into a 57×40 box over the title's end. A square
+     glyph button in the content's top-end corner instead, above the 24px
+     target floor. */
   .iwac-map :global(.maplibregl-popup-close-button) {
+    inset-block-start: var(--space-1, 0.25rem);
+    inset-inline-end: var(--space-1, 0.25rem);
+    display: grid;
+    place-items: center;
+    width: var(--size-control-xs, 1.75rem);
+    height: var(--size-control-xs, 1.75rem);
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted, #66696e);
+    font-size: var(--text-lg, 1.1875rem);
+    line-height: 1;
+    transform: none;
+  }
+  .iwac-map :global(.maplibregl-popup-close-button:hover) {
+    background: var(--surface-sunken, #f4f1ef);
     color: var(--ink, #13161c);
+    transform: none;
+    box-shadow: none;
+  }
+  .iwac-map :global(.maplibregl-popup-close-button:focus-visible) {
+    outline: var(--focus-outline, 2px solid #18298d);
+    outline-offset: -2px;
   }
   /* Popup body (rendered by MapLibre outside Svelte's scope). */
   .iwac-map :global(.iwac-map__popup) {
@@ -433,8 +482,6 @@
   /* Several entities at one spot: a short scrolling ledger, one per row. */
   .iwac-map :global(.iwac-map__popup-head) {
     margin: 0;
-    /* Clear MapLibre's close button, which sits over the top-end corner. */
-    padding-inline-end: var(--space-5, 1.25rem);
     color: var(--muted, #66696e);
   }
   .iwac-map :global(.iwac-map__popup--list ul) {
