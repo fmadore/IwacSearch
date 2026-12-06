@@ -32,6 +32,28 @@ final class ExternalIdsTest extends TestCase
         self::assertSame('', ExternalIds::wikidataQid([]));
     }
 
+    public function testEverySpellingOfAnOpenAlexEntityReadsAsItsId(): void
+    {
+        self::assertSame('W4256569460', ExternalIds::openalexId(['https://openalex.org/W4256569460']));
+        self::assertSame('A5034307449', ExternalIds::openalexId(['https://openalex.org/authors/a5034307449/']));
+        self::assertSame('W2027411898', ExternalIds::openalexId(['https://api.openalex.org/works/W2027411898']));
+        // The first entity wins, past any other scheme on the property.
+        self::assertSame('W1', ExternalIds::openalexId(['https://www.wikidata.org/wiki/Q2', 'https://openalex.org/W1', 'https://openalex.org/W2']));
+        self::assertSame('', ExternalIds::openalexId(['https://openalex.org/works?filter=doi:10.1000/182']));
+        self::assertSame('', ExternalIds::openalexId(['https://example.org/W1', 'W4256569460']));
+        self::assertSame('', ExternalIds::openalexId([]));
+    }
+
+    public function testAnOrcidIsReadOnlyFromAnOrcidAddress(): void
+    {
+        self::assertSame('0000-0002-4340-465X', ExternalIds::orcid(['https://orcid.org/0000-0002-4340-465X']));
+        self::assertSame('0000-0002-4340-465X', ExternalIds::orcid(['http://www.orcid.org/0000-0002-4340-465x/']));
+        self::assertSame('0000-0001-6006-9761', ExternalIds::orcid(['https://openalex.org/A1', 'https://orcid.org/0000-0001-6006-9761']));
+        self::assertSame('', ExternalIds::orcid(['0000-0002-4340-465X']));
+        self::assertSame('', ExternalIds::orcid(['https://orcid.org/0000-0002-4340']));
+        self::assertSame('', ExternalIds::orcid([]));
+    }
+
     public function testTheDoiIsReducedToItsBareForm(): void
     {
         $doi = '10.48734/akofena.n018.vol.1.13.2025';

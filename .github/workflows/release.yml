@@ -219,6 +219,8 @@ jobs:
                    IwacSearch/asset/css/iwac-search.css \
                    IwacSearch/asset/img/ai-generated-eu.svg \
                    IwacSearch/asset/img/doi.svg \
+                   IwacSearch/asset/img/openalex.svg \
+                   IwacSearch/asset/img/orcid.svg \
                    IwacSearch/asset/img/wikidata.svg \
                    IwacSearch/language/fr.mo \
                    IwacSearch/data/schema.yaml \

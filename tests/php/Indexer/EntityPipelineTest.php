@@ -191,12 +191,12 @@ final class EntityPipelineTest extends TestCase
      * @param array{
      *   id?:int, type?:string, title?:string, aliases?:list<string>, description?:string,
      *   coordinates?:string, identifier?:string, wikidata_id?:string,
-     *   is_part_of?:list<string>, thumbnail?:?string, is_public?:bool
+     *   orcid?:string, openalex_id?:string, is_part_of?:list<string>, thumbnail?:?string, is_public?:bool
      * } $overrides
      * @return array{
      *   id:int, type:string, title:string, aliases:list<string>, description:string,
      *   coordinates:string, identifier:string, wikidata_id:string,
-     *   is_part_of:list<string>, thumbnail:?string, is_public:bool
+     *   orcid:string, openalex_id:string, is_part_of:list<string>, thumbnail:?string, is_public:bool
      * }
      */
     private static function entity(array $overrides = []): array
@@ -210,6 +210,8 @@ final class EntityPipelineTest extends TestCase
             'coordinates' => '',
             'identifier' => '',
             'wikidata_id' => '',
+            'orcid' => '',
+            'openalex_id' => '',
             'is_part_of' => [],
             'thumbnail' => null,
             'is_public' => true,
@@ -244,7 +246,7 @@ final class EntityPipelineTest extends TestCase
      * @param array{
      *   id:int, type:string, title:string, aliases:list<string>, description:string,
      *   coordinates:string, identifier:string, wikidata_id?:string,
-     *   is_part_of:list<string>, thumbnail:?string, is_public:bool
+     *   orcid?:string, openalex_id?:string, is_part_of:list<string>, thumbnail:?string, is_public:bool
      * } $entity
      * @param array{
      *   frequency:int, authored_count?:int, countries:list<string>,
@@ -378,12 +380,29 @@ final class EntityPipelineTest extends TestCase
         self::assertArrayNotHasKey('wikidata_id', self::mapEntity($legacy, self::aggregate()));
     }
 
+    public function testAResearchersOrcidAndOpenAlexAuthorAreCarriedToTheCard(): void
+    {
+        $doc = self::mapEntity(
+            self::entity(['type' => 'Personnes', 'orcid' => '0000-0002-4340-465X', 'openalex_id' => 'A5034307449']),
+            self::aggregate()
+        );
+        self::assertSame('0000-0002-4340-465X', $doc['orcid']);
+        self::assertSame('A5034307449', $doc['openalex_id']);
+
+        // A record built before the fields existed maps as it did.
+        $legacy = self::entity();
+        unset($legacy['orcid'], $legacy['openalex_id']);
+        $old = self::mapEntity($legacy, self::aggregate());
+        self::assertArrayNotHasKey('orcid', $old);
+        self::assertArrayNotHasKey('openalex_id', $old);
+    }
+
     public function testOptionalFieldsAreOmittedRatherThanEmptied(): void
     {
         // Typesense optional fields are ABSENT, not empty strings.
         $doc = self::mapEntity(self::entity(), self::aggregate());
 
-        foreach (['identifier', 'wikidata_id', 'description', 'coordinates', 'thumbnail_url', 'country_ss', 'is_part_of_ss', 'entity_aliases_txt'] as $field) {
+        foreach (['identifier', 'wikidata_id', 'orcid', 'openalex_id', 'description', 'coordinates', 'thumbnail_url', 'country_ss', 'is_part_of_ss', 'entity_aliases_txt'] as $field) {
             self::assertArrayNotHasKey($field, $doc, $field);
         }
     }

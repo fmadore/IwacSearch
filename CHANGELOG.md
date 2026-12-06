@@ -6,6 +6,13 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+**Upgrade:** the content schema becomes `iwac_v14` and the entity schema `iwac_index_v7`. Run a full reindex right after installing (`discovery:reindex` or the admin button). Until then, cards show their DOI and Wikidata links as before, without the new ones.
+
+### Added
+
+- A reference's result card links to its OpenAlex work, beside its DOI and Wikidata entity, under OpenAlex's mark.
+- In the index of people, a researcher's card links to their ORCID iD and OpenAlex author profile, beside Wikidata, whenever the record carries them.
+
 ## [3.32.3] - 2026-12-06
 
 ### Fixed

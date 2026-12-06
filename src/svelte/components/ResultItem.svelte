@@ -208,8 +208,8 @@
   {/if}
 {/snippet}
 
-<!-- DOI and Wikidata entity, each led by its scheme's official mark (drawn by
-     asset/css/iwac-search.css from the theme's two SVGs) and closed by the
+<!-- DOI, ORCID, OpenAlex and Wikidata, each led by its scheme's official mark
+     (drawn by asset/css/iwac-search.css from asset/img/) and closed by the
      outbound arrow. The mark names the scheme, so the link reads "Wikidata
      Q141697087"; the identifier is machine text, kept left-to-right and out
      of page translation. -->

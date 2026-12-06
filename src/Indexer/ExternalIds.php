@@ -5,20 +5,28 @@ declare(strict_types=1);
 namespace IwacSearch\Indexer;
 
 /**
- * The two external identifiers a result card links out to, reduced to their
- * bare form so the card (and the exports) never have to guess a spelling:
+ * The external identifiers a result card links out to, reduced to their bare
+ * form so the card (and the exports) never have to guess a spelling:
  *
  *   wikidata_id ← a `dcterms:identifier` URI on wikidata.org  → "Q141697087"
+ *   openalex_id ← a `dcterms:identifier` URI on openalex.org  → "W4256569460"
+ *   orcid       ← a `dcterms:identifier` URI on orcid.org     → "0000-0002-4340-465X"
  *   doi         ← `bibo:doi`, a doi.org URI or a typed DOI    → "10.48734/…"
  *
- * IWAC catalogues both as URI values labelled with the bare identifier — on
- * references, on the journals and publishers reconciled with them, and on the
- * index entities. The same reading is done by IWAC-theme's ExternalIdentifier
+ * IWAC catalogues them as URI values labelled with the bare identifier — on
+ * references (Wikidata, OpenAlex work), on the journals and publishers
+ * reconciled with them, and on the index entities (Wikidata; a researcher's
+ * ORCID and OpenAlex author). The same reading is done by IWAC-theme's ExternalIdentifier
  * helper for the item page; keep the two patterns in step.
  */
 final class ExternalIds
 {
     private const WIKIDATA = '~^https?://(?:www\.|m\.)?wikidata\.org/(?:wiki|entity)/(?:Special:EntityPage/)?(Q[1-9][0-9]*)/?$~i';
+
+    /** Any OpenAlex entity: work, author, source, institution, publisher, funder, topic, concept. */
+    private const OPENALEX = '~^https?://(?:api\.)?openalex\.org/(?:(?:works|authors|sources|institutions|publishers|funders|topics|concepts)/)?([WASIPFTC][1-9][0-9]*)/?$~i';
+
+    private const ORCID = '~^https?://(?:www\.)?orcid\.org/([0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X])/?$~i';
 
     private const DOI = '~^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.[0-9]{4,9}/\S+)$~i';
 
@@ -32,6 +40,41 @@ final class ExternalIds
     {
         foreach ($uris as $uri) {
             if (preg_match(self::WIKIDATA, trim($uri), $m)) {
+                return strtoupper($m[1]);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * The first OpenAlex entity among a value list's URIs ("W…" for a work,
+     * "A…" for an author), or ''. Some references carry two work ids —
+     * OpenAlex has split one publication — and the first catalogued wins, as
+     * for Wikidata.
+     *
+     * @param list<string> $uris
+     */
+    public static function openalexId(array $uris): string
+    {
+        foreach ($uris as $uri) {
+            if (preg_match(self::OPENALEX, trim($uri), $m)) {
+                return strtoupper($m[1]);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * The first ORCID iD among a value list's URIs, as the bare
+     * "0000-0002-4340-465X", or ''. Only an orcid.org address counts: a bare
+     * sixteen-digit string on dcterms:identifier says nothing of its scheme.
+     *
+     * @param list<string> $uris
+     */
+    public static function orcid(array $uris): string
+    {
+        foreach ($uris as $uri) {
+            if (preg_match(self::ORCID, trim($uri), $m)) {
                 return strtoupper($m[1]);
             }
         }

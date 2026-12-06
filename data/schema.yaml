@@ -34,7 +34,7 @@
 #     dependency at search time.
 #
 # Versioning:
-#   - The actual collection is named `iwac_v13` and aliased as `iwac_current`.
+#   - The actual collection is named `iwac_v14` and aliased as `iwac_current`.
 #     (v1 → v2: French stemming + the `iwac_diversity` curation set.
 #      v2 → v3: accent-insensitive indexing (locale dropped), alt_title_txt,
 #      subjects_ss, searchable/facetable publisher_s + book_title_s, and the
@@ -91,8 +91,11 @@
 #      `iwac:claudeHaiku55*`), which IwacVisualizations' registry had listed
 #      as active while search could not filter on it. New fields only.
 #      v12 → v13: `date_precision_s`, so a date catalogued as a month or a
-#      year is no longer shown and exported as its first day.)
-#   - Schema changes ⇒ bump the name (`iwac_v12` → `iwac_v13`), atomic-swap
+#      year is no longer shown and exported as its first day.
+#      v13 → v14: `openalex_id` — the OpenAlex work a reference is reconciled
+#      with (an openalex.org URI on dcterms:identifier), linked out beside the
+#      DOI and the Wikidata entity. New field only.)
+#   - Schema changes ⇒ bump the name (`iwac_v13` → `iwac_v14`), atomic-swap
 #     the alias. The browser only ever queries the alias, so swaps are
 #     zero-downtime.
 #
@@ -102,7 +105,7 @@
 # both the bulk reindex and the M4 incremental path. No Hugging Face.
 # country_ss is derived (newspaper→country / item-set). See docs/data-sources.md.
 
-name: iwac_v13
+name: iwac_v14
 
 # Global curation set linked to this collection. The set itself is created
 # (idempotently) by src/Indexer/CurationSync.php during the bulk reindex.
@@ -159,6 +162,9 @@ fields:
   # dcterms:identifier (src/Indexer/ExternalIds.php). Display-only: the card
   # links it out with the Wikidata mark.
   - { name: wikidata_id, type: string, index: false, optional: true }
+  # Bare OpenAlex id ("W4256569460"), from the openalex.org URI on
+  # dcterms:identifier. Display-only, like wikidata_id.
+  - { name: openalex_id, type: string, index: false, optional: true }
   - { name: omeka_url,   type: string, index: false, optional: true }
   - { name: source_url,  type: string, index: false, optional: true }  # original publisher
 

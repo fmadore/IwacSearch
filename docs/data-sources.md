@@ -58,6 +58,13 @@ Changed in v6 (schema `iwac_v6`):
 | `gpt_5_6_luna_*` (surfaced sentiment trio)       | `iwac:gpt56Luna*` — replaces the generation-1 `gemini_3_flash_preview_*` trio     |
 | `mistral_small_2603_*`, `deepseek_v4_flash_0731_*` | `iwac:mistralSmall2603*` / `iwac:deepseekV4Flash0731*` — indexed, not surfaced  |
 
+Added in v14 (schema `iwac_v14`, entity schema `iwac_index_v7`):
+
+| Search field  | Source / behavior                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `openalex_id` | bare OpenAlex id (`W…` work, `A…` author) from the openalex.org URI on `dcterms:identifier`; content and entity collections, display-only |
+| `orcid`       | bare ORCID iD from the orcid.org URI on `dcterms:identifier`; entity collection only, display-only         |
+
 Added in v13 (schema `iwac_v13`):
 
 | Search field       | Source / behavior                                                                                   |

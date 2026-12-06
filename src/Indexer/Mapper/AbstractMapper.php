@@ -228,6 +228,9 @@ abstract class AbstractMapper implements MapperInterface
         // dcterms:identifier, beside or instead of the IWAC key). The card
         // links it out with the Wikidata mark.
         $this->maybeAdd($doc, 'wikidata_id', ExternalIds::wikidataQid($values->uris('dcterms:identifier')));
+        // The OpenAlex work a reference is reconciled with, linked out beside
+        // its DOI and Wikidata entity.
+        $this->maybeAdd($doc, 'openalex_id', ExternalIds::openalexId($values->uris('dcterms:identifier')));
         // Alternative titles (dcterms:alternative) — a second FTS channel so
         // searching a variant title finds the item (and the autocomplete can
         // reconcile it). Display keeps the main title.

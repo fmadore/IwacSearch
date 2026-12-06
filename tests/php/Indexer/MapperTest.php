@@ -258,6 +258,7 @@ final class MapperTest extends TestCase
             null
         );
         self::assertSame('Q141697087', $doc['wikidata_id']);
+        self::assertArrayNotHasKey('openalex_id', $doc);
 
         // Any other URI on the property is not a reconciliation.
         $other = self::doc(
@@ -267,6 +268,24 @@ final class MapperTest extends TestCase
             null
         );
         self::assertArrayNotHasKey('wikidata_id', $other);
+    }
+
+    public function testAnOpenAlexWorkBecomesTheBareIdBesideTheWikidataEntity(): void
+    {
+        // As catalogued live (item 5131): two OpenAlex work ids where OpenAlex
+        // split the publication, beside the Wikidata entity.
+        $doc = self::doc(
+            $this->registry->get('references'),
+            self::item(['class' => IwacInstance::CLASS_CHAPTER]),
+            self::values(['dcterms:identifier' => [
+                ['uri' => 'https://www.wikidata.org/wiki/Q141697087', 'value' => 'Q141697087'],
+                ['uri' => 'https://openalex.org/W4244244784', 'value' => 'W4244244784'],
+                ['uri' => 'https://openalex.org/W2027411898', 'value' => 'W2027411898'],
+            ]]),
+            null
+        );
+        self::assertSame('Q141697087', $doc['wikidata_id']);
+        self::assertSame('W4244244784', $doc['openalex_id']);
     }
 
     /**

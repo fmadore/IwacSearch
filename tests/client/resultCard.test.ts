@@ -332,6 +332,41 @@ describe('pickIdentifierLinks', () => {
     ]);
   });
 
+  it("links a researcher's ORCID iD and OpenAlex author before Wikidata", () => {
+    expect(
+      pickIdentifierLinks(
+        doc({ wikidata_id: 'Q55620682', orcid: '0000-0002-5768-284x', openalex_id: 'a5027693883' }),
+      ),
+    ).toEqual([
+      {
+        scheme: 'orcid',
+        id: '0000-0002-5768-284X',
+        url: 'https://orcid.org/0000-0002-5768-284X',
+        label: 'ORCID',
+      },
+      {
+        scheme: 'openalex',
+        id: 'A5027693883',
+        url: 'https://openalex.org/A5027693883',
+        label: 'OpenAlex',
+      },
+      {
+        scheme: 'wikidata',
+        id: 'Q55620682',
+        url: 'https://www.wikidata.org/wiki/Q55620682',
+        label: 'Wikidata',
+      },
+    ]);
+  });
+
+  it("links a reference's OpenAlex work between its DOI and Wikidata", () => {
+    expect(
+      pickIdentifierLinks(
+        doc({ doi: '10.1000/182', openalex_id: 'W4256569460', wikidata_id: 'Q1' }),
+      ).map((l) => l.scheme),
+    ).toEqual(['doi', 'openalex', 'wikidata']);
+  });
+
   /** A collection built before iwac_v11 holds whatever bibo:doi carried. */
   it('reads a DOI stored as a doi.org address or with a doi: prefix', () => {
     for (const raw of [
@@ -352,6 +387,11 @@ describe('pickIdentifierLinks', () => {
   it('offers no link for a value that is not an identifier', () => {
     expect(pickIdentifierLinks(doc({ doi: 'en cours', wikidata_id: 'P31' }))).toEqual([]);
     expect(pickIdentifierLinks(doc({ doi: 'javascript:alert(1)' }))).toEqual([]);
+    expect(
+      pickIdentifierLinks(
+        doc({ orcid: 'https://orcid.org/0000-0002-5768-2845', openalex_id: 'X1' }),
+      ),
+    ).toEqual([]);
     expect(pickIdentifierLinks(doc({}))).toEqual([]);
   });
 });

@@ -114,6 +114,14 @@ export interface IwacDoc {
    * iwac_index_v5; the card then simply shows no Wikidata link.
    */
   wikidata_id?: string;
+  /**
+   * The OpenAlex entity the record or authority is reconciled with, bare:
+   * a work ("W4256569460") on a reference, an author ("A5034307449") on a
+   * researcher. Absent before iwac_v14 / iwac_index_v7.
+   */
+  openalex_id?: string;
+  /** A researcher's bare ORCID iD ("0000-0002-4340-465X"); index only, from iwac_index_v7. */
+  orcid?: string;
   title: string;
   type_s?: 'article' | 'publication' | 'document' | 'audiovisual' | 'photograph' | 'reference';
   /** Unix epoch seconds, midnight UTC of the period's first day. */

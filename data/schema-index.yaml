@@ -9,7 +9,7 @@
 # Built by IndexReindexer from the Omeka authority records, on the same
 # discovery:reindex run that rebuilds the content collection. Versioned +
 # alias-swapped exactly like the content collection:
-#   real collection `iwac_index_v6`, aliased `iwac_index_current`.
+#   real collection `iwac_index_v7`, aliased `iwac_index_current`.
 #   (v1 → v2: accent-insensitive indexing — locale dropped, see the ACCENTS
 #    note in schema.yaml — plus the is_part_of_ss facet.
 #    v2 → v3: `geo` geopoint + `has_coords` flag for the map view — the old
@@ -20,14 +20,17 @@
 #    v5 → v6: `synonym_sets` — the global transliteration synonym set is
 #    linked here too. The comments below had long said entity search relied
 #    on it, but only the content collection was linked, so "Cheikh" never
-#    found an authority catalogued as "Shaykh". No field changes.)
+#    found an authority catalogued as "Shaykh". No field changes.
+#    v6 → v7: `orcid` and `openalex_id`, a researcher's ORCID iD and OpenAlex
+#    author (orcid.org / openalex.org URIs on dcterms:identifier), linked out
+#    from the entity card beside Wikidata. New fields only.)
 #
 # The public scoped key (collections: ['*']) covers this collection too,
 # and still carries filter_by:is_public:=true. `is_public` is the authority
 # record's own resource.is_public, read from Omeka with everything else —
 # same safe-closed model as content.
 
-name: iwac_index_v6
+name: iwac_index_v7
 
 # Global synonym set, shared with the content collection (see
 # data/schema.yaml). SynonymsSync PUTs it from data/synonyms-fr.json before
@@ -52,6 +55,10 @@ fields:
   # Bare QID ("Q216920") read from the wikidata.org URI on dcterms:identifier
   # (src/Indexer/ExternalIds.php). Display-only: the card links it out.
   - { name: wikidata_id,   type: string, index: false, optional: true }
+  # Bare ORCID iD ("0000-0002-4340-465X") and OpenAlex id ("A5034307449"),
+  # read the same way. Display-only.
+  - { name: orcid,         type: string, index: false, optional: true }
+  - { name: openalex_id,   type: string, index: false, optional: true }
   - { name: omeka_url,     type: string, index: false, optional: true }
   - { name: thumbnail_url, type: string, index: false, optional: true }
 

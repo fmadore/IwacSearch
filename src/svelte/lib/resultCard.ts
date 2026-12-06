@@ -251,25 +251,29 @@ export function buildCitation(d: IwacDoc, citeEds: string): string {
     .join('');
 }
 
-/** An outbound identifier link: a DOI or a Wikidata entity. */
+/** An outbound identifier link: a DOI, an ORCID iD, an OpenAlex or a Wikidata entity. */
 export interface IdentifierLink {
-  scheme: 'doi' | 'wikidata';
-  /** The identifier as printed: "10.48734/…" or "Q141697087". */
+  scheme: 'doi' | 'orcid' | 'openalex' | 'wikidata';
+  /** The identifier as printed: "10.48734/…", "0000-0002-4340-465X", "W4256569460", "Q141697087". */
   id: string;
   url: string;
-  /** The scheme's name, which the mark stands for: "DOI", "Wikidata". */
+  /** The scheme's name, which the mark stands for: "DOI", "ORCID", "OpenAlex", "Wikidata". */
   label: string;
 }
 
 const DOI = /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i;
 const QID = /^Q[1-9]\d*$/i;
+const ORCID = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/i;
+const OPENALEX = /^[WASIPFTC][1-9]\d*$/i;
 
 /**
- * The record's DOI and Wikidata entity, as links that leave the site. Both
- * fields are stored bare by the indexer (src/Indexer/ExternalIds.php); the DOI
- * is still read tolerantly, because a collection built before iwac_v11 holds
- * whatever bibo:doi carried. A value that is not an identifier yields no link
- * rather than a dead one. The URL is built here, never taken from the index.
+ * The record's DOI, ORCID iD, OpenAlex and Wikidata entities, as links that
+ * leave the site, in that order: the publisher's identifier first, then the
+ * person's own, then the two open catalogues. The fields are stored bare by
+ * the indexer (src/Indexer/ExternalIds.php); the DOI is still read
+ * tolerantly, because a collection built before iwac_v11 holds whatever
+ * bibo:doi carried. A value that is not an identifier yields no link rather
+ * than a dead one. The URL is built here, never taken from the index.
  */
 export function pickIdentifierLinks(d: IwacDoc): IdentifierLink[] {
   const out: IdentifierLink[] = [];
@@ -278,6 +282,16 @@ export function pickIdentifierLinks(d: IwacDoc): IdentifierLink[] {
     // doi.org resolves / ( ) ; : unencoded; only what ends a URL path is escaped.
     const path = doi.replace(/[%#?"<>]/g, (c) => encodeURIComponent(c));
     out.push({ scheme: 'doi', id: doi, url: `https://doi.org/${path}`, label: 'DOI' });
+  }
+  const orcid = (d.orcid ?? '').trim();
+  if (ORCID.test(orcid)) {
+    const id = orcid.toUpperCase();
+    out.push({ scheme: 'orcid', id, url: `https://orcid.org/${id}`, label: 'ORCID' });
+  }
+  const openalex = (d.openalex_id ?? '').trim();
+  if (OPENALEX.test(openalex)) {
+    const id = openalex.toUpperCase();
+    out.push({ scheme: 'openalex', id, url: `https://openalex.org/${id}`, label: 'OpenAlex' });
   }
   const qid = (d.wikidata_id ?? '').trim();
   if (QID.test(qid)) {

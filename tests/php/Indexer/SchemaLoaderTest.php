@@ -50,7 +50,7 @@ final class SchemaLoaderTest extends TestCase
         // never asks for MMR diversification.
         $schema = (new SchemaLoader(self::ENTITY))->load();
 
-        self::assertSame('iwac_index_v6', $schema['name']);
+        self::assertSame('iwac_index_v7', $schema['name']);
         self::assertSame([SynonymsSync::SET_NAME], $schema['synonym_sets'] ?? []);
         self::assertSame(
             (new SchemaLoader(self::CONTENT))->load()['synonym_sets'] ?? null,
@@ -72,7 +72,7 @@ final class SchemaLoaderTest extends TestCase
         // reaches production without a bump silently keeps serving the old
         // collection. v7 added the audiovisual fields asserted below; v9 the
         // Gemma and Qwen sentiment fields; v13 date_precision_s.
-        self::assertSame('iwac_v13', $schema['name']);
+        self::assertSame('iwac_v14', $schema['name']);
         self::assertSame(
             ['name' => 'date_precision_s', 'type' => 'string', 'index' => false, 'optional' => true],
             $fields['date_precision_s']

@@ -5,6 +5,16 @@ The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
 baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
 the full notes of each version.
 
+## Unreleased: OpenAlex and ORCID links
+
+**Schemas `iwac_v14` and `iwac_index_v7` — a full reindex is required.** The content collection gains
+`openalex_id`, the entity collection `orcid` and `openalex_id`, all read from the openalex.org and
+orcid.org URIs on `dcterms:identifier`.
+
+- [ ] Install the module update, run the full reindex, and confirm `iwac_current` points at `iwac_v14` and `iwac_index_current` at `iwac_index_v7`.
+- [ ] A reference reconciled with OpenAlex (item 5131) shows DOI (if any), OpenAlex `W…` and Wikidata links on its card; the OpenAlex mark reads in both themes.
+- [ ] In the index, a researcher with both identifiers (item 2091, Olivier Walther) shows ORCID, OpenAlex `A…` and Wikidata links.
+
 ## 3.32.0 (2026-12-01): date precision and the December 2026 review fixes
 
 **Schema `iwac_v13` — a full reindex is required** (the entity schema is unchanged). The content

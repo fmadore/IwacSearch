@@ -244,12 +244,15 @@
 }
 
 /*
- * A result card's DOI and Wikidata links open on the scheme's official mark —
- * the same two SVGs IWAC-theme draws before those identifiers on the item page
- * (components/external-id), in their own colours from the official files on
- * Wikimedia Commons. A brand mark is fixed artwork, so it is a background
- * image rather than an ink-able mask, and forced-colors mode leaves it alone
- * (only background-color is overridden there). The Wikidata barcode is cropped to its own 24 × 14.834 box, so it is sized by
+ * A result card's DOI, ORCID, OpenAlex and Wikidata links open on the
+ * scheme's official mark. DOI and Wikidata are the same two SVGs IWAC-theme
+ * draws before those identifiers on the item page (components/external-id),
+ * in their own colours from the official files on Wikimedia Commons; ORCID's
+ * iD is orcid.org's own file. A brand mark in colour is fixed artwork, so it
+ * is a background image rather than an ink-able mask, and forced-colors mode
+ * leaves it alone (only background-color is overridden there). OpenAlex's
+ * mark is a black silhouette, which would vanish on the dark theme, so it is
+ * the one mask: inked with the link's own colour, LinkText in forced colours. The Wikidata barcode is cropped to its own 24 × 14.834 box, so it is sized by
  * height and sits on the text line.
  *
  * The card's link is an inline-flex row (mark, identifier, arrow never wrap
@@ -273,6 +276,26 @@
   height: 0.75em;
   aspect-ratio: 24 / 14.834;
   top: 0.02em;
+}
+.iwac-search-block__root .iwac-id-mark--orcid {
+  width: 1em;
+  height: 1em;
+  top: 0.15em;
+  background-image: url('../img/orcid.svg');
+}
+.iwac-search-block__root .iwac-id-mark--openalex {
+  height: 0.9em;
+  aspect-ratio: 520 / 488;
+  top: 0.08em;
+  background-color: currentColor;
+  -webkit-mask: url('../img/openalex.svg') no-repeat center / contain;
+  mask: url('../img/openalex.svg') no-repeat center / contain;
+}
+@media (forced-colors: active) {
+  .iwac-search-block__root .iwac-id-mark--openalex {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
 }
 
 /*

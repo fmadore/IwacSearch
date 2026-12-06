@@ -168,8 +168,9 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
 
   // The citation line, its journal / book / publisher as facet chips.
   const citationParts = $derived(buildCitationParts(doc, t('cite_eds')));
-  // DOI + Wikidata entity, linked out beside the source line (content and
-  // entity cards alike — an authority is reconciled with Wikidata too).
+  // DOI, ORCID, OpenAlex and Wikidata, linked out beside the source line
+  // (content and entity cards alike — a researcher carries an ORCID iD and
+  // an OpenAlex author, a reference an OpenAlex work).
   const identifierLinks = $derived(pickIdentifierLinks(doc));
   const abstract = $derived((doc.abstract ?? '').trim());
   // Byline — essential for references, informative for signed articles: the

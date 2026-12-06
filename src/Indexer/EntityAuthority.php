@@ -41,7 +41,7 @@ use IwacSearch\IwacInstance;
  * @phpstan-type ContentBucket 'persons_ss'|'organisations_ss'|'places_ss'|'events_ss'|'topics_ss'
  * @phpstan-type AuthorityEntity array{
  *   id:int, type:string, title:string, aliases:list<string>, description:string,
- *   coordinates:string, identifier:string, wikidata_id:string,
+ *   coordinates:string, identifier:string, wikidata_id:string, orcid:string, openalex_id:string,
  *   is_part_of:list<string>, thumbnail:?string, is_public:bool
  * }
  */
@@ -66,7 +66,7 @@ final class EntityAuthority
 
     /** @var array<int, array{
      *   class:int, type:string, bucket:ContentBucket|null, title:string, aliases:list<string>,
-     *   description:string, coordinates:string, identifier:string, wikidata_id:string,
+     *   description:string, coordinates:string, identifier:string, wikidata_id:string, orcid:string, openalex_id:string,
      *   is_part_of:list<string>, thumbnail:?string, is_public:bool
      * }> */
     private array $byId = [];
@@ -163,6 +163,10 @@ final class EntityAuthority
             // The Wikidata entity the authority is reconciled with — a URI
             // on dcterms:identifier, read by its address, not its label.
             'wikidata_id' => ExternalIds::wikidataQid($values->uris('dcterms:identifier')),
+            // A researcher's ORCID iD and OpenAlex author, on the same
+            // property and read the same way.
+            'orcid'       => ExternalIds::orcid($values->uris('dcterms:identifier')),
+            'openalex_id' => ExternalIds::openalexId($values->uris('dcterms:identifier')),
             // Linked-resource title OR literal — isPartOf is catalogued both
             // ways in the IWAC index.
             'is_part_of'  => $values->displays('dcterms:isPartOf'),
@@ -277,6 +281,8 @@ final class EntityAuthority
                 'coordinates' => $e['coordinates'],
                 'identifier'  => $e['identifier'],
                 'wikidata_id' => $e['wikidata_id'],
+                'orcid'       => $e['orcid'],
+                'openalex_id' => $e['openalex_id'],
                 'is_part_of'  => $e['is_part_of'],
                 'thumbnail'   => $e['thumbnail'],
                 'is_public'   => $e['is_public'],
