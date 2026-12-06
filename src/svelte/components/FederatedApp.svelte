@@ -116,6 +116,9 @@
   const collectionSearches = tabs.map((tab) => ({
     collection: tab.bootstrap.collection_alias ?? 'iwac_current',
     queryBy: tab.bootstrap.query_by ?? 'title_txt',
+    // The union cards need the body matches (OCR, ToC, abstract…), not only
+    // the title's, or a card matched outside its title shows no context.
+    highlightFields: tab.bootstrap.highlight_fields,
     filterBy: tab.bootstrap.locked_filters || undefined,
   }));
 

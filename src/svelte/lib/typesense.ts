@@ -691,7 +691,13 @@ export class TypesenseClient {
     perPage?: number;
     /** The reader opted in to related documents (lib/semanticFallback.ts). */
     semantic?: boolean;
-    searches: Array<{ collection: string; queryBy: string; filterBy?: string }>;
+    searches: Array<{
+      collection: string;
+      queryBy: string;
+      /** The leg's surface highlight_fields; title_txt alone when absent. */
+      highlightFields?: string;
+      filterBy?: string;
+    }>;
   }): Promise<IwacSearchResponse> {
     // Signal first, for the same reason as search().
     const signal = this.unionAbort.next();
@@ -717,8 +723,15 @@ export class TypesenseClient {
         ...queryPolicy(q, s.queryBy, includeStopwords, !blended),
         filter_by: s.filterBy?.trim() || undefined,
         sort_by: sortBy,
-        highlight_fields: 'title_txt',
+        // Each leg highlights its own surface's fields, with search()'s
+        // snippet settings, so a union card shows where a body match came
+        // from (pickSnippet / pickMatchedIn) exactly as on the per-tab lists.
+        // Title-only highlights left a card matched in its OCR or ToC with
+        // the plain abstract and no trace of the query.
+        highlight_fields: s.highlightFields?.trim() || 'title_txt',
         highlight_full_fields: 'title_txt',
+        snippet_threshold: 30,
+        highlight_affix_num_tokens: 8,
       })),
     });
 

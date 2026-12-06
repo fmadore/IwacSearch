@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Fixed
+
+- On "Search everything", the All tab now shows where a result matched, as the Content and Entities tabs already did: a passage of the full text, table of contents or summary with the search word marked, and a "Matched in" line for subjects, places and other fields. It used to mark matches in the title only, so a result found in its full text or table of contents showed its plain summary, with nothing saying why it was there.
+
 ## [3.32.2] - 2026-12-02
 
 ### Fixed

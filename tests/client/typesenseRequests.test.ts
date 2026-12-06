@@ -163,6 +163,40 @@ describe('unionSearch()', () => {
     expect(out).toMatchObject({ keyword_found: 5, hybrid_found: 40, blended: true });
   });
 
+  /**
+   * The "All" tab once highlighted title_txt alone, so a card matched in its
+   * OCR or table of contents showed the plain abstract with no trace of the
+   * query. Each leg now highlights its own surface's fields.
+   */
+  it("highlights each leg's own fields, with search()'s snippet settings", async () => {
+    const { bodies } = serve((body) => (body.union ? page(4) : { results: [page(1)] }));
+    await new TypesenseClient(bootstrap()).unionSearch({
+      q: 'magie',
+      searches: [
+        {
+          collection: 'iwac_current',
+          queryBy: 'title_txt,ocr_text,toc_txt',
+          highlightFields: 'title_txt,ocr_text,toc_txt',
+        },
+        { collection: 'iwac_index_current', queryBy: 'title_txt' },
+      ],
+    });
+    const union = defined(
+      bodies.find((b) => b.union),
+      'the union body',
+    );
+    const legs = union.searches as Array<Record<string, unknown>>;
+    expect(legs.map((s) => s.highlight_fields)).toEqual([
+      'title_txt,ocr_text,toc_txt',
+      'title_txt',
+    ]);
+    expect(legs[0]).toMatchObject({
+      highlight_full_fields: 'title_txt',
+      snippet_threshold: 30,
+      highlight_affix_num_tokens: 8,
+    });
+  });
+
   /** S-10: paging the merged list used to re-send the counts every time. */
   it('reuses the hybrid count when only the page changes', async () => {
     const { bodies } = serve((body) => (body.union ? page(4) : { results: [page(12)] }));
