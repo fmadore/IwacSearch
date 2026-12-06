@@ -5,7 +5,7 @@ The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
 baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
 the full notes of each version.
 
-## Unreleased: OpenAlex and ORCID links
+## 3.33.0 (2026-12-06): OpenAlex and ORCID links
 
 **Schemas `iwac_v14` and `iwac_index_v7` — a full reindex is required.** The content collection gains
 `openalex_id`, the entity collection `orcid` and `openalex_id`, all read from the openalex.org and

@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.33.0] - 2026-12-06
+
 **Upgrade:** the content schema becomes `iwac_v14` and the entity schema `iwac_index_v7`. Run a full reindex right after installing (`discovery:reindex` or the admin button). Until then, cards show their DOI and Wikidata links as before, without the new ones.
 
 ### Added
