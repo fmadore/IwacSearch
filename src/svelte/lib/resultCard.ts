@@ -134,7 +134,7 @@ export interface CitationPart {
 
 /**
  * Bibliographic source line for a reference, shaped by its reference type:
- * a chapter cites its book + editors, an article its journal + volume(issue)
+ * a chapter cites its book + editors, an article its journal + volume (issue)
  * + pages, everything else falls back to book — publisher — edition.
  * Every part is optional, so the separators are added only between parts
  * that exist (a stray " — " reads as missing data).
@@ -157,7 +157,7 @@ export function buildCitationParts(d: IwacDoc, citeEds: string): CitationPart[] 
   const pages = (d.pages_s ?? '').trim();
   const edition = (d.edition_s ?? '').trim();
   const editors = (d.editor_ss ?? []).filter((e) => e.trim() !== '');
-  const volIss = vol && iss ? `${vol}(${iss})` : vol || (iss ? `(${iss})` : '');
+  const volIss = vol && iss ? `${vol} (${iss})` : vol || (iss ? `(${iss})` : '');
 
   const parts: CitationPart[] = [];
   const text = (s: string): void => {

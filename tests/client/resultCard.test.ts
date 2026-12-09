@@ -173,7 +173,7 @@ describe('buildCitation', () => {
     expect(s).toBe('Islam et société (éds. Madore, Sounaye), 45-67 — Brill');
   });
 
-  it('cites a journal article as journal volume(issue), pages', () => {
+  it('cites a journal article as journal volume (issue), pages', () => {
     const s = buildCitation(
       doc({
         reference_type_ss: ['Article de revue'],
@@ -184,7 +184,7 @@ describe('buildCitation', () => {
       }),
       'éds.',
     );
-    expect(s).toBe('Islamic Africa 12(2), 200-220');
+    expect(s).toBe('Islamic Africa 12 (2), 200-220');
   });
 
   it('reviews cite like journal articles', () => {
@@ -232,7 +232,7 @@ describe('buildCitationParts', () => {
         chip: { field: 'publisher_s', value: 'Revue Akofena', display: 'Revue Akofena' },
       },
       { text: ' ' },
-      { text: '18(1)' },
+      { text: '18 (1)' },
       { text: ', ' },
       { text: '155-168' },
     ]);
