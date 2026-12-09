@@ -28,8 +28,9 @@ const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'asset', 'dist'
  * SSR tab counts) took it to ~64 050 B, then to 70 000 days later for
  * Svelte 5.59.0: its custom renderer API routes the runtime's DOM operations
  * through a layer tree-shaking cannot drop, ~4 000 B gzipped (64 058 B on
- * 5.58.0, 68 068 B on 5.59.0, same source). Lower it again if a later Svelte
- * gives those bytes back.
+ * 5.58.0, 68 068 B on 5.59.0, same source). Svelte 5.60 gave about 1 500 B
+ * back (69 923 B on 5.59.1, 68 423 B on 5.60.2, December 2026). Lower it
+ * again if a later Svelte gives the rest back.
  */
 const BUDGETS = {
   'iwac-search-header.js': 7_000,

@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies updated. The search bundle is built with Svelte 5.60.2 (from 5.59.1) and Vite 8.4.2, which fix effects and derived values that could hold a stale value or do quadratic work, and make the bundle about 1.5 KB smaller (gzipped). The PHP client moves to Guzzle 8.6.2 and Symfony YAML 8.2. The development tools move too: ESLint 10.16, svelte-check 4.7.9, svelte-eslint-parser 1.13, Vitest 5.1.2 and minimatch 11.0.10.
+
 ## [3.33.0] - 2026-12-06
 
 **Upgrade:** the content schema becomes `iwac_v14` and the entity schema `iwac_index_v7`. Run a full reindex right after installing (`discovery:reindex` or the admin button). Until then, cards show their DOI and Wikidata links as before, without the new ones.
