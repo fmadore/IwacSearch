@@ -405,6 +405,8 @@ final class MapperTest extends TestCase
             'range'                    => ['1990/1995', null, 1990, null],
             'doubtful year'            => ['1990?', null, 1990, null],
             'circa'                    => ['c. 1990', null, null, null],
+            'unknown year'             => ['0000', null, null, null],
+            'unknown year, full form'  => ['0000-00-00', null, null, null],
             'slashed day-month-year'   => ['12/05/1990', null, null, null],
             'surrounding space'        => [' 1990-05-12 ', self::utcDay('1990-05-12'), 1990, 'day'],
         ];

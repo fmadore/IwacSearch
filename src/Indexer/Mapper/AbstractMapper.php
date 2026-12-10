@@ -666,10 +666,18 @@ abstract class AbstractMapper implements MapperInterface
      * The year a `dcterms:date` value starts with, for `pub_year` and the
      * decade facet — read loosely on purpose, so `1990?` and `1990/1995`
      * still file under 1990 when {@see parseDate()} refuses them a day.
+     *
+     * `0000` is the cataloguer's "unknown", like a `00` month or day, so it
+     * yields no year: one reference dated `0000` once made every year
+     * slider over the references start at 0 instead of 1912.
      */
     final protected function dateToYear(string $iso): ?int
     {
-        return preg_match('/^(\d{4})/', $iso, $m) ? (int) $m[1] : null;
+        if (preg_match('/^(\d{4})/', $iso, $m) !== 1) {
+            return null;
+        }
+        $year = (int) $m[1];
+        return $year === 0 ? null : $year;
     }
 
     /**
