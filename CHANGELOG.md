@@ -6,6 +6,12 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.33.2] - 2026-12-10
+
+### Fixed
+
+- A record dated `0000` (the cataloguer's "unknown year") is indexed with no year, as a `00` month or day already was. One such reference had made the References page's year slider start at 0 instead of 1912. The record's index document is corrected when it is next saved or at the next reindex.
+
 ## [3.33.1] - 2026-12-09
 
 ### Changed
