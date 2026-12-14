@@ -48,6 +48,11 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
+      # Advisory fixes arrive as one PR per run, apart from the routine group.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
       svelte-toolchain:
         patterns:
           - 'svelte'
@@ -83,6 +88,26 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+      testing:
+        patterns:
+          - '@playwright/*'
+          - '@axe-core/*'
+          - 'vitest'
+          - '@vitest/*'
+          - 'jsdom'
+          - 'lighthouse'
+          - 'chrome-launcher'
+        update-types:
+          - 'minor'
+          - 'patch'
+      # Everything the groups above do not name (cross-env, globals, …).
+      # A dependency joins the first group that matches, so this stays last.
+      other:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
 
   # ── PHP module (root composer.json) ───────────────────────────────────
   - package-ecosystem: 'composer'
@@ -104,6 +129,11 @@ updates:
       - 'dependencies'
       - 'php'
     groups:
+      # Advisory fixes arrive as one PR per run, apart from the routine group.
+      composer-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
       php-runtime:
         patterns:
           - 'typesense/*'
@@ -113,6 +143,14 @@ updates:
           # composer.json's direct requirements only, so the php-http/*
           # packages Guzzle pulls in need no pattern here.
           - 'guzzlehttp/*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      dev-tools:
+        patterns:
+          - 'phpstan/*'
+          - 'phpunit/*'
+          - 'squizlabs/*'
         update-types:
           - 'minor'
           - 'patch'
@@ -137,6 +175,11 @@ updates:
       - 'dependencies'
       - 'ci'
     groups:
+      # Advisory fixes arrive as one PR per run, apart from the routine group.
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
       actions:
         patterns:
           - '*'
