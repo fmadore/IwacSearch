@@ -433,6 +433,7 @@
                   part.chip}<button
                   type="button"
                   class="iwac-card__cite-link"
+                  class:is-title={part.title}
                   class:is-active={isActive(chip.field, chip.value)}
                   aria-pressed={isActive(chip.field, chip.value)}
                   aria-label={chipAria(chip)}
@@ -878,7 +879,6 @@
        The gutter is the icon (0.875em) plus its 0.35em gap. */
     padding-inline-start: 1.225em;
     font-size: var(--text-sm, 0.9375rem);
-    font-style: italic;
     color: var(--muted, #66696e);
     line-height: 1.4;
     display: -webkit-box;
@@ -898,7 +898,7 @@
   }
 
   /* The journal / book / publisher in a citation: a facet toggle in the
-     citation's own italic muted voice, behaving like the byline's authors —
+     citation's own muted voice, behaving like the byline's authors —
      no affordance at rest beyond the pointer, primary + underline on hover,
      and the pressed state when its filter is on.
 
@@ -927,6 +927,11 @@
     cursor: pointer;
     text-align: start;
     transition: color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
+  }
+  /* Only the container title is italic — journal or book — as in a printed
+     citation; volume (issue), pages, editors and publisher stay roman. */
+  .iwac-card__cite-link.is-title {
+    font-style: italic;
   }
   .iwac-card__cite-link:hover:not(:disabled) {
     color: var(--primary-hover, #132278);

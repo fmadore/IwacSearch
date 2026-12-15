@@ -230,6 +230,7 @@ describe('buildCitationParts', () => {
       {
         text: 'Revue Akofena',
         chip: { field: 'publisher_s', value: 'Revue Akofena', display: 'Revue Akofena' },
+        title: true,
       },
       { text: ' ' },
       { text: '18 (1)' },
@@ -264,6 +265,29 @@ describe('buildCitationParts', () => {
         'éds.',
       ),
     ).toBe('Karthala — 2e éd.');
+  });
+
+  /** Only the container title is italic: the journal, the book — never the
+   *  volume, pages, editors or a publisher. */
+  it('marks the journal and the book as titles, and nothing else', () => {
+    const titles = (d: Partial<IwacDoc>): string[] =>
+      buildCitationParts(doc(d), 'éds.').flatMap((p) => (p.title ? [p.text] : []));
+    expect(
+      titles({
+        reference_type_ss: ['Article de revue'],
+        publisher_s: 'Mazayu',
+        pages_s: '135-149',
+      }),
+    ).toEqual(['Mazayu']);
+    expect(
+      titles({
+        reference_type_ss: ['Chapitre'],
+        book_title_s: 'Islam et société',
+        editor_ss: ['Madore'],
+        publisher_s: 'Brill',
+      }),
+    ).toEqual(['Islam et société']);
+    expect(titles({ reference_type_ss: ['Livre'], publisher_s: 'Karthala' })).toEqual([]);
   });
 
   it('offers no chip for a container the record does not name', () => {

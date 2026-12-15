@@ -130,6 +130,9 @@ export function pickMatchedIn(hit: IwacHit, locale: Locale): MatchedIn[] {
 export interface CitationPart {
   text: string;
   chip?: CardChip;
+  /** A container title (the journal, the book): set in italic, as a
+   *  citation would. Volume, pages, editors and publishers stay roman. */
+  title?: true;
 }
 
 /**
@@ -165,8 +168,15 @@ export function buildCitationParts(d: IwacDoc, citeEds: string): CitationPart[] 
   };
   // The chip carries the INDEXED value (the filter must match it exactly);
   // it was only trimmed for display, which the facet value never needs.
-  const chip = (field: 'publisher_s' | 'book_title_s' | 'editor_ss', value: string): void => {
-    if (value) parts.push({ text: value, chip: { field, value, display: value } });
+  const chip = (
+    field: 'publisher_s' | 'book_title_s' | 'editor_ss',
+    value: string,
+    title = field === 'book_title_s',
+  ): void => {
+    if (!value) return;
+    const part: CitationPart = { text: value, chip: { field, value, display: value } };
+    if (title) part.title = true;
+    parts.push(part);
   };
   const sep = (s: string): void => {
     if (parts.length > 0) text(s);
@@ -193,7 +203,8 @@ export function buildCitationParts(d: IwacDoc, citeEds: string): CitationPart[] 
     return parts;
   }
   if (rt === 'Article de revue' || rt === 'Compte rendu') {
-    chip('publisher_s', pub);
+    // An article's publisher_s is its journal: a title.
+    chip('publisher_s', pub, true);
     if (volIss) {
       sep(' ');
       text(volIss);

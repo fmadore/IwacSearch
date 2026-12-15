@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Fixed
+
+- A reference's source line no longer sets everything in italic: only the journal or book title is, as in a printed citation; volume (issue), pages, editors and publisher are roman.
+
 ## [3.33.2] - 2026-12-10
 
 ### Fixed
