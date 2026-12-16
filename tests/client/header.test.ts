@@ -19,6 +19,7 @@ vi.mock('../../src/svelte/lib/suggestQuery', () => ({
 
 const { HeaderSearch, init, readConfig, CONFIG_ISLAND_ID } =
   await import('../../src/svelte/header');
+const { resetSiteLinks } = await import('../../src/svelte/lib/siteUrl');
 
 const RESULT: SuggestResult = {
   articles: [
@@ -26,6 +27,7 @@ const RESULT: SuggestResult = {
       document: {
         id: '7',
         title: 'Le Ramadan à Ouagadougou',
+        identifier: 'iwac-article-0000007',
         omeka_url: 'https://islam.zmo.de/s/afrique_ouest/item/7',
       },
     },
@@ -51,7 +53,7 @@ function mount(): {
   new HeaderSearch(
     form,
     input,
-    { endpoints: { token: '/t', search: '/s' }, locale: 'fr', stylesheet: null },
+    { endpoints: { token: '/t', search: '/s' }, locale: 'fr', site: null, stylesheet: null },
     navigate,
   );
   return { form, input, navigate };
@@ -80,6 +82,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = '';
+  resetSiteLinks();
 });
 
 /** Type, let the debounce fire and the (mocked) request settle. */
@@ -303,13 +306,40 @@ describe('navigation', () => {
     );
   });
 
-  it('follows an article row to its item page', async () => {
+  it('follows an article row to its stored item page on a page without site links', async () => {
     const { input, navigate } = mount();
     await typeAndSettle(input, 'Ouaga');
     key(input, 'ArrowDown');
     key(input, 'Enter');
     expect(navigate).toHaveBeenCalledWith('https://islam.zmo.de/s/afrique_ouest/item/7');
   });
+
+  for (const [identifierUrls, path] of [
+    [true, '/westafrica/item/iwac-article-0000007'],
+    [false, '/westafrica/item/7'],
+  ] as const) {
+    it(`follows an article row onto the island's site (identifier URLs ${identifierUrls ? 'on' : 'off'})`, async () => {
+      document.head.innerHTML = `<script type="application/json" id="${CONFIG_ISLAND_ID}">${JSON.stringify(
+        {
+          site: {
+            slug: 'westafrica',
+            base: '/westafrica',
+            search: '/westafrica/search',
+            identifier_urls: identifierUrls,
+          },
+        },
+      )}</script>`;
+      document.body.innerHTML = `
+        <form data-iwac-header-search action="/westafrica/search/everything"><input name="q"></form>`;
+      init();
+      document.head.innerHTML = '';
+      const { input, navigate } = mount();
+      await typeAndSettle(input, 'Ouaga');
+      key(input, 'ArrowDown');
+      key(input, 'Enter');
+      expect(navigate).toHaveBeenCalledWith(path);
+    });
+  }
 });
 
 describe('init', () => {
@@ -329,6 +359,7 @@ describe('init', () => {
       {
         endpoints: { token: '/s/token', search: '/s/multi' },
         locale: 'en',
+        site: { slug: null, base: '/s/afrique_ouest', search: '/search', identifier_urls: false },
         stylesheet: '/asset/dist/iwac-search-header.css?v=1',
       },
     )}</script>`;
@@ -337,6 +368,7 @@ describe('init', () => {
     expect(readConfig()).toEqual({
       endpoints: { token: '/s/token', search: '/s/multi' },
       locale: 'en',
+      site: { slug: null, base: '/s/afrique_ouest', search: '/search', identifier_urls: false },
       stylesheet: '/asset/dist/iwac-search-header.css?v=1',
     });
     init();
@@ -353,6 +385,7 @@ describe('init', () => {
     expect(readConfig()).toEqual({
       endpoints: { token: '/discovery/token', search: '/search-api/multi_search' },
       locale: 'en',
+      site: null,
       stylesheet: null,
     });
     document.head.innerHTML = '';

@@ -87,7 +87,7 @@ test.describe('the header typeahead', () => {
     await suggest(page, 'Ouag', 'Le Ramadan à Ouagadougou');
     await searchBox(page).press('ArrowDown');
     await searchBox(page).press('Enter');
-    await expect(page).toHaveURL(/\/s\/westafrica\/item\/101$/);
+    await expect(page).toHaveURL('http://iwac.test/westafrica/item/iwac-article-0000101');
   });
 
   test('a click on an entity searches the landing page for its name', async ({ page }) => {

@@ -1,7 +1,7 @@
 import type { IwacDoc } from './types';
 import { typeLabel, type Locale } from './i18n';
 import { formatDuration } from './resultCard';
-import { localizeSiteUrl } from './siteUrl';
+import { recordUrl as siteRecordUrl } from './siteUrl';
 
 /**
  * Client-side serializers for the result-export menu: plain text, JSON,
@@ -99,17 +99,13 @@ function externalUrl(d: IwacDoc): string {
 }
 
 /**
- * The IWAC record URL for a document, on the site the export was run from.
- *
- * The index stores omeka_url against the canonical French site (siteUrl.ts),
- * so an export taken on /s/westafrica would otherwise cite the French edition
- * of every row — the same cross-edition handoff the result links had. Off-site
- * (the global /search route) the current site is unknown and the canonical
- * French URL is emitted unchanged.
+ * The IWAC record URL for a document, absolute, on the site the export was
+ * run from — the same link the result card carries (siteUrl.ts), so an
+ * export taken on the English site cites the English edition, by identifier
+ * when those URLs resolve.
  */
 function recordUrl(d: IwacDoc): string {
-  const url = (d.omeka_url ?? '').trim();
-  return url ? localizeSiteUrl(url) : '';
+  return siteRecordUrl(d);
 }
 
 /** "185–209" → [start, end]; single page → [page, '']. */
@@ -204,7 +200,10 @@ function toJson(docs: IwacDoc[], meta: ExportMeta): string {
       // Same site-localised record URL the other three formats emit, so a
       // JSON dump and a RIS export of the same search never disagree about
       // where a row lives. Spread, not mutation — `docs` is the caller's.
-      results: docs.map((d) => (d.omeka_url ? { ...d, omeka_url: recordUrl(d) } : d)),
+      results: docs.map((d) => {
+        const url = recordUrl(d);
+        return url ? { ...d, omeka_url: url } : d;
+      }),
     },
     null,
     2,

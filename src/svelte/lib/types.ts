@@ -1,3 +1,5 @@
+import type { SiteLinks } from './siteUrl';
+
 /**
  * Bootstrap config the server emits per mount as a JSON <script>.
  * Same shape for /search, /browse/{slug}, and every page block.
@@ -60,6 +62,13 @@ export interface IwacBootstrap {
     token: string; // /discovery/token (server-mounted)
     search: string; // /search-api/multi_search (proxied)
   };
+  /**
+   * Where record links point (View\Helper\IwacSiteLinks): the site base and
+   * search page from Omeka's router, and whether identifier URLs resolve.
+   * Absent on a page cached before it existed; lib/siteUrl.ts then falls
+   * back to the stored `omeka_url`.
+   */
+  site?: SiteLinks;
   /**
    * First-page results + facet counts pre-rendered server-side by
    * InitialResponseRenderer. When present, the Svelte client uses it
@@ -459,4 +468,6 @@ export interface IwacFederatedBootstrap {
     token: string;
     search: string;
   };
+  /** As {@link IwacBootstrap.site}. */
+  site?: SiteLinks;
 }

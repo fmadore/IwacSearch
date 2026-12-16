@@ -773,12 +773,33 @@ try {
     }
   }
 
+  // ── IWAC record key (indexer ↔ client) ──────────────────────────────
+  // The mappers index the dcterms:identifier value matching the PHP
+  // pattern; the client builds identifier URLs only from a value matching
+  // its own. Two copies of one rule, so they are held equal here.
+  const phpKey = parsePhpStringConst(
+    read('src/IwacInstance.php'),
+    'IDENTIFIER_PATTERN',
+    'IwacInstance.php',
+  );
+  const tsKey = read('src/svelte/lib/siteUrl.ts').match(
+    /export const IWAC_IDENTIFIER_RE\s*=\s*\/(.+)\/([a-z]*);/,
+  );
+  if (!tsKey) {
+    fail('siteUrl.ts: IWAC_IDENTIFIER_RE not found — update the drift check.');
+  } else if (`/${tsKey[1]}/${tsKey[2]}` !== phpKey) {
+    fail(
+      `siteUrl.ts IWAC_IDENTIFIER_RE is /${tsKey[1]}/${tsKey[2]}, but ` +
+        `IwacInstance::IDENTIFIER_PATTERN is ${phpKey}.`,
+    );
+  }
+
   if (!failed) {
     console.log(
       `✅ filter quoting: ${numericSet.size} numeric and ${booleanSet.size} boolean facets ` +
         'match the schema types (i18n.ts / ScopeFilters.php); exclude_fields and the export, ' +
         'map and typeahead include lists match PublicSearchPolicy and the schemas; synonym ' +
-        'and curation sets match their syncs',
+        'and curation sets match their syncs; the IWAC identifier pattern matches siteUrl.ts',
     );
     console.log(
       `✅ legacy field aliases: ${phpAliases.size} consistent across FacetCatalog.php / ` +

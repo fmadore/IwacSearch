@@ -53,15 +53,33 @@ test.describe('the /search shell', () => {
     await expect(
       card.getByRole('heading', { level: 3, name: 'Le Ramadan à Ouagadougou' }),
     ).toBeVisible();
-    // The indexed French-site link is rewritten onto the site being read.
+    // Built from the bootstrap's site links, not the stored French URL: the
+    // reader's site, by IWAC key when identifier URLs resolve…
     await expect(card.getByRole('link', { name: 'Le Ramadan à Ouagadougou' })).toHaveAttribute(
       'href',
-      '/s/westafrica/item/101',
+      '/westafrica/item/iwac-article-0000101',
     );
+    // …and by numeric id for a record whose identifier is not an IWAC key.
+    await expect(
+      cards(page)
+        .filter({ hasText: 'La Tabaski à Niamey' })
+        .getByRole('link', { name: 'La Tabaski à Niamey' }),
+    ).toHaveAttribute('href', '/westafrica/item/102');
     await expect(page.getByRole('heading', { level: 2, name: 'Filters' })).toBeVisible();
     await expect(page.locator('[data-iwac-search-root]')).toHaveAttribute('data-iwac-mounted', '1');
     expect(stub.searches()).toHaveLength(1);
     await expect(announcer(page)).toHaveText(/3 results/);
+  });
+
+  test('falls back to the stored record URL on a page without site links', async ({ page }) => {
+    await serve(page, 'search-legacy');
+    await page.goto(SEARCH);
+    await expect(cards(page)).toHaveCount(3);
+    await expect(
+      cards(page)
+        .filter({ hasText: 'Le Ramadan à Ouagadougou' })
+        .getByRole('link', { name: 'Le Ramadan à Ouagadougou' }),
+    ).toHaveAttribute('href', '/s/afrique_ouest/item/101');
   });
 
   test('adopts the server-rendered first page instead of searching for it', async ({ page }) => {
@@ -128,7 +146,8 @@ test.describe('the /search shell', () => {
     await page.goto(SEARCH);
     await searchBox(page).pressSequentially('Tabas');
     await page.getByRole('option', { name: 'La Tabaski à Niamey' }).click();
-    await expect(page).toHaveURL(/\/s\/westafrica\/item\/102$/);
+    // Q1234 is not an IWAC key: the numeric id, on the reader's site.
+    await expect(page).toHaveURL('http://iwac.test/westafrica/item/102');
   });
 
   test("the year slider's fill runs from one thumb's centre to the other's", async ({ page }) => {

@@ -59,6 +59,40 @@ final class EntityAuthorityResolveTest extends TestCase
         self::assertSame(['Haïdara', 'Chérif Ousmane'], $out['entity_aliases_txt'] ?? null);
     }
 
+    public function testTheIdentifierIsTheIwacKeyEvenWhenAnExternalIdComesFirst(): void
+    {
+        $authority = new EntityAuthority();
+        $add = new ReflectionMethod(EntityAuthority::class, 'addRecord');
+        $row = static fn(array $v): array => $v + ['vrid' => null, 'value' => null, 'uri' => null, 'title' => null, 'vpub' => true];
+        $records = [
+            10 => [
+                $row(['uri' => 'https://www.wikidata.org/wiki/Q216920', 'value' => 'Q216920']),
+                $row(['uri' => 'https://orcid.org/0000-0002-4340-465X', 'value' => '0000-0002-4340-465X']),
+                $row(['value' => 'iwac-index-0000010']),
+            ],
+            // No IWAC key: the first literal, as before.
+            11 => [
+                $row(['value' => 'Q999']),
+                $row(['value' => 'iwac-index-11']),
+            ],
+            12 => [],
+        ];
+        foreach ($records as $id => $identifiers) {
+            $add->invoke(
+                $authority,
+                ['id' => $id, 'title' => 'Entity ' . $id, 'is_public' => true, 'class' => IwacInstance::CLASS_PERSON, 'template' => null, 'item_sets' => []],
+                PropertyValues::fromRows($identifiers === [] ? [] : ['dcterms:identifier' => $identifiers]),
+                null,
+            );
+        }
+
+        $identifiers = [];
+        foreach ($authority->entities() as $entity) {
+            $identifiers[$entity['id']] = $entity['identifier'];
+        }
+        self::assertSame([10 => 'iwac-index-0000010', 11 => 'Q999', 12 => ''], $identifiers);
+    }
+
     public function testOnlyUntitledLinksLeaveTheFacetAbsent(): void
     {
         $out = self::authority()->resolve([2]);

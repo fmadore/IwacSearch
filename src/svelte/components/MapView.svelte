@@ -27,7 +27,7 @@
     type MapLibrePopupLike,
   } from '../lib/maplibreLoader';
   import { entityTypeLabel, useI18n } from '../lib/i18n';
-  import { localizeSiteUrl } from '../lib/siteUrl';
+  import { recordPath } from '../lib/siteUrl';
 
   interface Props {
     docs: IwacDoc[];
@@ -107,8 +107,8 @@
           title: d.title,
           entityType: d.entity_type_s ?? '',
           frequency: d.frequency ?? 0,
-          // Site-localised, like every other link out of a result (siteUrl.ts).
-          url: d.omeka_url ? localizeSiteUrl(d.omeka_url) : '',
+          // On the reader's site, like every other link out of a result (siteUrl.ts).
+          url: recordPath(d),
         },
         geometry: {
           type: 'Point' as const,

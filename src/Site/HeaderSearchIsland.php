@@ -30,7 +30,12 @@ final class HeaderSearchIsland
      * close the <script> element ("</script>") or open a comment in it;
      * JSON_HEX_AMP does the same for `&`. The parsed values are unchanged.
      *
-     * @param array{endpoints: array<string, string>, locale: string, stylesheet: ?string} $config
+     * @param array{
+     *   endpoints: array<string, string>,
+     *   locale: string,
+     *   site: ?array{slug: ?string, base: string, search: string, identifier_urls: bool},
+     *   stylesheet: ?string
+     * } $config
      */
     public static function json(array $config): ?string
     {

@@ -55,6 +55,7 @@ export const CONTENT: Doc[] = [
     topics_ss: ['Ramadan'],
     creator_ss: ['Ouédraogo, Issa'],
     abstract: 'Le jeûne du mois de Ramadan dans la capitale.',
+    identifier: 'iwac-article-0000101',
     omeka_url: '/s/afrique_ouest/item/101',
   },
   {
@@ -68,6 +69,8 @@ export const CONTENT: Doc[] = [
     places_ss: ['Niamey'],
     topics_ss: ['Tabaski'],
     abstract: 'La fête du mouton dans les quartiers de Niamey.',
+    // Not an IWAC key: its link keeps the numeric id.
+    identifier: 'Q1234',
     omeka_url: '/s/afrique_ouest/item/102',
   },
   {
@@ -123,8 +126,26 @@ export const ENTITIES: Doc[] = [
 
 const ENDPOINTS = { token: '/discovery/token', search: '/search-api/multi_search' };
 
+/**
+ * The `site` key View\Helper\IwacSiteLinks prints, as it reads with IWAC-SEO
+ * active and both its switches on: no `/s/` prefix, identifier URLs. Every
+ * record link is built from it (lib/siteUrl.ts); the stored `omeka_url`s
+ * above are the French `/s/` form, so a link that still shows `/s/` or
+ * `afrique_ouest` was read from the index rather than built.
+ */
+const SITE = {
+  slug: 'westafrica',
+  base: '/westafrica',
+  search: '/westafrica/search',
+  identifier_urls: true,
+};
+
 /** A content surface's bootstrap, shaped as SurfaceBootstrap.php emits it. */
-function contentBootstrap(blockId: string | number, withSsr: boolean): Record<string, unknown> {
+function contentBootstrap(
+  blockId: string | number,
+  withSsr: boolean,
+  withSite = true,
+): Record<string, unknown> {
   return {
     block_id: blockId,
     mode: 'full',
@@ -140,6 +161,7 @@ function contentBootstrap(blockId: string | number, withSsr: boolean): Record<st
     query_by: 'title_txt,abstract,entity_aliases_txt,embedding',
     highlight_fields: 'title_txt,abstract,entity_aliases_txt',
     endpoints: ENDPOINTS,
+    ...(withSite ? { site: SITE } : {}),
     // The server's first page: the browse request the client would make.
     ...(withSsr
       ? {
@@ -171,6 +193,7 @@ function entityBootstrap(blockId: string): Record<string, unknown> {
     query_by: 'title_txt,entity_aliases_txt',
     highlight_fields: 'title_txt',
     endpoints: ENDPOINTS,
+    site: SITE,
   };
 }
 
@@ -197,6 +220,7 @@ function federatedMount(): string {
       { id: 'entities', bootstrap: entityBootstrap('everything-entities') },
     ],
     endpoints: ENDPOINTS,
+    site: SITE,
   };
   return `<div data-iwac-federated-root data-iwac-block-id="everything"
      class="iwac-search-block__root" id="iwac-federated-root-everything"></div>
@@ -243,7 +267,14 @@ h1 { font-family: var(--font-headings); }`;
 }
 
 type Surface =
-  'search' | 'search-ssr' | 'block' | 'titled-block' | 'federated' | 'entities' | 'header';
+  | 'search'
+  | 'search-ssr'
+  | 'search-legacy'
+  | 'block'
+  | 'titled-block'
+  | 'federated'
+  | 'entities'
+  | 'header';
 
 /** Where the theme's masthead form submits: the federated landing page. */
 export const HEADER_LANDING = '/s/westafrica/recherche';
@@ -262,6 +293,7 @@ function headerPageHtml(): string {
   const config = {
     endpoints: ENDPOINTS,
     locale: 'en',
+    site: SITE,
     stylesheet: '/asset/dist/iwac-search-header.css',
   };
   return `<!doctype html>
@@ -305,6 +337,12 @@ function pageHtml(surface: Surface): string {
         return [
           'Search the collection',
           searchMount('standalone', contentBootstrap('standalone', true), 2),
+        ];
+      // A page cached before the bootstrap carried site links.
+      case 'search-legacy':
+        return [
+          'Search the collection',
+          searchMount('standalone', contentBootstrap('standalone', false, false), 2),
         ];
       case 'block':
         return ['Collection', block('')];
@@ -589,7 +627,7 @@ export async function serve(page: Page, surface: Surface = 'search'): Promise<Ap
         body: readFileSync(file),
       });
     }
-    if (/^\/s\/[^/]+\/item\/\d+$/.test(path)) {
+    if (/^\/(?:s\/)?[^/]+\/item\/[\w-]+$/.test(path)) {
       return route.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><title>Item</title>',

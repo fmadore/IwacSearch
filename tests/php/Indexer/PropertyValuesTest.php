@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IwacSearch\Tests\Indexer;
 
 use IwacSearch\Indexer\PropertyValues;
+use IwacSearch\IwacInstance;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
@@ -102,6 +103,20 @@ final class PropertyValuesTest extends TestCase
         ]]);
 
         self::assertSame('1994-03', $v->firstScalar('dcterms:date'));
+    }
+
+    public function testFirstScalarMatchingSkipsValuesThatDoNotMatch(): void
+    {
+        $v = PropertyValues::fromRows(['dcterms:identifier' => [
+            self::row(['uri' => 'https://www.wikidata.org/wiki/Q216920', 'value' => 'Q216920']),
+            self::row(['uri' => 'https://orcid.org/0000-0002-4340-465X', 'value' => '0000-0002-4340-465X']),
+            self::row(['value' => ' iwac-index-0000001 ']),
+            self::row(['value' => 'iwac-index-0000002']),
+        ]]);
+
+        self::assertSame('iwac-index-0000001', $v->firstScalarMatching('dcterms:identifier', IwacInstance::IDENTIFIER_PATTERN));
+        self::assertSame('', $v->firstScalarMatching('dcterms:identifier', '/^nothing$/'));
+        self::assertSame('', $v->firstScalarMatching('bibo:doi', IwacInstance::IDENTIFIER_PATTERN));
     }
 
     public function testUrisReturnTheAddressesNotTheirLabels(): void

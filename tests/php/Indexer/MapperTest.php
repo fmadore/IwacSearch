@@ -259,6 +259,9 @@ final class MapperTest extends TestCase
         );
         self::assertSame('Q141697087', $doc['wikidata_id']);
         self::assertArrayNotHasKey('openalex_id', $doc);
+        // The identifier is the IWAC key, though the Wikidata label comes
+        // first: the client builds identifier URLs from it.
+        self::assertSame('iwac-reference-0000123', $doc['identifier']);
 
         // Any other URI on the property is not a reconciliation.
         $other = self::doc(
@@ -268,6 +271,39 @@ final class MapperTest extends TestCase
             null
         );
         self::assertArrayNotHasKey('wikidata_id', $other);
+    }
+
+    public function testWithoutAnIwacKeyTheIdentifierIsTheFirstValue(): void
+    {
+        $wikidataOnly = self::doc(
+            $this->registry->get('references'),
+            self::item(['class' => IwacInstance::CLASS_CHAPTER]),
+            self::values(['dcterms:identifier' => [
+                ['uri' => 'https://www.wikidata.org/wiki/Q141697087', 'value' => 'Q141697087'],
+                // Near misses are not IWAC keys.
+                ['value' => 'iwac-reference-123'],
+                ['value' => 'IWAC-reference-0000123'],
+            ]]),
+            null
+        );
+        self::assertSame('Q141697087', $wikidataOnly['identifier']);
+
+        $none = self::doc($this->registry->get('articles'), self::item(), self::values([]), null);
+        self::assertArrayNotHasKey('identifier', $none);
+    }
+
+    public function testTheStoredItemUrlStaysNumericOnTheFrenchSite(): void
+    {
+        // The client builds record links from the page's site links; the
+        // stored URL is its last-resort fallback and must stay stable.
+        $doc = self::doc(
+            $this->registry->get('articles'),
+            self::item(),
+            self::values(['dcterms:identifier' => [['value' => 'iwac-article-0000123']]]),
+            null
+        );
+        self::assertSame('https://islam.zmo.de/s/afrique_ouest/item/123', $doc['omeka_url']);
+        self::assertSame('iwac-article-0000123', $doc['identifier']);
     }
 
     public function testAnOpenAlexWorkBecomesTheBareIdBesideTheWikidataEntity(): void

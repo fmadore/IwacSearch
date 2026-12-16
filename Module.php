@@ -252,8 +252,8 @@ class Module extends AbstractModule
      *
      * Skips admin + API layouts via the status() helper. A JSON data island
      * ({@see Site\HeaderSearchIsland}, no executable inline script) carries
-     * the (basePath-resolved) token + search endpoints, the site locale and
-     * the header stylesheet's URL; the bundle reads it by id, and the landing
+     * the (basePath-resolved) token + search endpoints, the site locale, the
+     * router-built site links (iwacSiteLinks) and the header stylesheet's URL; the bundle reads it by id, and the landing
      * URL from the form's own action (set by the iwacSearchUrl helper in the
      * theme).
      *
@@ -292,6 +292,9 @@ class Module extends AbstractModule
                 Search\SurfaceBootstrap::ENDPOINT_STEMS
             ),
             'locale' => $view->iwacLocale(),
+            // Where typeahead rows link (lib/siteUrl.ts); null leaves the
+            // bundle on the stored URLs.
+            'site' => $view->iwacSiteLinks(),
             'stylesheet' => $view->assetUrl('dist/iwac-search-header.css', 'IwacSearch'),
         ]);
         if ($json === null) {

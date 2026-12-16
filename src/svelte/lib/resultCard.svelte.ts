@@ -1,7 +1,7 @@
 import type { IwacHit } from './types';
 import { countryLabel, entityTypeLabel, typeLabel as typeLabelFor, useI18n } from './i18n';
 import { sizedThumbnail, thumbnailSrcset } from './thumbnail';
-import { itemPath, localizeSiteUrl } from './siteUrl';
+import { recordPath } from './siteUrl';
 import { densifyByYear, parseMentionsByYear } from './sparkline';
 import {
   buildByline,
@@ -176,11 +176,9 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
   // Byline — essential for references, informative for signed articles: the
   // authors, or an edited volume's editors with their "(eds.)" role.
   const byline = $derived(buildByline(doc, t('cite_eds')));
-  // The index stores every omeka_url against the canonical FRENCH site, so it
-  // is rewritten onto the site the reader is on (see lib/siteUrl.ts). The
-  // fallback used to hardcode the French slug too, which sent an English
-  // reader across editions even for a document with no indexed URL at all.
-  const itemUrl = $derived(doc.omeka_url ? localizeSiteUrl(doc.omeka_url) : itemPath(doc.id));
+  // On the reader's own site, by identifier when IWAC-SEO serves those URLs
+  // (lib/siteUrl.ts, the one place a record link is built).
+  const itemUrl = $derived(recordPath(doc));
   const documentsUrl = $derived(isEntity ? entityDocumentsUrl(doc) : null);
 
   return {

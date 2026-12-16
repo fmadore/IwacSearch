@@ -167,6 +167,22 @@ final class PropertyValues
     }
 
     /**
+     * The first scalar (literal, else uri @id) matching a pattern, or ''.
+     * For the IWAC record key among the external identifiers catalogued on
+     * the same property ({@see \IwacSearch\IwacInstance::IDENTIFIER_PATTERN}).
+     */
+    public function firstScalarMatching(string $term, string $pattern): string
+    {
+        foreach ($this->byTerm[$term] ?? [] as $v) {
+            $s = trim((string) (($v['value'] ?? '') !== '' ? $v['value'] : ($v['uri'] ?? '')));
+            if ($s !== '' && preg_match($pattern, $s) === 1) {
+                return $s;
+            }
+        }
+        return '';
+    }
+
+    /**
      * URI addresses (@id) only, without their labels — for the identifiers
      * whose address, not their label, says what they are (a Wikidata entity,
      * a DOI). Deduplicated, order preserved.

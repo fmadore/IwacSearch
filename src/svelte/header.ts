@@ -21,7 +21,8 @@
  *
  * Rows mirror the in-app SuggestDropdown:
  *   1. "Search for «q»"  → landing?q=<q>
- *   2. article hits      → the item's omeka_url (fallback landing?q=<title>)
+ *   2. article hits      → the item page on the reader's site (lib/siteUrl.ts;
+ *                          fallback landing?q=<title>)
  *   3. entity values     → landing?q=<value> (the landing page is the federated
  *                          "search everything" surface, which reads ?q rather
  *                          than the ?f.<field>= facet params standalone /search
@@ -32,7 +33,7 @@
  * scripts/check-bundle-size.js for both budgets. Its strings come from
  * `translateSuggest()`, never `translate()`: the latter reads the app's whole
  * STRINGS table, which the size check refuses to find in this bundle.
- * Endpoints, locale and the stylesheet URL come from a JSON data island the
+ * Endpoints, locale, site links and the stylesheet URL come from a JSON data island the
  * module prints in the head (`Site\HeaderSearchIsland`, never an executable
  * inline script, so a `script-src 'self'` CSP holds); the landing URL is read
  * from the form's own action.
@@ -47,6 +48,7 @@ import {
   urlOf,
   type SuggestRow,
 } from './lib/suggestions';
+import { parseSiteLinks, setSiteLinks, type SiteLinks } from './lib/siteUrl';
 import type { IwacBootstrap, SuggestResult } from './lib/types';
 
 import './header.css';
@@ -63,12 +65,15 @@ export const CONFIG_ISLAND_ID = 'iwac-header-search-config';
 interface RawConfig {
   endpoints?: { token?: string; search?: string };
   locale?: string;
+  site?: unknown;
   stylesheet?: string;
 }
 
 export interface HeaderConfig {
   endpoints: { token: string; search: string };
   locale: Locale;
+  /** Where rows link (lib/siteUrl.ts); null → the stored URLs. */
+  site: SiteLinks | null;
   /** The dropdown's stylesheet; absent → none is loaded. */
   stylesheet: string | null;
 }
@@ -95,7 +100,7 @@ export function readConfig(): HeaderConfig {
   const langAttr = document.documentElement.getAttribute('lang') ?? '';
   const locale = normalizeLocale(raw.locale ?? langAttr.slice(0, 2));
   const stylesheet = typeof raw.stylesheet === 'string' && raw.stylesheet ? raw.stylesheet : null;
-  return { endpoints: { token, search }, locale, stylesheet };
+  return { endpoints: { token, search }, locale, site: parseSiteLinks(raw.site), stylesheet };
 }
 
 /**
@@ -588,6 +593,7 @@ export function init(): void {
   const forms = document.querySelectorAll<HTMLFormElement>('form[data-iwac-header-search]');
   if (forms.length === 0) return;
   const cfg = readConfig();
+  setSiteLinks(cfg.site);
   loadStylesheet(cfg.stylesheet);
   forms.forEach((form) => {
     if (form.dataset.iwacHeaderEnhanced === '1') return;

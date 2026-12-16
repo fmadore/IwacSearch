@@ -104,6 +104,8 @@ const MAP_INCLUDE_FIELDS = [
   'frequency',
   'coordinates',
   'geo',
+  // The record link is built from it when identifier URLs resolve (siteUrl.ts).
+  'identifier',
   'omeka_url',
   'country_ss',
 ].join(',');

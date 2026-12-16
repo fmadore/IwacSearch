@@ -11,9 +11,15 @@ use IwacSearch\IwacInstance;
  * (AbstractMapper) and the entity mapper (IndexEntityMapper).
  *
  * The base + slug themselves come from {@see IwacInstance} with everything
- * else this module assumes about the install. The FRENCH slug is deliberate:
- * omeka_url points at the canonical (French) item page; the English UI swaps
- * afrique_ouest → westafrica in the theme, not in the index.
+ * else this module assumes about the install.
+ *
+ * The stored `omeka_url` is deliberately numeric and stable — the French
+ * site's `/s/<slug>/item/<o:id>` — and the client no longer relies on its
+ * shape: it builds every record link from the site base the page passes it
+ * (View\Helper\IwacSiteLinks → src/svelte/lib/siteUrl.ts), and reads this
+ * URL only as a last resort, when a page carries no site base. When IWAC-SEO
+ * changes the public URLs (identifier paths, no `/s/`), this form keeps
+ * working through its single 301, so a URL change needs no reindex.
  */
 final class SiteUrls
 {

@@ -151,6 +151,7 @@ final class EntityAuthority
             $bucket = null;
         }
 
+        $iwacKey = $values->firstScalarMatching('dcterms:identifier', IwacInstance::IDENTIFIER_PATTERN);
         $this->byId[$item['id']] = [
             'class'       => $item['class'],
             'type'        => $type,
@@ -159,7 +160,9 @@ final class EntityAuthority
             'aliases'     => $values->literals('dcterms:alternative'),
             'description' => $values->firstLiteral('dcterms:description'),
             'coordinates' => $values->firstLiteral('curation:coordinates'),
-            'identifier'  => $values->firstLiteral('dcterms:identifier'),
+            // The IWAC record key, not whichever identifier comes first: an
+            // authority often lists its Wikidata / ORCID label before it.
+            'identifier'  => $iwacKey !== '' ? $iwacKey : $values->firstLiteral('dcterms:identifier'),
             // The Wikidata entity the authority is reconciled with — a URI
             // on dcterms:identifier, read by its address, not its label.
             'wikidata_id' => ExternalIds::wikidataQid($values->uris('dcterms:identifier')),

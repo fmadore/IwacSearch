@@ -22,6 +22,7 @@ final class HeaderSearchIslandTest extends TestCase
         $json = HeaderSearchIsland::json([
             'endpoints' => ['token' => '/discovery/token', 'search' => '/search-api/multi_search'],
             'locale' => 'fr',
+            'site' => ['slug' => 'afrique_ouest', 'base' => '/afrique_ouest', 'search' => '/afrique_ouest/recherche', 'identifier_urls' => true],
             'stylesheet' => '/modules/IwacSearch/asset/dist/iwac-search-header.css?v=3.29.0&x=</script><!--',
         ]);
 
@@ -34,6 +35,8 @@ final class HeaderSearchIslandTest extends TestCase
         self::assertIsArray($decoded);
         self::assertSame('/modules/IwacSearch/asset/dist/iwac-search-header.css?v=3.29.0&x=</script><!--', $decoded['stylesheet']);
         self::assertSame('/discovery/token', $decoded['endpoints']['token']);
+        self::assertSame('/afrique_ouest', $decoded['site']['base']);
+        self::assertTrue($decoded['site']['identifier_urls']);
     }
 
     public function testTheClientReadsTheSameId(): void

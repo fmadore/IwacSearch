@@ -272,7 +272,7 @@ final class EntityPipelineTest extends TestCase
     public function testTheBaseDocumentCarriesIdentityAndFrequency(): void
     {
         $doc = self::mapEntity(
-            self::entity(['identifier' => 'Q1234']),
+            self::entity(['identifier' => 'iwac-index-0000042']),
             self::aggregate(['frequency' => 17])
         );
 
@@ -280,7 +280,7 @@ final class EntityPipelineTest extends TestCase
         self::assertSame('Cotonou', $doc['title']);
         self::assertSame('Lieux', $doc['entity_type_s']);
         self::assertSame(17, $doc['frequency']);
-        self::assertSame('Q1234', $doc['identifier']);
+        self::assertSame('iwac-index-0000042', $doc['identifier']);
         self::assertSame('https://islam.zmo.de/s/afrique_ouest/item/42', $doc['omeka_url']);
     }
 

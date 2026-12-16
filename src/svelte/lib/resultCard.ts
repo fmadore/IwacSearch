@@ -3,7 +3,7 @@ import type { Locale } from './i18n';
 import { countryLabel, facetLabel, mediaPlatformLabel } from './i18n';
 import { languageTag } from './languages';
 import { sanitizeHighlight } from './sanitize';
-import { documentsSearchUrl } from './siteUrl';
+import { documentsSearchUrl, siteLinks, type SiteLinks } from './siteUrl';
 import { ENTITY_TYPE_FACET } from './suggestQuery';
 
 /**
@@ -510,8 +510,11 @@ export function resultLanguageTag(d: IwacDoc): string | undefined {
  * content search filtered on the entity, through the facet its type feeds.
  * Null for a type that feeds none (authority records) or an untitled entry.
  */
-export function entityDocumentsUrl(d: IwacDoc, pathname?: string): string | null {
+export function entityDocumentsUrl(
+  d: IwacDoc,
+  links: SiteLinks | null = siteLinks(),
+): string | null {
   const field = d.entity_type_s ? ENTITY_TYPE_FACET[d.entity_type_s] : undefined;
   const value = (d.title ?? '').trim();
-  return field && value ? documentsSearchUrl(field, value, pathname) : null;
+  return field && value ? documentsSearchUrl(field, value, links) : null;
 }

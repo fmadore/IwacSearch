@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { EXPORT_FORMATS, serialize } from '../../src/svelte/lib/export';
+import { resetSiteLinks, setSiteLinks } from '../../src/svelte/lib/siteUrl';
 import type { IwacDoc } from '../../src/svelte/lib/types';
 
 const reference: IwacDoc = {
@@ -208,5 +209,55 @@ describe('export details (S-19)', () => {
       'en',
     );
     expect(ris).toContain('AB  - First paragraph. Second paragraph. Third.');
+  });
+});
+
+/**
+ * Every format cites the record link the result card carries (siteUrl.ts):
+ * absolute, on the reader's site, by IWAC key when identifier URLs resolve.
+ * The fixtures above run without site links, which is the stored-URL
+ * fallback of a page cached before the bootstrap carried them.
+ */
+describe('record URLs from the site links', () => {
+  afterEach(() => {
+    resetSiteLinks();
+  });
+
+  const keyed: IwacDoc = { ...video, identifier: 'iwac-video-0000077' };
+
+  for (const identifierUrls of [true, false]) {
+    it(`cites the reader's site in all four formats (identifier URLs ${identifierUrls ? 'on' : 'off'})`, () => {
+      setSiteLinks({
+        slug: 'westafrica',
+        base: '/westafrica',
+        search: '/westafrica/search',
+        identifier_urls: identifierUrls,
+      });
+      const expected = `${window.location.origin}/westafrica/item/${identifierUrls ? 'iwac-video-0000077' : '110631'}`;
+
+      expect(serialize('txt', [keyed], meta, 'en')).toContain(expected);
+      expect(serialize('ris', [keyed], meta, 'en')).toContain(`UR  - ${expected}`);
+      expect(serialize('bibtex', [keyed], meta, 'en')).toContain(`url = {${expected}}`);
+      const json = JSON.parse(serialize('json', [keyed], meta, 'en')) as {
+        results: Array<{ omeka_url: string }>;
+      };
+      expect(json.results[0]?.omeka_url).toBe(expected);
+      for (const format of ['txt', 'ris', 'bibtex', 'json'] as const) {
+        expect(serialize(format, [keyed], meta, 'en')).not.toContain('afrique');
+      }
+    });
+  }
+
+  it('builds a record URL even for a document with no stored URL', () => {
+    setSiteLinks({
+      slug: null,
+      base: '/s/afrique_ouest',
+      search: '/search',
+      identifier_urls: false,
+    });
+    const { omeka_url: _dropped, ...bare } = publication;
+    expect(serialize('ris', [bare], meta, 'fr')).toContain(
+      `UR  - ${window.location.origin}/s/afrique_ouest/item/84`,
+    );
   });
 });

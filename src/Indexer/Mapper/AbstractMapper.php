@@ -8,6 +8,7 @@ use IwacSearch\Indexer\CountryResolver;
 use IwacSearch\Indexer\EntityAuthority;
 use IwacSearch\Indexer\ExternalIds;
 use IwacSearch\Indexer\PropertyValues;
+use IwacSearch\IwacInstance;
 
 /**
  * Shared infrastructure for the content mappers.
@@ -223,7 +224,11 @@ abstract class AbstractMapper implements MapperInterface
             $doc['item_set_ids'] = array_values($item['item_sets']);
         }
 
-        $this->maybeAdd($doc, 'identifier', $values->firstScalar('dcterms:identifier'));
+        // The IWAC record key when the record has one — a reference may list
+        // its Wikidata entity first — else the first identifier, as before.
+        // The client builds identifier URLs from it (siteUrl.ts).
+        $iwacKey = $values->firstScalarMatching('dcterms:identifier', IwacInstance::IDENTIFIER_PATTERN);
+        $this->maybeAdd($doc, 'identifier', $iwacKey !== '' ? $iwacKey : $values->firstScalar('dcterms:identifier'));
         // The Wikidata entity the record is reconciled with (a URI on
         // dcterms:identifier, beside or instead of the IWAC key). The card
         // links it out with the Wikidata mark.

@@ -693,29 +693,32 @@ describe('resultLanguageTag', () => {
 
 describe('entityDocumentsUrl', () => {
   const entity = (d: Partial<IwacDoc>): IwacDoc => ({ id: '1', ...d }) as IwacDoc;
+  const site = (search: string) => ({ slug: null, base: '/x', search, identifier_urls: false });
 
-  it("filters the content search on the facet the entity's type feeds", () => {
+  it("filters the search page the server named on the facet the entity's type feeds", () => {
     expect(
       entityDocumentsUrl(
         entity({ entity_type_s: 'Personnes', title: ' Hamallah ' }),
-        '/s/westafrica/search',
+        site('/westafrica/search'),
       ),
-    ).toBe('/s/westafrica/search?f.persons_ss=Hamallah');
+    ).toBe('/westafrica/search?f.persons_ss=Hamallah');
     expect(
       entityDocumentsUrl(
         entity({ entity_type_s: 'Sujets', title: 'Hadj' }),
-        '/s/afrique_ouest/recherche',
+        site('/s/afrique_ouest/recherche'),
       ),
     ).toBe('/s/afrique_ouest/recherche?f.topics_ss=Hadj');
+    // A page without site links: the global search page.
+    expect(entityDocumentsUrl(entity({ entity_type_s: 'Lieux', title: 'Kano' }), null)).toBe(
+      '/search?f.places_ss=Kano',
+    );
   });
 
   it('gives no link for a type that feeds no facet, or an untitled entry', () => {
     expect(
-      entityDocumentsUrl(entity({ entity_type_s: "Notices d'autorité", title: 'X' }), '/search'),
+      entityDocumentsUrl(entity({ entity_type_s: "Notices d'autorité", title: 'X' }), null),
     ).toBeNull();
-    expect(
-      entityDocumentsUrl(entity({ entity_type_s: 'Lieux', title: '  ' }), '/search'),
-    ).toBeNull();
-    expect(entityDocumentsUrl(entity({ title: 'Ouagadougou' }), '/search')).toBeNull();
+    expect(entityDocumentsUrl(entity({ entity_type_s: 'Lieux', title: '  ' }), null)).toBeNull();
+    expect(entityDocumentsUrl(entity({ title: 'Ouagadougou' }), null)).toBeNull();
   });
 });

@@ -25,14 +25,22 @@ $token  = $this->basePath($bootstrap['endpoints']['token']  ?? $stems['token']);
 $search = $this->basePath($bootstrap['endpoints']['search'] ?? $stems['search']);
 $locale = $this->iwacLocale();
 
+$siteLinks = $this->iwacSiteLinks();
+
 $bootstrap['endpoints'] = ['token' => $token, 'search' => $search];
 $bootstrap['locale']    = $locale;
+if ($siteLinks !== null) {
+    $bootstrap['site'] = $siteLinks;
+}
 
-// Stamp the same resolved endpoints + locale onto each tab's bootstrap — the
+// Stamp the same resolved endpoints, locale + site links onto each tab's bootstrap — the
 // reused App reads them from its own (tab) bootstrap, not the federated one.
 foreach (($bootstrap['tabs'] ?? []) as $i => $tab) {
     $bootstrap['tabs'][$i]['bootstrap']['endpoints'] = ['token' => $token, 'search' => $search];
     $bootstrap['tabs'][$i]['bootstrap']['locale']    = $locale;
+    if ($siteLinks !== null) {
+        $bootstrap['tabs'][$i]['bootstrap']['site'] = $siteLinks;
+    }
 }
 ?>
 <div

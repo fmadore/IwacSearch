@@ -1,6 +1,6 @@
 import type { EntitySuggestion, IwacHit } from './types';
 import { escapeHtml, sanitizeHighlight } from './sanitize';
-import { localizeSiteUrl } from './siteUrl';
+import { recordPath } from './siteUrl';
 
 /**
  * Shared typeahead row model + markup helpers — ONE definition for the two
@@ -65,16 +65,16 @@ export function titleMarkupOf(hit: IwacHit): string {
 }
 
 /**
- * Where an article row navigates: the item page, else the original source.
+ * Where an article row navigates: the item page on the reader's site
+ * (lib/siteUrl.ts), else the original source.
  *
- * Site-localised — the indexed `omeka_url` always names the French site, and
- * this one helper is what both suggest surfaces (the in-app SuggestDropdown
+ * This one helper is what both suggest surfaces (the in-app SuggestDropdown
  * and the framework-free site-wide header enhancer) build their hrefs from.
- * An external `source_url` carries no site slug and passes through untouched.
+ * An external `source_url` passes through untouched.
  */
 export function urlOf(hit: IwacHit): string | null {
-  const url = hit.document.omeka_url ?? hit.document.source_url ?? null;
-  return url === null ? null : localizeSiteUrl(url);
+  const item = recordPath(hit.document);
+  return item !== '' ? item : (hit.document.source_url ?? null);
 }
 
 /**

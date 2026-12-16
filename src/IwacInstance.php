@@ -200,13 +200,25 @@ final class IwacInstance
     public const SITE_BASE = 'https://islam.zmo.de';
 
     /**
-     * Canonical (French) site slug. Indexed `omeka_url` values point here;
-     * the English UI swaps the slug in the theme, not in the index.
+     * Canonical (French) site slug. Indexed `omeka_url` values point here.
+     * The client no longer rewrites them: it builds every record link from
+     * the site base the page passes it ({@see \IwacSearch\Site\SiteLinks}).
      */
     public const SITE_SLUG_FR = 'afrique_ouest';
 
     /** English site slug — drives the fr/en UI-locale heuristic. */
     public const SITE_SLUG_EN = 'westafrica';
+
+    /**
+     * The IWAC record key on `dcterms:identifier`, which IWAC-SEO's
+     * identifier URLs (`<site>/item/iwac-article-0000123`) resolve. Index
+     * and reference records carry Wikidata / ORCID / OpenAlex identifiers on
+     * the same property, so the indexed `identifier` is the value matching
+     * this pattern, not merely the first. The client
+     * (src/svelte/lib/siteUrl.ts `IWAC_IDENTIFIER_RE`) mirrors it, and the
+     * schema-drift check keeps the two equal.
+     */
+    public const IDENTIFIER_PATTERN = '/^iwac-(article|issue|video|document|image|reference|index)-[0-9]{7}$/';
 
     // ────────────────────────────────────────────────────────────────────
     // Typesense aliases

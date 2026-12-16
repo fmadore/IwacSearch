@@ -6,6 +6,16 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.34.0] - 2026-12-16
+
+**Upgrade:** no schema change, so no new collection. Run a reindex (`discovery:reindex` or the admin button) to rewrite every record's `identifier`; until a record is reindexed or saved again, its links keep the numeric id when IWAC-SEO's identifier URLs are on, which still resolve.
+
+### Changed
+
+- Every link into a record (result cards, typeahead suggestions in the page and in the site header, map popups, and the plain-text, JSON, RIS and BibTeX exports) is built from the site's address as Omeka's router prints it, passed to the page by the module. When IWAC-SEO serves clean URLs (fmadore/IWAC-SEO#8), links follow without the `/s/` prefix and by IWAC identifier (`…/item/iwac-article-0000123`) wherever its switches are on; with IWAC-SEO absent or off they stay `/s/<site>/item/<id>`. The URL stored in the index is now only a fallback for pages cached before this release.
+- An entity card's "documents" link and the no-JavaScript links of the search pages also take their addresses from the router.
+- A record's indexed `identifier` is its IWAC key (`iwac-article-0000123`, …) whenever it has one, rather than the first value of `dcterms:identifier`, which was a Wikidata or ORCID label on many authority and reference records.
+
 ## [3.33.3] - 2026-12-15
 
 ### Fixed

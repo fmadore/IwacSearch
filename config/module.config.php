@@ -210,6 +210,10 @@ return [
             // theme's ledger (IWAC-theme's item-set template calls it,
             // guarded on its presence). Takes the SSR renderer.
             'iwacItemSetSearch' => Service\ViewHelper\IwacItemSetSearchFactory::class,
+            // Where record links point (site base, search page, identifier
+            // URLs on/off), from the router and IWAC-SEO's merged config:
+            // the `site` key of every bootstrap and of the header island.
+            'iwacSiteLinks'     => Service\ViewHelper\IwacSiteLinksFactory::class,
         ],
     ],
 

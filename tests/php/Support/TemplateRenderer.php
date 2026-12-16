@@ -11,7 +11,7 @@ use Laminas\View\Renderer\PhpRenderer;
  *
  * Laminas's PhpRenderer extracts a partial's variables and includes the file
  * with `$this` bound to the renderer; this does the same, and answers the
- * three helpers the admin partials call. Escaping is htmlspecialchars, which
+ * helpers the partials call (and the `site` route). Escaping is htmlspecialchars, which
  * is not Laminas's escaper (that one hex-encodes far more), so tests assert
  * on structure and on values that survive both, never on escaped bytes.
  *
@@ -20,8 +20,28 @@ use Laminas\View\Renderer\PhpRenderer;
  */
 final class TemplateRenderer extends PhpRenderer
 {
-    public function __construct(private readonly bool $markTranslations = false)
+    /**
+     * @param string $sitePrefix What `url('site', …)` prints before the slug:
+     *   core's '/s/', or '/' as IWAC-SEO's bare slugs do.
+     */
+    public function __construct(
+        private readonly bool $markTranslations = false,
+        private readonly string $sitePrefix = '/s/',
+    ) {
+    }
+
+    /**
+     * The router, for the one route the public partials assemble: Omeka's
+     * `site`, below an '/omeka' base path.
+     *
+     * @param array<string, mixed> $params
+     */
+    public function url(string $name, array $params = []): string
     {
+        if ($name !== 'site' || !is_string($params['site-slug'] ?? null)) {
+            throw new \LogicException('TemplateRenderer cannot assemble route ' . $name);
+        }
+        return '/omeka' . $this->sitePrefix . $params['site-slug'];
     }
 
     public function escapeHtml(string $value): string

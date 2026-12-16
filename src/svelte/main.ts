@@ -18,6 +18,7 @@ import App from './App.svelte';
 import FederatedApp from './components/FederatedApp.svelte';
 import { translate, type Locale } from './lib/i18n';
 import { parseHeadingLevel } from './lib/headings';
+import { setSiteLinks } from './lib/siteUrl';
 import type { IwacBootstrap, IwacFederatedBootstrap } from './lib/types';
 
 function parseState<T>(scriptId: string): T | null {
@@ -65,6 +66,8 @@ function mountSearchRoots(): void {
     if (!bootstrap) {
       return;
     }
+    // Every record link on the page is built from these (lib/siteUrl.ts).
+    setSiteLinks(bootstrap.site);
     // Under a heading the page already prints, the surface's own step down.
     const headingLevel = parseHeadingLevel(rootEl.dataset.iwacHeadingLevel);
     mountRoot(rootEl, bootstrap.locale, () =>
@@ -84,6 +87,7 @@ function mountFederatedRoots(): void {
     if (!bootstrap) {
       return;
     }
+    setSiteLinks(bootstrap.site);
     const headingLevel = parseHeadingLevel(rootEl.dataset.iwacHeadingLevel);
     mountRoot(rootEl, bootstrap.locale, () =>
       mount(FederatedApp, { target: rootEl, props: { bootstrap, headingLevel } }),
