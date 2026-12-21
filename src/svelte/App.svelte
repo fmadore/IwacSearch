@@ -617,8 +617,7 @@
 {/snippet}
 
 <div
-  class="iwac-search"
-  class:iwac-search--compact={bootstrap.mode === 'compact'}
+  class={['iwac-search', { 'iwac-search--compact': bootstrap.mode === 'compact' }]}
   bind:this={rootEl}
 >
   {#if showSearchBox && bootstrap.mode !== 'results-only'}

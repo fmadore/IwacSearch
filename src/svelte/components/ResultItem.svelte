@@ -111,12 +111,14 @@
 
 <!-- A source/country chip rendered as a facet toggle button. -->
 {#snippet filterChip(chip: CardChip)}
-  {@const icon = CHIP_ICONS[chip.field]}
+  {const icon = $derived(CHIP_ICONS[chip.field])}
   <li>
     <button
       type="button"
-      class="iwac-card__chip iwac-card__chip--filter"
-      class:is-active={isActive(chip.field, chip.value)}
+      class={[
+        'iwac-card__chip iwac-card__chip--filter',
+        { 'is-active': isActive(chip.field, chip.value) },
+      ]}
       aria-pressed={isActive(chip.field, chip.value)}
       aria-label={chipAria(chip)}
       onclick={() => toggle(chip.field, chip.value)}
@@ -130,16 +132,18 @@
 
 <!-- Leading type badge (content type chip, or entity-type chip on the index). -->
 {#snippet typeBadge()}
-  <!-- {@const} binds the chip once so it narrows: reading it off cardData
+  <!-- The declaration tag binds the chip once so it narrows: reading it off cardData
        twice is two getter calls, which TypeScript can't prove are the same
        non-null value. -->
   {#if cardData.isEntity}
-    {@const chip = cardData.entityTypeChip}
+    {const chip = $derived(cardData.entityTypeChip)}
     {#if chip}
       <button
         type="button"
-        class="iwac-card__type iwac-card__type--filter"
-        class:is-active={isActive(chip.field, chip.value)}
+        class={[
+          'iwac-card__type iwac-card__type--filter',
+          { 'is-active': isActive(chip.field, chip.value) },
+        ]}
         data-entity-type={cardData.doc.entity_type_s}
         aria-pressed={isActive(chip.field, chip.value)}
         aria-label={chipAria(chip)}
@@ -149,12 +153,14 @@
       </button>
     {/if}
   {:else}
-    {@const chip = cardData.typeChip}
+    {const chip = $derived(cardData.typeChip)}
     {#if chip}
       <button
         type="button"
-        class="iwac-card__type iwac-card__type--filter"
-        class:is-active={isActive(chip.field, chip.value)}
+        class={[
+          'iwac-card__type iwac-card__type--filter',
+          { 'is-active': isActive(chip.field, chip.value) },
+        ]}
         data-type={cardData.typeTint}
         aria-pressed={isActive(chip.field, chip.value)}
         aria-label={chipAria(chip)}
@@ -193,7 +199,7 @@
      stay on the IWAC record, which is the provenance. -->
 {#snippet externalAction()}
   {#if cardData.externalLink}
-    {@const link = cardData.externalLink}
+    {const link = $derived(cardData.externalLink)}
     <li>
       <a
         class="iwac-card__chip iwac-card__chip--external"
@@ -270,19 +276,21 @@
 <!-- The title, at the level lib/headings.ts gives a card. -->
 {#snippet title(gallery: boolean)}
   {#if titleLevel === 4}
-    <h4 class="iwac-card__title" class:iwac-card__title--gallery={gallery}>
+    <h4 class={['iwac-card__title', { 'iwac-card__title--gallery': gallery }]}>
       {@render titleLink()}
     </h4>
   {:else}
-    <h3 class="iwac-card__title" class:iwac-card__title--gallery={gallery}>
+    <h3 class={['iwac-card__title', { 'iwac-card__title--gallery': gallery }]}>
       {@render titleLink()}
     </h3>
   {/if}
 {/snippet}
 
 <article
-  class="iwac-card iwac-card--{layout}"
-  class:iwac-card--no-thumb={layout === 'list' && !cardData.thumbSrc}
+  class={[
+    `iwac-card iwac-card--${layout}`,
+    { 'iwac-card--no-thumb': layout === 'list' && !cardData.thumbSrc },
+  ]}
 >
   {#if layout === 'gallery'}
     <!-- ── Gallery tile: image-forward, compact metadata below ── -->
@@ -410,8 +418,7 @@
               <Icon name="person" />
             </span>{#each cardData.byline.chips as chip, i (chip.field + '|' + chip.value)}<button
                 type="button"
-                class="iwac-card__author"
-                class:is-active={isActive(chip.field, chip.value)}
+                class={['iwac-card__author', { 'is-active': isActive(chip.field, chip.value) }]}
                 aria-pressed={isActive(chip.field, chip.value)}
                 aria-label={chipAria(chip)}
                 onclick={() => toggle(chip.field, chip.value)}
@@ -430,12 +437,13 @@
           <p class="iwac-card__citation">
             <span class="iwac-card__meta-icon" aria-hidden="true">
               <Icon name={cardData.citationIcon} />
-            </span>{#each cardData.citationParts as part, i (i)}{#if part.chip}{@const chip =
-                  part.chip}<button
+            </span>{#each cardData.citationParts as part, i (i)}{#if part.chip}{const chip =
+                  $derived(part.chip)}<button
                   type="button"
-                  class="iwac-card__cite-link"
-                  class:is-title={part.title}
-                  class:is-active={isActive(chip.field, chip.value)}
+                  class={[
+                    'iwac-card__cite-link',
+                    { 'is-title': part.title, 'is-active': isActive(chip.field, chip.value) },
+                  ]}
                   aria-pressed={isActive(chip.field, chip.value)}
                   aria-label={chipAria(chip)}
                   title={part.text}

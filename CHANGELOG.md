@@ -13,6 +13,7 @@ Versions that were never published (tagged and released) are folded into the nex
 ### Changed
 
 - The client is built with Svelte 5.63 and Vite 8.4.4. The site-wide header typeahead stays framework-free: the i18n context helpers moved to their own file, because from Svelte 5.61 their import kept the whole Svelte runtime in the header bundle (about 7 KB gzipped more on every page). `npm run check:size` now fails when anything the header imports reaches `svelte`.
+- The components use `class` attributes and `$derived` declaration tags in place of the `class:` directives and `{@const}` tags Svelte 5.6x deprecates, so `svelte-check` reports no warnings. The rendered markup is unchanged.
 
 ## [3.34.0] - 2026-12-16
 

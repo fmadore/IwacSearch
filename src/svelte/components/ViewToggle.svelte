@@ -90,8 +90,7 @@
     <button
       type="button"
       role="radio"
-      class="iwac-view__btn"
-      class:is-active={value === mode}
+      class={['iwac-view__btn', { 'is-active': value === mode }]}
       aria-checked={value === mode}
       tabindex={value === mode ? 0 : -1}
       onclick={() => onChange(mode)}

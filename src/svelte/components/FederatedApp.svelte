@@ -479,9 +479,13 @@
         id="iwac-fed-tab-{id}"
         aria-selected={id === activeTab}
         aria-controls="iwac-fed-panel"
-        class="iwac-fed__tab"
-        class:iwac-fed__tab--active={id === activeTab}
-        class:iwac-fed__tab--empty={id !== 'all' && countsReady && (counts[id] ?? 0) === 0}
+        class={[
+          'iwac-fed__tab',
+          {
+            'iwac-fed__tab--active': id === activeTab,
+            'iwac-fed__tab--empty': id !== 'all' && countsReady && (counts[id] ?? 0) === 0,
+          },
+        ]}
         tabindex={id === focusTab ? 0 : -1}
         onclick={() => selectTab(id)}
       >

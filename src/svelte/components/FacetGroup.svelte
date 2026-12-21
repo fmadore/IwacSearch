@@ -299,7 +299,7 @@
   const listBounded = $derived(expanded || isFiltering);
 </script>
 
-<section class="iwac-facet" class:iwac-facet--collapsed={collapsed}>
+<section class={['iwac-facet', { 'iwac-facet--collapsed': collapsed }]}>
   <!-- The disclosure button INSIDE a heading, so a screen reader's heading
        list reaches every facet (they were bare buttons, invisible to heading
        navigation). One level below the panel's heading, two inside the
@@ -365,14 +365,13 @@
         {:else}
           <ul
             id="{bodyId}-list"
-            class="iwac-facet__list"
-            class:iwac-facet__list--bounded={listBounded}
+            class={['iwac-facet__list', { 'iwac-facet__list--bounded': listBounded }]}
             onfocusin={freezeOrder}
             onfocusout={thawOrder}
           >
             {#each visible as fc (fc.value)}
               <li class="iwac-facet__item">
-                <label class="iwac-facet__option" class:is-selected={selectedSet.has(fc.value)}>
+                <label class={['iwac-facet__option', { 'is-selected': selectedSet.has(fc.value) }]}>
                   <input
                     type="checkbox"
                     class="iwac-facet__checkbox"

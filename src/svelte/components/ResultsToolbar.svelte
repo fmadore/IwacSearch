@@ -72,8 +72,7 @@
            announced. -->
       <button
         type="button"
-        class="iwac-search__copylink iwac-quiet-btn"
-        class:is-copied={copyLink.copied}
+        class={['iwac-search__copylink iwac-quiet-btn', { 'is-copied': copyLink.copied }]}
         onclick={() => copyLink.copy(window.location.href)}
       >
         <span class="iwac-search__copylink-icon" aria-hidden="true">

@@ -308,8 +308,10 @@
           <button
             type="button"
             id={optionId(i)}
-            class="iwac-suggest__item iwac-suggest__item--search"
-            class:iwac-suggest__item--active={i === highlightedIndex}
+            class={[
+              'iwac-suggest__item iwac-suggest__item--search',
+              { 'iwac-suggest__item--active': i === highlightedIndex },
+            ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
             onmouseenter={() => (highlightedIndex = i)}
@@ -324,8 +326,10 @@
           <button
             type="button"
             id={optionId(i)}
-            class="iwac-suggest__item iwac-suggest__item--history"
-            class:iwac-suggest__item--active={i === highlightedIndex}
+            class={[
+              'iwac-suggest__item iwac-suggest__item--history',
+              { 'iwac-suggest__item--active': i === highlightedIndex },
+            ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
             onmouseenter={() => (highlightedIndex = i)}
@@ -341,8 +345,7 @@
         {:else if row.kind === 'article'}
           <a
             id={optionId(i)}
-            class="iwac-suggest__item"
-            class:iwac-suggest__item--active={i === highlightedIndex}
+            class={['iwac-suggest__item', { 'iwac-suggest__item--active': i === highlightedIndex }]}
             href={hrefOf(row)}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
@@ -360,8 +363,10 @@
           <button
             type="button"
             id={optionId(i)}
-            class="iwac-suggest__item iwac-suggest__item--entity"
-            class:iwac-suggest__item--active={i === highlightedIndex}
+            class={[
+              'iwac-suggest__item iwac-suggest__item--entity',
+              { 'iwac-suggest__item--active': i === highlightedIndex },
+            ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
             onmouseenter={() => (highlightedIndex = i)}

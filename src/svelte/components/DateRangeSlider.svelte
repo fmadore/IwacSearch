@@ -331,8 +331,10 @@
     <div class="iwac-daterange__hist" aria-hidden="true">
       {#each histBars as bar (bar.year)}
         <span
-          class="iwac-daterange__bar"
-          class:iwac-daterange__bar--in={bar.year >= fromHandle && bar.year <= toHandle}
+          class={[
+            'iwac-daterange__bar',
+            { 'iwac-daterange__bar--in': bar.year >= fromHandle && bar.year <= toHandle },
+          ]}
           style="height: {bar.h}%;"
           title="{bar.year} · {formatNumber(bar.count)}"
         ></span>
@@ -352,8 +354,10 @@
 
     <div
       bind:this={fromThumb}
-      class="iwac-daterange__thumb iwac-daterange__thumb--from"
-      class:iwac-daterange__thumb--dragging={dragging === 'from'}
+      class={[
+        'iwac-daterange__thumb iwac-daterange__thumb--from',
+        { 'iwac-daterange__thumb--dragging': dragging === 'from' },
+      ]}
       style="inset-inline-start: {fillStart}%;"
       role="slider"
       tabindex="0"
@@ -370,8 +374,10 @@
     ></div>
 
     <div
-      class="iwac-daterange__thumb iwac-daterange__thumb--to"
-      class:iwac-daterange__thumb--dragging={dragging === 'to'}
+      class={[
+        'iwac-daterange__thumb iwac-daterange__thumb--to',
+        { 'iwac-daterange__thumb--dragging': dragging === 'to' },
+      ]}
       style="inset-inline-start: {fillEnd}%;"
       role="slider"
       tabindex="0"
@@ -393,8 +399,7 @@
        rather than as two loose boxes crowding the label. -->
   <div class="iwac-daterange__fields">
     <input
-      class="iwac-daterange__year"
-      class:iwac-daterange__year--set={fromHandle !== min}
+      class={['iwac-daterange__year', { 'iwac-daterange__year--set': fromHandle !== min }]}
       type="number"
       inputmode="numeric"
       {min}
@@ -405,8 +410,7 @@
     />
     <span class="iwac-daterange__rule" aria-hidden="true"></span>
     <input
-      class="iwac-daterange__year"
-      class:iwac-daterange__year--set={toHandle !== max}
+      class={['iwac-daterange__year', { 'iwac-daterange__year--set': toHandle !== max }]}
       type="number"
       inputmode="numeric"
       {min}

@@ -209,7 +209,7 @@
       {/each}
 
       {#if sentimentFacets.length > 0}
-        <section class="iwac-facets__group" class:iwac-facets__group--open={sentimentOpen}>
+        <section class={['iwac-facets__group', { 'iwac-facets__group--open': sentimentOpen }]}>
           <!-- role=heading, like FacetGroup's: the button inside resets the
                font, so no heading element's own styles ever showed here. -->
           <div class="iwac-facets__group-h" role="heading" aria-level={level + 1}>

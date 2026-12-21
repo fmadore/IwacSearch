@@ -109,8 +109,7 @@
           {:else}
             <button
               type="button"
-              class="iwac-pager__page"
-              class:is-current={it === currentPage}
+              class={['iwac-pager__page', { 'is-current': it === currentPage }]}
               aria-current={it === currentPage ? 'page' : undefined}
               aria-label={t('page_n', { n: formatNumber(it) })}
               onclick={() => go(it)}

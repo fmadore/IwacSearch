@@ -26,7 +26,7 @@
   const rows = $derived(Array.from({ length: Math.max(1, count) }, (_, i) => i));
 </script>
 
-<div class="iwac-skeleton" class:iwac-skeleton--gallery={view === 'gallery'} aria-hidden="true">
+<div class={['iwac-skeleton', { 'iwac-skeleton--gallery': view === 'gallery' }]} aria-hidden="true">
   {#each rows as i (i)}
     {#if view === 'gallery'}
       <div class="iwac-skeleton__tile">
