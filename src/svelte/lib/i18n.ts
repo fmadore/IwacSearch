@@ -13,11 +13,15 @@
  *     one (/s/westafrica). French is the default/fallback.
  *
  * Locale is provided once per App mount via Svelte context (provideI18n)
- * and read by descendants via useI18n(). Facet/type labels are pure
- * functions that take the locale explicitly.
+ * and read by descendants via useI18n(), both in i18nContext.ts. Facet/type
+ * labels are pure functions that take the locale explicitly.
+ *
+ * This module must not import from 'svelte': the site-wide header bundle
+ * imports it, and since Svelte 5.61 any import of the runtime keeps the
+ * whole runtime in that bundle (~7 KB gzipped on every page).
+ * `npm run check:size` enforces it.
  */
 
-import { getContext, setContext } from 'svelte';
 import { languageLabel } from './languages';
 
 export type Locale = 'fr' | 'en';
@@ -930,24 +934,4 @@ function collectSortValues(): ReadonlySet<string> {
 function humanise(field: string): string {
   const stripped = field.replace(/_(ss|s|txt|dt)$/, '').replace(/_/g, ' ');
   return stripped.charAt(0).toUpperCase() + stripped.slice(1);
-}
-
-// ── Svelte context plumbing ────────────────────────────────────────────
-
-interface I18nContext extends I18n {
-  card: CardKind;
-}
-
-const I18N_KEY = Symbol('iwac-i18n');
-
-/** Call once in App.svelte during init. */
-export function provideI18n(locale: Locale, card: CardKind = 'content'): I18nContext {
-  const ctx: I18nContext = { ...createI18n(locale), card };
-  setContext(I18N_KEY, ctx);
-  return ctx;
-}
-
-/** Read in any descendant component during init. Falls back to French content. */
-export function useI18n(): I18nContext {
-  return getContext<I18nContext | undefined>(I18N_KEY) ?? { ...createI18n('fr'), card: 'content' };
 }

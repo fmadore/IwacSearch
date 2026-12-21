@@ -24,7 +24,7 @@
    * `--surface`, 4.67:1, nor on `--background`, 4.40:1, leaves any headroom.)
    */
   import type { ViewMode } from '../lib/types';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import Icon from './Icon.svelte';
 
   interface Props {

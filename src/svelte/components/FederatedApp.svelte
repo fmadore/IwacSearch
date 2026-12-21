@@ -8,7 +8,8 @@
   import { semanticView } from '../lib/semanticFallback';
   import { resultAnnouncement } from '../lib/announce';
   import { landOnResults, refocusAfterResponse } from '../lib/refocus';
-  import { provideI18n, normalizeLocale, type Locale } from '../lib/i18n';
+  import { normalizeLocale, type Locale } from '../lib/i18n';
+  import { provideI18n } from '../lib/i18nContext';
   import { provideHeadingLevel, type HeadingLevel } from '../lib/headings';
   import App from '../App.svelte';
   import ResultItem from './ResultItem.svelte';

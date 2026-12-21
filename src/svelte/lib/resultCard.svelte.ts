@@ -1,5 +1,6 @@
 import type { IwacHit } from './types';
-import { countryLabel, entityTypeLabel, typeLabel as typeLabelFor, useI18n } from './i18n';
+import { countryLabel, entityTypeLabel, typeLabel as typeLabelFor } from './i18n';
+import { useI18n } from './i18nContext';
 import { sizedThumbnail, thumbnailSrcset } from './thumbnail';
 import { recordPath } from './siteUrl';
 import { densifyByYear, parseMentionsByYear } from './sparkline';

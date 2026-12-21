@@ -15,7 +15,8 @@
    * with the FacetPanel sidebar or the empty state about the active scope.
    */
   import type { ActiveFilters, YearRange } from '../lib/types';
-  import { sortOptions, useI18n } from '../lib/i18n';
+  import { sortOptions } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { deriveActiveChips, type ActiveFilterChip } from '../lib/filterChips';
   import type { YearBounds } from '../lib/yearBounds';
   import FilterChip from './FilterChip.svelte';

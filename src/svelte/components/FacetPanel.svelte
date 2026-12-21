@@ -15,7 +15,8 @@
     YearBucket,
     YearRange,
   } from '../lib/types';
-  import { SENTIMENT_FIELDS, NUMERIC_FACET_FIELDS, useI18n } from '../lib/i18n';
+  import { SENTIMENT_FIELDS, NUMERIC_FACET_FIELDS } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { deriveActiveChips } from '../lib/filterChips';
   import { DEFAULT_YEAR_MIN, defaultYearMax, type YearBounds } from '../lib/yearBounds';
   import FacetGroup from './FacetGroup.svelte';

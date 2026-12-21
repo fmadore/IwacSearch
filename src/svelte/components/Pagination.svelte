@@ -14,7 +14,7 @@
    * single-page result set is just visual noise.
    */
 
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { pageWindow } from '../lib/pageWindow';
   import { PAGE_SIZES } from '../lib/urlState';
   import Icon from './Icon.svelte';

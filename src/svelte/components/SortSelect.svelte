@@ -5,7 +5,8 @@
    * Options + labels come from the locale-aware sortOptions() helper, so
    * adding a new sort order is one line in lib/i18n.ts.
    */
-  import { sortOptions, useI18n } from '../lib/i18n';
+  import { sortOptions } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
 
   interface Props {
     value: string;

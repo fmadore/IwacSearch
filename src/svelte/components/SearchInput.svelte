@@ -9,7 +9,7 @@
    */
 
   import Icon from './Icon.svelte';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { refocus } from '../lib/refocus';
 
   interface Props {

@@ -19,7 +19,7 @@
    * in Bénin"), where the sidebar and strip stand alone and need it.
    */
   import type { ActiveFilterChip } from '../lib/filterChips';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import Icon from './Icon.svelte';
 
   interface Props {

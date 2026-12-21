@@ -6,7 +6,8 @@
   import { FALLBACK_SORT, createTypingBurst, createUrlSync, onUrlPop } from './lib/urlState';
   import { adoptableSnapshot, initialSearchState } from './lib/initialState';
   import { resultAnnouncement } from './lib/announce';
-  import { normalizeCard, normalizeLocale, provideI18n } from './lib/i18n';
+  import { normalizeCard, normalizeLocale } from './lib/i18n';
+  import { provideI18n } from './lib/i18nContext';
   import { provideHeadingLevel, type HeadingLevel } from './lib/headings';
   import { createSearchResults, createMapResults } from './lib/searchResults.svelte';
   import { createViewMode } from './lib/viewMode.svelte';

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActiveFilters, IwacHit, ViewMode } from '../lib/types';
-  import { facetLabel, useI18n } from '../lib/i18n';
+  import { facetLabel } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { CHIP_ICONS, createResultCard, type CardChip } from '../lib/resultCard.svelte';
   import Icon from './Icon.svelte';
   import Sparkline from './Sparkline.svelte';

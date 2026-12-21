@@ -23,7 +23,8 @@
 
 <script lang="ts">
   import type { IwacFacetCount } from '../lib/types';
-  import { facetLabel, facetValueLabel, useI18n } from '../lib/i18n';
+  import { facetLabel, facetValueLabel } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { MAX_FACET_VALUES } from '../lib/typesense';
   import Icon from './Icon.svelte';
   import { refocus } from '../lib/refocus';

@@ -6,7 +6,8 @@
    * Picking one applies it as a filter.
    */
   import type { EntitySuggestion } from '../lib/types';
-  import { facetLabel, useI18n } from '../lib/i18n';
+  import { facetLabel } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
 
   interface Props {
     suggestions: EntitySuggestion[];

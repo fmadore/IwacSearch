@@ -4,7 +4,7 @@
    * the translated value labels need the English i18n context.
    */
   import type { ComponentProps } from 'svelte';
-  import { provideI18n } from '../../src/svelte/lib/i18n';
+  import { provideI18n } from '../../src/svelte/lib/i18nContext';
   import FacetGroup from '../../src/svelte/components/FacetGroup.svelte';
 
   const props: ComponentProps<typeof FacetGroup> = $props();

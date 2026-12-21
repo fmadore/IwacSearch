@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ActiveFilters, IwacSearchResponse, ViewMode } from '../lib/types';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import ResultItem from './ResultItem.svelte';
   import Pagination from './Pagination.svelte';
 

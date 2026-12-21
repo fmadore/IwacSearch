@@ -12,7 +12,8 @@
     type SuggestRow,
   } from '../lib/suggestions';
   import { clearHistory, readHistory } from '../lib/searchHistory';
-  import { facetLabel, useI18n } from '../lib/i18n';
+  import { facetLabel } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import Icon from './Icon.svelte';
   import { refocus } from '../lib/refocus';
 

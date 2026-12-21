@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { YearBucket, YearRange } from '../lib/types';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { refocus } from '../lib/refocus';
   import { DEFAULT_YEAR_MIN, defaultYearMax } from '../lib/yearBounds';
 

@@ -11,7 +11,7 @@
    */
   import type { IwacDoc } from '../lib/types';
   import type { ViewModeState } from '../lib/viewMode.svelte';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { createCopyState } from '../lib/clipboard.svelte';
   import ViewToggle from './ViewToggle.svelte';
   import ExportMenu from './ExportMenu.svelte';

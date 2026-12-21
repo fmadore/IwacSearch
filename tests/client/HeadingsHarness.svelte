@@ -3,7 +3,7 @@
    * The real facet panel and result card under a surface's heading context,
    * for tests/client/headings.test.ts — App itself needs the network.
    */
-  import { provideI18n } from '../../src/svelte/lib/i18n';
+  import { provideI18n } from '../../src/svelte/lib/i18nContext';
   import { provideHeadingLevel, type HeadingLevel } from '../../src/svelte/lib/headings';
   import FacetPanel from '../../src/svelte/components/FacetPanel.svelte';
   import ResultItem from '../../src/svelte/components/ResultItem.svelte';

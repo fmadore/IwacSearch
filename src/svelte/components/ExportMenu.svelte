@@ -17,7 +17,7 @@
     type ExportFormat,
     type ExportMeta,
   } from '../lib/export';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import Icon from './Icon.svelte';
   import { refocus } from '../lib/refocus';
 

@@ -13,7 +13,7 @@
    * Full-mode and compact surfaces render the same pair; App used to carry
    * two copies of each.
    */
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
 
   interface Props {
     /** Related documents the hybrid set adds — what the offer promises. */

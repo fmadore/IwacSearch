@@ -26,7 +26,8 @@
     type MapLibreMapLike,
     type MapLibrePopupLike,
   } from '../lib/maplibreLoader';
-  import { entityTypeLabel, useI18n } from '../lib/i18n';
+  import { entityTypeLabel } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { recordPath } from '../lib/siteUrl';
 
   interface Props {

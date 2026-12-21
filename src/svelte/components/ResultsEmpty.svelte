@@ -12,7 +12,7 @@
    * broaden-query and corpus-empty messages when there are no active filters.
    */
   import type { ActiveFilters, YearRange } from '../lib/types';
-  import { useI18n } from '../lib/i18n';
+  import { useI18n } from '../lib/i18nContext';
   import { deriveActiveChips, type ActiveFilterChip } from '../lib/filterChips';
   import type { YearBounds } from '../lib/yearBounds';
   import FilterChip from './FilterChip.svelte';
