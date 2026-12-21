@@ -43,7 +43,7 @@
     "@playwright/test": "^1.65.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
     "chrome-launcher": "^1.2.3",
     "cross-env": "^10.1.0",
