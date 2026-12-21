@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.34.1] - 2026-12-21
+
 ### Security
 
 - Guzzle is updated to 8.8.1 (from 8.6.4) for GHSA-jxpx-53gf-mvvw, where a `Proxy` request header could be taken as the HTTP proxy under PHP's command-line server. guzzlehttp/psr7 goes to 3.7.0 and symfony/yaml to 8.2.2 with it.
