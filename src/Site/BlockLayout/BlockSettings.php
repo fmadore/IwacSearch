@@ -22,8 +22,9 @@ use IwacSearch\Search\SearchDefaults;
  *
  * Pure functions over the block-data array, so the rules are unit-tested
  * without Omeka (the block layout itself extends Omeka classes PHPUnit cannot
- * load). intro_html purification and the locked_filters safety check stay in
- * the block: they are its security boundary, not catalogue normalisation.
+ * load). intro_html purification and the locked_filters safety check are in
+ * {@see BlockHydration}: they are the block's security boundary, not
+ * catalogue normalisation.
  */
 final class BlockSettings
 {
@@ -33,7 +34,7 @@ final class BlockSettings
     /**
      * The stored data with every catalogued field normalised, so invalid
      * state never reaches `site_page_block.data`. Keys this class does not
-     * own (title, intro_html, locked_filters, …) pass through untouched.
+     * own (intro_html, locked_filters, …) pass through untouched.
      *
      * @param  mixed $data The block data as stored or posted; anything but
      *                    an array normalises from an empty block.
@@ -42,6 +43,8 @@ final class BlockSettings
     public static function normalise(mixed $data): array
     {
         $data = is_array($data) ? $data : [];
+
+        $data['title'] = self::title($data);
 
         // Scope: a catalog key or the `custom` sentinel; anything else
         // (a renamed preset, a hand-posted value) degrades to custom, which
@@ -143,6 +146,17 @@ final class BlockSettings
             'mode'            => self::mode($data),
             'resultsPerPage'  => self::perPage($data),
         ];
+    }
+
+    /**
+     * The block's heading, or '' for none. Trimmed: a title of spaces used to
+     * render an empty h2, and to name the search region with it.
+     *
+     * @param array<array-key, mixed> $data
+     */
+    public static function title(array $data): string
+    {
+        return self::string($data, 'title');
     }
 
     /** @param array<array-key, mixed> $data */

@@ -54,12 +54,19 @@ final class BlockForm
     public static function variables(array $data, bool $saved, string $uid, ?array $counts): array
     {
         $prominent = $data['prominent_facets'] ?? SearchDefaults::CONTENT_PROMINENT_FACETS;
+        // A stored scope the catalogue no longer has renders as Custom
+        // (BlockSettings), so the form says Custom. With no option selected
+        // the browser posted the first one, and an editor who only changed the
+        // title turned the block into a search of the whole corpus.
+        $preset = (string) ($data['preset'] ?? ($saved ? PresetCatalog::CUSTOM : PresetCatalog::DEFAULT_KEY));
+        if (PresetCatalog::get($preset) === null) {
+            $preset = PresetCatalog::CUSTOM;
+        }
 
         return [
             'name_prefix'      => self::NAME_PREFIX,
             'uid'              => $uid,
-            'preset'           => (string) ($data['preset']
-                ?? ($saved ? PresetCatalog::CUSTOM : PresetCatalog::DEFAULT_KEY)),
+            'preset'           => $preset,
             'preset_options'   => PresetCatalog::optionsList(),
             'custom_preset'    => PresetCatalog::CUSTOM,
             'mode'             => (string) ($data['mode'] ?? 'full'),

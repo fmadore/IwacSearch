@@ -14,6 +14,7 @@ use Psr\Log\NullLogger;
 use RuntimeException;
 use Throwable;
 use Typesense\Client as TypesenseClient;
+use Typesense\Exceptions\RequestUnauthorized;
 
 /**
  * Issues short-lived Typesense scoped search keys for the public client.
@@ -45,6 +46,11 @@ use Typesense\Client as TypesenseClient;
  * The admin client is needed only to create the parent key, and to check a
  * mounted one's scope once per memo lifetime; signing is local
  * ({@see signScopedKey()}).
+ *
+ * A cached parent key is used without asking Typesense whether it still
+ * exists: that would cost every token request a round trip. The health probe
+ * asks instead ({@see checkPublicSearch()}), and replaces one that was
+ * deleted on the server.
  */
 final class TypesenseSearchKeyProvider
 {
@@ -87,6 +93,13 @@ final class TypesenseSearchKeyProvider
         /** @var Closure(): TypesenseClient */
         private readonly Closure $clientFactory,
         private readonly SettingsInterface $settings,
+        // The change journal's pending resources (ChangeJournal::pendingIds()),
+        // excluded from the key while there are any. Required, because leaving
+        // it out would stop hiding withdrawn documents with nothing failing:
+        // a caller with no journal (tests) says null, and the key is then
+        // always the plain one.
+        /** @var (Closure(): array{ids: list<int>, complete: bool})|null */
+        private readonly ?Closure $pendingIds,
         private readonly LoggerInterface $logger = new NullLogger(),
         // Optional override file for production deployments that prefer
         // not to keep the search-only key in the database.
@@ -109,11 +122,6 @@ final class TypesenseSearchKeyProvider
         private readonly ?Closure $mintLock = null,
         /** @var (Closure(string): mixed)|null */
         private readonly ?Closure $freshSetting = null,
-        // The change journal's pending resources (ChangeJournal::pendingIds()),
-        // excluded from the key while there are any. Null in tests and
-        // wherever no database is at hand: the key is then always the plain one.
-        /** @var (Closure(): array{ids: list<int>, complete: bool})|null */
-        private readonly ?Closure $pendingIds = null,
     ) {
     }
 
@@ -132,7 +140,8 @@ final class TypesenseSearchKeyProvider
      *     shortens the key, so the lapse lasts one renewal
      *   - PublicSearchPolicy::parameters() — exclude_fields
      *     ocr_text,toc_txt,embedding plus fixed highlight/snippet bounds, so
-     *     full bodies and vectors never ship, only bounded excerpts
+     *     full bodies and vectors never ship, only bounded excerpts; and
+     *     filter_curated_hits, so filter_by covers curated and pinned hits
      *   - limit_multi_searches         — MAX_MULTI_SEARCHES per request
      *   - expires_at                   — defaults to now+1h
      *
@@ -244,12 +253,10 @@ final class TypesenseSearchKeyProvider
      */
     private function resolveSearchOnlyKey(): string
     {
-        if (is_readable($this->searchKeyFile)) {
-            $fromFile = trim((string) file_get_contents($this->searchKeyFile));
-            if ($fromFile !== '') {
-                $this->validateSecretScope($fromFile);
-                return $fromFile;
-            }
+        $fromFile = $this->mountedKey();
+        if ($fromFile !== null) {
+            $this->validateSecretScope($fromFile);
+            return $fromFile;
         }
 
         $cached = $this->settings->get($this->settingsKey());
@@ -258,6 +265,98 @@ final class TypesenseSearchKeyProvider
         }
 
         return $this->bootstrapOnce();
+    }
+
+    /** The parent key mounted as a secret, or null without one. */
+    private function mountedKey(): ?string
+    {
+        if (!is_readable($this->searchKeyFile)) {
+            return null;
+        }
+        $fromFile = trim((string) file_get_contents($this->searchKeyFile));
+        return $fromFile === '' ? null : $fromFile;
+    }
+
+    /**
+     * Run one empty search as a visitor would, with a freshly minted key, and
+     * throw when it fails. For the health probe: `GET /health` answers without
+     * a key, so it stays green while every visitor's search is refused.
+     *
+     * When Typesense refuses the key because the cached parent was deleted
+     * there (a rotation, a restored data directory), a new parent is minted
+     * and the search tried once more, so the probe repairs what it finds.
+     *
+     * @param Closure(string): TypesenseClient $searchClient a client that
+     *     authenticates with the given scoped key instead of the admin key
+     * @throws Throwable when the public search does not work
+     */
+    public function checkPublicSearch(Closure $searchClient): void
+    {
+        try {
+            $this->searchOnce($searchClient);
+        } catch (RequestUnauthorized $refused) {
+            if (!$this->replaceDeletedParent()) {
+                throw $refused;
+            }
+            $this->searchOnce($searchClient);
+        }
+    }
+
+    /** @param Closure(string): TypesenseClient $searchClient */
+    private function searchOnce(Closure $searchClient): void
+    {
+        $minted = $this->mintPublicScopedKey();
+        $searchClient($minted['key'])->collections[$minted['collection']]->documents->search([
+            'q'        => '*',
+            'query_by' => 'title_txt',
+            'per_page' => 0,
+        ]);
+    }
+
+    /**
+     * Replace a cached parent key that Typesense no longer has.
+     *
+     * Only when the server's own key list confirms it is gone. A key can also
+     * be refused for its scope (an alias renamed in config, say); minting
+     * another would then fail the same way, and leave one more live key behind
+     * on every probe.
+     *
+     * @return bool whether the slot now holds another key
+     */
+    private function replaceDeletedParent(): bool
+    {
+        $rejected = $this->settings->get($this->settingsKey());
+        // A mounted secret is the operator's to rotate.
+        if ($this->mountedKey() !== null || !is_string($rejected) || $rejected === '') {
+            return false;
+        }
+
+        return $this->underMintLock(function () use ($rejected): bool {
+            $current = $this->freshParent();
+            if ($current !== null && $current !== $rejected) {
+                // Another request replaced it meanwhile. Written back so that
+                // this request's settings cache serves it too.
+                $this->settings->set($this->settingsKey(), $current);
+                return true;
+            }
+
+            $listed = ($this->clientFactory)()->keys->retrieve()['keys'] ?? null;
+            if (!is_array($listed)) {
+                return false;
+            }
+            foreach ($listed as $key) {
+                if (is_array($key) && ($key['value_prefix'] ?? null) === substr($rejected, 0, 4)) {
+                    $this->logger->error('IwacSearch: Typesense refuses the search-only parent key although it still lists it; check public_search_key.collections', [
+                        'key_id' => $key['id'] ?? null,
+                    ]);
+                    return false;
+                }
+            }
+
+            $this->logger->warning('IwacSearch: the cached search-only parent key no longer exists in Typesense; minting another');
+            $this->bootstrapSearchOnlyKey();
+            return true;
+        });
     }
 
     /**
@@ -269,20 +368,33 @@ final class TypesenseSearchKeyProvider
      */
     private function bootstrapOnce(): string
     {
+        return $this->underMintLock(fn(): string => $this->freshParent() ?? $this->bootstrapSearchOnlyKey());
+    }
+
+    /**
+     * @template T
+     * @param  Closure(): T $work
+     * @return T
+     */
+    private function underMintLock(Closure $work): mixed
+    {
         if ($this->mintLock === null) {
-            return $this->bootstrapSearchOnlyKey();
+            return $work();
         }
         $lock = ($this->mintLock)();
         $lock->acquire(10);
         try {
-            $minted = $this->freshSetting !== null ? ($this->freshSetting)($this->settingsKey()) : null;
-            if (is_string($minted) && $minted !== '') {
-                return $minted;
-            }
-            return $this->bootstrapSearchOnlyKey();
+            return $work();
         } finally {
             $lock->release();
         }
+    }
+
+    /** The settings slot as the database holds it now, past Omeka's per-request cache. */
+    private function freshParent(): ?string
+    {
+        $value = $this->freshSetting !== null ? ($this->freshSetting)($this->settingsKey()) : null;
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /**

@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error — a plain-JS Node module with no type declarations.
-import { changelogSection, promoteUnreleased } from '../../scripts/lib/versions.js';
+import * as versions from '../../scripts/lib/versions.js';
 // @ts-expect-error — a plain-JS Node script with no type declarations.
 import { absoluteLinks, releaseNotes } from '../../scripts/release-notes.js';
+
+const { changelogSection, promoteUnreleased, unreleasedEntries } = versions;
 
 /**
  * CHANGELOG.md as data: the section `npm run check:versions` requires for the
@@ -39,6 +41,14 @@ Intro.
 
 - Pulled.
 `;
+
+describe('unreleasedEntries', () => {
+  it('finds what a tag would ship unmentioned, and nothing after a bump', () => {
+    expect(unreleasedEntries(CHANGELOG)).toContain('A new thing.');
+    expect(unreleasedEntries(promoteUnreleased(CHANGELOG, '3.3.0', '2026-10-05'))).toBe('');
+    expect(unreleasedEntries('# Changelog\n')).toBe('');
+  });
+});
 
 describe('changelogSection', () => {
   it('reads a dated section up to the next heading', () => {

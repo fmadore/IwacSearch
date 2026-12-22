@@ -52,11 +52,18 @@ final class BlockSettingsTest extends TestCase
         self::assertSame(['country_ss'], $data['prominent_facets']);
     }
 
+    /** A block saved as " " before this rule rendered an empty heading. */
+    public function testATitleOfSpacesIsNoTitle(): void
+    {
+        self::assertSame('', BlockSettings::title(['title' => "  \n"]));
+        self::assertSame('Latest', BlockSettings::normalise(['title' => ' Latest '])['title']);
+        self::assertSame('', BlockSettings::normalise([])['title']);
+    }
+
     public function testKeysItDoesNotOwnPassThrough(): void
     {
-        $data = BlockSettings::normalise(['title' => 'Latest', 'locked_filters' => 'type_s:=article']);
+        $data = BlockSettings::normalise(['locked_filters' => 'type_s:=article']);
 
-        self::assertSame('Latest', $data['title']);
         self::assertSame('type_s:=article', $data['locked_filters']);
     }
 

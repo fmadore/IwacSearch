@@ -30,7 +30,7 @@ use Throwable;
  *   GET /search             — HTML shell + Svelte bundle (standalone surface)
  *   GET /search/everything  — federated Content + Entities surface
  *   GET /discovery/token    — mints a 1h scoped key for the browser
- *   GET /discovery/health   — Typesense reachability + indexing backlog
+ *   GET /discovery/health   — Typesense reachable and searchable + indexing backlog
  *   GET /browse[/:slug]     — legacy redirect to /search (the curated
  *                             browse-config system was retired)
  *
@@ -55,7 +55,7 @@ class SearchController extends AbstractActionController
         private readonly LoggerInterface $logger = new NullLogger(),
         // Defaults to a probe that can reach nothing: it reports unhealthy
         // rather than pretending, should a caller forget to wire it.
-        private readonly HealthProbe $health = new HealthProbe(null, null),
+        private readonly HealthProbe $health = new HealthProbe(null, null, null),
         // The current site's UI locale, as the iwacLocale() view helper
         // answers it, read only by a redirect into a site. Unwired or
         // failing, it is French, as the helper's own fallback is.
@@ -269,8 +269,8 @@ class SearchController extends AbstractActionController
     }
 
     /**
-     * GET /discovery/health — for an uptime monitor: 200 while Typesense
-     * answers and the change journal can be read, 503 (with the same status
+     * GET /discovery/health — for an uptime monitor: 200 while a
+     * visitor's search works and the change journal can be read, 503 (with the same status
      * body, plus the error envelope) otherwise. See {@see HealthProbe} for
      * what is checked and why nothing in it is secret.
      *
@@ -294,9 +294,12 @@ class SearchController extends AbstractActionController
 
         // The probe has already logged the cause; it is not repeated here,
         // since a monitor polls on through an outage.
-        return $status['typesense']['reachable']
-            ? $this->jsonError(Response::STATUS_CODE_503, 'journal_unavailable', 'The change journal could not be read.', $requestId, $status)
-            : $this->jsonError(Response::STATUS_CODE_503, 'search_unavailable', 'Typesense is unreachable.', $requestId, $status);
+        [$code, $message] = match (true) {
+            !$status['typesense']['reachable']  => ['search_unavailable', 'Typesense is unreachable.'],
+            !$status['typesense']['searchable'] => ['search_unavailable', 'Typesense answers, but the public search fails.'],
+            default                             => ['journal_unavailable', 'The change journal could not be read.'],
+        };
+        return $this->jsonError(Response::STATUS_CODE_503, $code, $message, $requestId, $status);
     }
 
     /**

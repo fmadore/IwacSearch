@@ -187,7 +187,7 @@ final class MaintenanceControllerTest extends TestCase
         self::assertSame(
             ['aliases', 'collections', 'metrics', 'search iwac_popular_queries', 'search iwac_nohits_queries'],
             $this->callNames(),
-            'no per-alias retrieve, no health probe'
+            'no per-alias retrieve'
         );
     }
 
@@ -199,6 +199,7 @@ final class MaintenanceControllerTest extends TestCase
         self::assertSame(0, $state['statuses'][0]['documents']);
         self::assertSame(0, $state['statuses'][1]['documents']);
         self::assertTrue($state['generations']['available']);
+        self::assertNull($state['generations']['error']);
         self::assertSame([], $state['generations']['generations']);
     }
 
@@ -213,6 +214,7 @@ final class MaintenanceControllerTest extends TestCase
             self::assertSame('cURL error 28: Connection timed out after 4001 milliseconds', $row['error']);
         }
         self::assertFalse($state['generations']['available']);
+        self::assertSame('cURL error 28: Connection timed out after 4001 milliseconds', $state['generations']['error']);
         self::assertFalse($state['analytics']['available']);
         self::assertSame('cURL error 28: Connection timed out after 4001 milliseconds', $state['analytics']['reason']);
     }
@@ -230,26 +232,59 @@ final class MaintenanceControllerTest extends TestCase
         ));
 
         self::assertFalse($state['generations']['available']);
+        self::assertSame('Internal error', $state['generations']['error']);
         self::assertSame(14210, $state['statuses'][0]['documents']);
-        self::assertTrue($state['statuses'][1]['reachable'], 'absent, on a server that answers its health check');
+        self::assertTrue($state['statuses'][1]['reachable'], 'absent: a 404 is an answer');
         self::assertSame(0, $state['statuses'][1]['documents']);
         self::assertSame(
-            ['aliases', 'collections', 'retrieve iwac_current', 'retrieve iwac_index_current', 'health', 'search iwac_popular_queries', 'search iwac_nohits_queries'],
+            ['aliases', 'collections', 'retrieve iwac_current', 'retrieve iwac_index_current', 'search iwac_popular_queries', 'search iwac_nohits_queries'],
             $this->callNames()
         );
     }
 
-    public function testWithoutAClientNothingIsAsked(): void
+    /**
+     * B4: with a wrong admin key the page said "Reachable, 0 documents" and
+     * told the operator to run a full reindex.
+     */
+    public function testARefusedRequestIsNeitherEmptyNorDown(): void
+    {
+        $refusal = 'Forbidden - a valid `x-typesense-api-key` header must be sent.';
+        $state = $this->state($this->client(
+            ['iwac_current' => 'iwac_v12_20261101_000000'],
+            [['name' => 'iwac_v12_20261101_000000', 'num_documents' => 14210]],
+            new \Typesense\Exceptions\RequestUnauthorized($refusal),
+        ));
+
+        foreach ($state['statuses'] as $row) {
+            self::assertTrue($row['reachable']);
+            self::assertNull($row['documents']);
+            self::assertSame($refusal, $row['error']);
+        }
+        self::assertSame($refusal, $state['generations']['error']);
+        self::assertSame($refusal, $state['analytics']['reason']);
+    }
+
+    public function testAnalyticsNeverProvisionedIsGuidanceNotAnError(): void
+    {
+        $state = $this->state($this->client([], [], new ObjectNotFound('Could not find a collection')));
+
+        self::assertNull($state['analytics']['reason']);
+        self::assertFalse($state['analytics']['available']);
+        self::assertSame(0, $state['statuses'][0]['documents']);
+        self::assertNull($state['statuses'][0]['error']);
+    }
+
+    public function testAMissingSecretIsNamedAsTheCause(): void
     {
         $controller = new MaintenanceController('iwac_v12', static function (): TypesenseClient {
-            throw new RuntimeException('/run/secrets/typesense_api_key is not readable');
+            throw new RuntimeException('Service could not be created', 0, new RuntimeException('/run/secrets/typesense_api_key is not readable'));
         });
         $state = (new \ReflectionMethod($controller, 'collectServerState'))->invoke($controller);
 
         self::assertIsArray($state);
         self::assertFalse($state['statuses'][0]['reachable']);
-        self::assertNull($state['statuses'][0]['error']);
-        self::assertFalse($state['generations']['available']);
-        self::assertSame(['available' => false, 'reason' => null, 'popular' => [], 'nohits' => []], $state['analytics']);
+        self::assertSame('/run/secrets/typesense_api_key is not readable', $state['statuses'][0]['error']);
+        self::assertSame('/run/secrets/typesense_api_key is not readable', $state['generations']['error']);
+        self::assertSame('/run/secrets/typesense_api_key is not readable', $state['analytics']['reason']);
     }
 }

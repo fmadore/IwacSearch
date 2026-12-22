@@ -24,7 +24,7 @@ use Psr\Container\ContainerInterface;
  *   - InitialResponseRenderer    — the SSR first page (admin key, public
  *                                  constraints applied explicitly)
  *   - HealthProbe                — /discovery/health: its own short-timeout
- *                                  client and the change journal's backlog
+ *                                  clients and the change journal's backlog
  *   - module config              — typesense conn + scoped-key constraints
  *   - the iwacLocale() helper    — lazily, for the redirects into a site
  *
@@ -63,6 +63,10 @@ class SearchControllerFactory implements FactoryInterface
             // instead of as a 500 HTML page before the action even runs.
             clientFactory:   TypesenseClientLazy::fromContainer($container),
             settings:        $container->get('Omeka\Settings'),
+            // Resources whose change has not reached Typesense yet are hidden
+            // from a freshly minted key (one indexed query per token request).
+            pendingIds:      static fn(): array => (new ChangeJournal($container->get('Omeka\Connection')))
+                ->pendingIds(ChangeJournal::HIDDEN_LIMIT),
             logger:          $logger,
             collectionScope: $scope ?? TypesenseSearchKeyProvider::DEFAULT_COLLECTION_SCOPE,
             // Resolved only on the rare request that has to MINT the parent key
@@ -79,13 +83,9 @@ class SearchControllerFactory implements FactoryInterface
                     ->fetchOne();
                 return is_string($raw) ? json_decode($raw, true) : null;
             },
-            // Resources whose change has not reached Typesense yet are hidden
-            // from a freshly minted key (one indexed query per token request).
-            pendingIds:      static fn(): array => (new ChangeJournal($container->get('Omeka\Connection')))
-                ->pendingIds(ChangeJournal::HIDDEN_LIMIT),
         );
 
-        // Both closures run only when /discovery/health is requested, so no
+        // These closures run only when /discovery/health is requested, so no
         // other action pays for them. The probe's client is NOT the shared
         // service: it waits HealthProbe::TIMEOUT_SECONDS, not the 4 s a page
         // render may.
@@ -106,6 +106,17 @@ class SearchControllerFactory implements FactoryInterface
                     ->executeQuery('SELECT TIMESTAMPDIFF(SECOND, ?, NOW())', [$status['oldest']])
                     ->fetchOne();
                 return ['pending' => $status['pending'], 'oldest_seconds' => $age];
+            },
+            // One search with a visitor's own kind of key, which also replaces
+            // a cached parent key that no longer exists on the server.
+            publicSearch: static function () use ($container, $keyProvider): void {
+                $keyProvider->checkPublicSearch(static fn(string $key) => TypesenseClientFactory::withKey(
+                    $container,
+                    $key,
+                    connectTimeout: HealthProbe::TIMEOUT_SECONDS,
+                    timeout:        HealthProbe::TIMEOUT_SECONDS,
+                    retries:        0,
+                ));
             },
             logger: $logger,
         );

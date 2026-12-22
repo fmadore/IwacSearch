@@ -117,6 +117,17 @@ final class InitialResponseRendererTest extends TestCase
         $this->renderer([['results' => [self::page()]]])->render(self::bootstrap());
 
         self::assertSame('is_public:=true', $this->sent->entries[0]['searches'][0]['filter_by']);
+        self::assertTrue($this->sent->entries[0]['searches'][0]['filter_curated_hits'], 'over curated hits too');
+    }
+
+    /** B8: without APCu there is no shared breaker, and each block waited out the timeout. */
+    public function testAnOutageCostsOneTimeoutPerRequestWithoutTheSharedBreaker(): void
+    {
+        $renderer = $this->renderer(new \RuntimeException('cURL error 28: Operation timed out'));
+
+        self::assertNull($renderer->render(self::bootstrap()));
+        self::assertNull($renderer->render(self::bootstrap(['locked_filters' => 'country_ss:=`Togo`'])));
+        self::assertSame(1, $this->sent->count());
     }
 
     public function testLockedFiltersAreAndedAfterThePublicGuard(): void

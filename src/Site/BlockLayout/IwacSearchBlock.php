@@ -7,7 +7,6 @@ namespace IwacSearch\Site\BlockLayout;
 use IwacSearch\Asset\SvelteAssets;
 use IwacSearch\IwacInstance;
 use IwacSearch\Search\FacetValueLookup;
-use IwacSearch\Search\FilterExpression;
 use IwacSearch\Search\InitialResponseRenderer;
 use IwacSearch\Search\PresetCatalog;
 use IwacSearch\Search\ScopeFilters;
@@ -73,7 +72,8 @@ use Omeka\Stdlib\HtmlPurifier;
  * ocr_text exclusion, minted in TypesenseSearchKeyProvider). Never use
  * locked_filters to hide non-public data. They DO run with the admin key in
  * the server-side first-page render, though, so onHydrate() refuses one that
- * could escape that render's public guard ({@see FilterExpression}).
+ * could escape that render's public guard
+ * ({@see \IwacSearch\Search\FilterExpression}).
  */
 class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLayoutInterface
 {
@@ -97,43 +97,23 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
 
     /**
      * Sanitise the block data before it is persisted (mirrors Omeka core's
-     * Html block). intro_html is written by site editors and rendered raw on
-     * the public page, so it MUST be purified on save — page-edit rights are
-     * much broader than global admin, and an unpurified value is stored XSS.
-     *
-     * Every OTHER field is normalised against its catalog here too
-     * ({@see BlockSettings}, which render() reads it through), so invalid
-     * state can never reach the database: render() would defend
-     * against a bad `preset` / `default_sort` anyway, but `mode` used to flow
-     * unvalidated into the bootstrap, and half-validating on save meant a
-     * stale value could sit in block data misbehaving only at render time.
-     *
-     * locked_filters is free text, so it is checked rather than normalised: a
-     * fragment that could escape the server-side render's public guard is an
-     * error, and the page is not saved.
+     * Html block). The rules are {@see BlockHydration}'s: the intro is
+     * purified, a locked filter that could escape the server-side render's
+     * public guard is an error (the page is not saved), and every other field
+     * is normalised as render() reads it.
      */
     public function onHydrate(SitePageBlock $block, ErrorStore $errorStore): void
     {
-        $data = $block->getData() ?? [];
-
-        $introHtml = (string) ($data['intro_html'] ?? '');
-        $data['intro_html'] = $introHtml === '' ? '' : $this->htmlPurifier->purify($introHtml);
-        $data[self::PURIFIED_FLAG] = true;
-
-        // Checked whatever the scope: a preset block ignores the field, but
-        // switching it back to Custom would make the stored value live.
-        $lockedFilters = trim((string) ($data['locked_filters'] ?? ''));
-        $problem = FilterExpression::problem($lockedFilters);
-        if ($problem !== null) {
-            $errorStore->addError('o:block[o:data][locked_filters]', $problem);
+        $hydrated = BlockHydration::sanitise($block->getData(), $this->purify(...));
+        foreach ($hydrated['errors'] as $field => $problem) {
+            $errorStore->addError($field, $problem);
         }
-        $data['locked_filters'] = $lockedFilters;
+        $block->setData($hydrated['data']);
+    }
 
-        // Every catalogued field (scope, facets, value pickers, page size,
-        // mode, sort) is normalised by the same rules render() reads it with.
-        $data = BlockSettings::normalise($data);
-
-        $block->setData($data);
+    private function purify(string $html): string
+    {
+        return (string) $this->htmlPurifier->purify($html);
     }
 
     /** @return string */
@@ -196,7 +176,7 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
     public function getFulltextText(PhpRenderer $view, SitePageBlockRepresentation $block)
     {
         $data = (array) $block->data();
-        return trim(trim((string) ($data['title'] ?? '')) . "\n" . IntroHtml::plainText((string) ($data['intro_html'] ?? '')));
+        return trim(BlockSettings::title($data) . "\n" . IntroHtml::plainText((string) ($data['intro_html'] ?? '')));
     }
 
     /**
@@ -281,13 +261,13 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
         // already purified; only an unflagged legacy value is purified here,
         // so a block saved before onHydrate() existed is never output raw —
         // even on an install whose upgrade migration has not run.
-        $introHtml = IntroHtml::forRender($data, fn(string $html): string => (string) $this->htmlPurifier->purify($html));
+        $introHtml = IntroHtml::forRender($data, $this->purify(...));
 
         return $view->partial($templateViewScript, [
             'block'      => $block,
             'data'       => $data,
             'bootstrap'  => $bootstrap,
-            'title'      => $data['title']      ?? '',
+            'title'      => BlockSettings::title($data),
             'intro_html' => $introHtml,
         ]);
     }

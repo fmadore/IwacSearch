@@ -36,16 +36,16 @@ final class InitialResponseRendererFactory implements FactoryInterface
 
         return new InitialResponseRenderer(
             clientFactory:     TypesenseClientLazy::fromContainer($container),
-            logger:            LoggerResolver::fromContainer($container),
-            defaultCollection: IwacInstance::CONTENT_ALIAS,
-            cache:             new SnapshotCache($ttl),
-            cacheVersion:      static fn(): string => (new ChangeJournal($container->get('Omeka\Connection')))->cacheVersion(),
             // Pending changes are excluded from the snapshot; more than the
             // bound skips it (the client's scoped key carries the same list).
             hiddenIds:         static function () use ($container): ?array {
                 $pending = (new ChangeJournal($container->get('Omeka\Connection')))->pendingIds(ChangeJournal::HIDDEN_LIMIT);
                 return $pending['complete'] ? $pending['ids'] : null;
             },
+            logger:            LoggerResolver::fromContainer($container),
+            defaultCollection: IwacInstance::CONTENT_ALIAS,
+            cache:             new SnapshotCache($ttl),
+            cacheVersion:      static fn(): string => (new ChangeJournal($container->get('Omeka\Connection')))->cacheVersion(),
         );
     }
 }

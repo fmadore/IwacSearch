@@ -42,6 +42,11 @@
  *   7. The linked server sets: the collections' `synonym_sets` and
  *      `curation_sets` name SynonymsSync::SET_NAME and CurationSync::SET_NAME,
  *      the sets the rebuild provisions.
+ *   8. The searched, highlighted and sorted fields: every name in
+ *      SearchDefaults' query_by and highlight lists, and every sort order of
+ *      FacetCatalog's two sort sets, is a field its collection declares (and
+ *      can sort on). Typesense refuses a whole search over one unknown field,
+ *      so a rename in a schema alone broke every query on that collection.
  *
  * It also prints (informational, non-fatal) the schema facet fields NOT in
  * the catalog, so deliberate exclusions stay visible.
@@ -68,13 +73,13 @@ const read = (rel) => readFileSync(join(root, rel), 'utf8');
  *   - `- name: embedding` followed by indented attribute lines
  */
 function parseSchemaFields(yamlText, label) {
-  const fields = new Map(); // name → { facet: boolean, type: string }
+  const fields = new Map(); // name → { facet: boolean, sort: boolean, type: string }
   const lines = yamlText.split(/\r?\n/);
-  let block = null; // { name, facet } for the multi-line style
+  let block = null; // { name, facet, sort, type } for the multi-line style
 
   const commit = () => {
     if (block) {
-      fields.set(block.name, { facet: block.facet, type: block.type });
+      fields.set(block.name, { facet: block.facet, sort: block.sort, type: block.type });
       block = null;
     }
   };
@@ -85,6 +90,7 @@ function parseSchemaFields(yamlText, label) {
       commit();
       fields.set(inline[1], {
         facet: /facet:\s*true/.test(inline[2]),
+        sort: /sort:\s*true/.test(inline[2]),
         type: inline[2].match(/type:\s*"?([a-z0-9[\]]+)"?/)?.[1] ?? '',
       });
       continue;
@@ -92,7 +98,7 @@ function parseSchemaFields(yamlText, label) {
     const blockStart = line.match(/^\s*-\s*name:\s*([A-Za-z0-9_]+)\s*(#.*)?$/);
     if (blockStart) {
       commit();
-      block = { name: blockStart[1], facet: false, type: '' };
+      block = { name: blockStart[1], facet: false, sort: false, type: '' };
       continue;
     }
     if (block) {
@@ -101,6 +107,8 @@ function parseSchemaFields(yamlText, label) {
         commit();
       } else if (/^\s+facet:\s*true\s*(#.*)?$/.test(line)) {
         block.facet = true;
+      } else if (/^\s+sort:\s*true\s*(#.*)?$/.test(line)) {
+        block.sort = true;
       } else {
         const type = line.match(/^\s+type:\s*"?([a-z0-9[\]]+)"?\s*(#.*)?$/);
         if (type) block.type = type[1];
@@ -468,6 +476,22 @@ try {
     }
   }
 
+  // The same lists against the collection they run on.
+  for (const [phpName, schema] of [
+    ['CONTENT_QUERY_BY', schemas[0]],
+    ['CONTENT_HIGHLIGHT_FIELDS', schemas[0]],
+    ['ENTITY_QUERY_BY', schemas[1]],
+    ['ENTITY_HIGHLIGHT_FIELDS', schemas[1]],
+  ]) {
+    for (const field of parsePhpStringConst(defaults, phpName, 'SearchDefaults.php').split(',')) {
+      if (!schema.fields.has(field)) {
+        fail(
+          `SearchDefaults::${phpName} names '${field}', which ${schema.label} does not declare.`,
+        );
+      }
+    }
+  }
+
   // ── Server contracts the client must agree with ────────────────────
   // The multi_search cap is embedded in every public scoped key; a client
   // request above it fails on the server. The stopword set is provisioned
@@ -507,11 +531,20 @@ try {
   const i18n = read('src/svelte/lib/i18n.ts');
   const tsSorts = parseTsSortOptions(i18n, 'i18n.ts');
   const sortPairs = [
-    ['SORT_OPTIONS', tsSorts.content, 'content'],
-    ['SORT_OPTIONS_ENTITY', tsSorts.entity, 'entity'],
+    ['SORT_OPTIONS', tsSorts.content, 'content', schemas[0]],
+    ['SORT_OPTIONS_ENTITY', tsSorts.entity, 'entity', schemas[1]],
   ];
-  for (const [phpName, tsValues, card] of sortPairs) {
+  for (const [phpName, tsValues, card, schema] of sortPairs) {
     const php = parsePhpSortConst(facetCatalogPhp, phpName, 'FacetCatalog.php');
+    for (const field of php.map((order) => order.split(':')[0])) {
+      // `_text_match` and its like are Typesense's own, not schema fields.
+      if (!field.startsWith('_') && !schema.fields.get(field)?.sort) {
+        fail(
+          `FacetCatalog::${phpName} sorts by '${field}', which ${schema.label} does not ` +
+            'declare with sort: true.',
+        );
+      }
+    }
     if (!sameList(php, tsValues)) {
       fail(
         `FacetCatalog::${phpName} and i18n.ts sortOptions(card='${card}') have drifted.\n` +
@@ -808,7 +841,8 @@ try {
     console.log(
       `✅ schema drift check: ${catalogKeys.length} catalog keys consistent across ` +
         'schema.yaml / schema-index.yaml / FacetCatalog.php / i18n.ts; ' +
-        'query_by, highlight, sort, multi-search limit and stopword set consistent across PHP / TS',
+        'query_by, highlight and sort fields declared in their schema and consistent across PHP / TS; ' +
+        'multi-search limit and stopword set consistent across PHP / TS',
     );
     console.log(
       `✅ sentiment roster: ${models.size} models (${[...models.values()].join(', ')}), ` +

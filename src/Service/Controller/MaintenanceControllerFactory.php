@@ -7,6 +7,7 @@ namespace IwacSearch\Service\Controller;
 use IwacSearch\Controller\Admin\MaintenanceController;
 use IwacSearch\Indexer\SchemaLoader;
 use IwacSearch\IwacInstance;
+use IwacSearch\Log\LoggerResolver;
 use IwacSearch\Service\TypesenseClientLazy;
 use Laminas\ServiceManager\Factory\FactoryInterface;
 use Psr\Container\ContainerInterface;
@@ -56,6 +57,7 @@ final class MaintenanceControllerFactory implements FactoryInterface
             clientFactory:      TypesenseClientLazy::fromContainer($container),
             contentAlias:       IwacInstance::CONTENT_ALIAS,
             indexAlias:         IwacInstance::INDEX_ALIAS,
+            logger:             LoggerResolver::fromContainer($container),
         );
     }
 }

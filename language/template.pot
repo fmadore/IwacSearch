@@ -465,11 +465,15 @@ msgid "Documents"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
-msgid "Reachable"
+msgid "Unreachable"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
-msgid "Unreachable"
+msgid "Request refused"
+msgstr ""
+
+#: view/iwac-search/admin/maintenance/index.phtml
+msgid "Reachable"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
@@ -498,6 +502,10 @@ msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
 msgid "Index generations"
+msgstr ""
+
+#: view/iwac-search/admin/maintenance/index.phtml
+msgid "Generation list unavailable:"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
@@ -588,11 +596,11 @@ msgid "The swap is refused when any content type or the entity index would fall 
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
-msgid "Allow a smaller corpus"
+msgid "Run reindex"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml
-msgid "Run reindex"
+msgid "Allow a smaller corpus"
 msgstr ""
 
 #: view/iwac-search/admin/maintenance/index.phtml

@@ -21,7 +21,8 @@
  * DECLARATION — it holds every version, not one — so it has its own reader
  * and writer at the end of this file, shared the same way: the bump moves
  * `## [Unreleased]` under the new heading, and the guard fails when the
- * current version has no section, or an empty one.
+ * current version has no section, or an empty one, and, for a tag, when
+ * entries are still unreleased.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -203,6 +204,14 @@ export function promoteUnreleased(text, version, date) {
   }
   const at = unreleased.index + unreleased[0].length;
   return `${text.slice(0, at)}\n\n## [${version}] - ${date}${text.slice(at)}`;
+}
+
+/**
+ * The entries still under `## [Unreleased]`, '' when there are none. A tag cut
+ * with some would ship changes its release notes do not mention.
+ */
+export function unreleasedEntries(text) {
+  return changelogSection(text, 'Unreleased')?.body ?? '';
 }
 
 export function readChangelog() {

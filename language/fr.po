@@ -358,11 +358,17 @@ msgstr "Joignable"
 msgid "Unreachable"
 msgstr "Injoignable"
 
+msgid "Request refused"
+msgstr "Requête refusée"
+
 msgid "Live counts read directly from Typesense. A reachable collection with 0 documents has never been built — run a full reindex."
 msgstr "Décomptes lus directement dans Typesense. Une collection joignable qui contient 0 document n'a jamais été construite — lancez une réindexation complète."
 
 msgid "Index generations"
 msgstr "Générations de l'index"
+
+msgid "Generation list unavailable:"
+msgstr "Liste des générations indisponible :"
 
 msgid "Generation list unavailable — Typesense is unreachable."
 msgstr "Liste des générations indisponible — Typesense est injoignable."

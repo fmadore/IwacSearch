@@ -102,7 +102,8 @@ $t       = fn(string $s): string => (string) $this->translate($s);
 
 <div class="field">
     <div class="field-meta">
-        <label><?= $esc($t('Narrow by value')) ?></label>
+        <?php // A heading for the pickers below, not a control's label. ?>
+        <span class="label"><?= $esc($t('Narrow by value')) ?></span>
         <div class="field-description">
             <?= $esc($t('Tick any number of values. Within one picker values are OR-ed ("Bénin or Togo"); separate pickers are AND-ed ("… and only news articles"). Applies to every scope, on top of what that scope already locks — so for a multi-country block choose the "All content" scope and tick the countries here, rather than a single-country scope. Leave a picker empty to not filter on it. Visitors cannot remove these.')) ?>
         </div>
@@ -110,14 +111,14 @@ $t       = fn(string $s): string => (string) $this->translate($s);
 </div>
 <?php foreach ($pickers as $picker): ?>
     <?php
-    // A checkbox LIST has no single labelable control, so the group label
-    // can't use `for` (it would point at a div). Name the label instead and
-    // let the list reference it as a labelled group.
+    // A checkbox LIST has no single labelable control, so its name
+    // is a span the list references as a labelled group, as core's advanced
+    // search does; a <label> would label nothing.
     $labelId = 'iwac-search-values-' . $picker['field'] . '-' . $uid;
     ?>
     <div class="field">
         <div class="field-meta">
-            <label id="<?= $escAttr($labelId) ?>"><?= $esc($t($picker['label'])) ?></label>
+            <span id="<?= $escAttr($labelId) ?>" class="label"><?= $esc($t($picker['label'])) ?></span>
             <div class="field-description">
                 <code style="opacity:.6"><?= $esc($picker['field']) ?></code>
                 <?php if ($picker['truncated']): ?>
@@ -178,12 +179,12 @@ $t       = fn(string $s): string => (string) $this->translate($s);
 
 <div class="field">
     <div class="field-meta">
-        <label><?= $esc($t('Prominent facets')) ?></label>
+        <span id="iwac-search-facets-<?= $escAttr($uid) ?>" class="label"><?= $esc($t('Prominent facets')) ?></span>
         <div class="field-description">
             <?= $esc($t('Custom scope only — preset scopes use their own facet set. The filter panel of this block offers the facets ticked here.')) ?>
         </div>
     </div>
-    <div class="inputs">
+    <div class="inputs" role="group" aria-labelledby="iwac-search-facets-<?= $escAttr($uid) ?>">
         <?php foreach ($facetable_fields as $field => $label): ?>
             <label class="iwac-facet-pick" style="display:block;">
                 <input type="checkbox"

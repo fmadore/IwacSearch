@@ -1,0 +1,105 @@
+/**
+ * The admin maintenance page (view/iwac-search/admin/maintenance/index.phtml).
+ *
+ * Hand-written and loaded by that page alone. It is drawn in Omeka's admin
+ * theme, where IWAC-theme's design tokens do not exist, so the values are
+ * literal. Text colours keep 4.5:1 or better on the white panels.
+ */
+
+.iwac-maintenance {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.iwac-maintenance__panel {
+  background: #fff; /* allow-hex */
+  border: 1px solid #ddd; /* allow-hex */
+  border-radius: 6px;
+  margin-top: 1.5rem;
+  padding: 1rem 1.5rem;
+}
+
+.iwac-maintenance__panel > :first-child {
+  margin-top: 0;
+}
+
+.iwac-maintenance__panel > :last-child {
+  margin-bottom: 0;
+}
+
+.iwac-maintenance__grid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  margin-top: 1.5rem;
+}
+
+.iwac-maintenance__grid .iwac-maintenance__panel {
+  margin-top: 0;
+}
+
+/*
+ * Collection names are long and unbroken: on a phone the table scrolls, not
+ * the page. Omeka's admin tables have equal columns that break inside words.
+ */
+.iwac-maintenance__table {
+  overflow-x: auto;
+}
+
+.iwac-maintenance__table table {
+  border-collapse: collapse;
+  table-layout: auto;
+  width: 100%;
+  word-break: normal;
+}
+
+.iwac-maintenance__table th,
+.iwac-maintenance__table td {
+  border-bottom: 1px solid #f0f0f0; /* allow-hex */
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+}
+
+.iwac-maintenance__table thead th {
+  border-bottom: 2px solid #eee; /* allow-hex */
+}
+
+.iwac-maintenance__table .iwac-maintenance__number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.iwac-maintenance__state {
+  font-weight: 600;
+}
+
+.iwac-maintenance__state--ok {
+  color: #2e7d32; /* allow-hex */
+}
+
+.iwac-maintenance__state--error,
+.iwac-maintenance__error {
+  color: #c62828; /* allow-hex */
+}
+
+.iwac-maintenance__detail {
+  color: #595959; /* allow-hex */
+}
+
+.iwac-maintenance__option {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.iwac-maintenance__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.iwac-maintenance button[type='submit'] {
+  margin-top: 0.5rem;
+}
