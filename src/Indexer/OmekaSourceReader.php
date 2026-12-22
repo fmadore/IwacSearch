@@ -65,7 +65,10 @@ final class OmekaSourceReader
     /**
      * Stream items of the given resource classes, each already enriched with
      * its grouped property values and (optionally) a thumbnail URL — so the
-     * caller just maps. Value-loading is batched per keyset page, so a full
+     * caller just maps. Only public items: a private one has no document in
+     * the index at all, whatever its values say. A public item with private
+     * values is read, each value carrying its own visibility ({@see
+     * loadValues()}). Value-loading is batched per keyset page, so a full
      * corpus costs ~ (rows / 500) value queries, not one per item.
      *
      * @param  list<int>      $classIds  resource_class_id allowlist (e.g. [36] for articles)
@@ -102,7 +105,7 @@ final class OmekaSourceReader
         // prepared statement re-executed per page. Both are cast through
         // intval, so the inlining is safe by construction.
         $sql = 'SELECT id, title, is_public, resource_class_id, resource_template_id FROM resource'
-            . ' WHERE resource_type = :rt'
+            . ' WHERE resource_type = :rt AND is_public = 1'
             . ' AND resource_class_id IN (' . $classList . ')'
             . ' AND id > :lastId'
             . $setClause
@@ -135,7 +138,8 @@ final class OmekaSourceReader
      * Load specific resources by id (resource_type = Item), each enriched with
      * its values / item-sets / thumbnail — the same shape streamDocs() yields.
      * Used by the incremental indexer (the one changed content item) and by
-     * EntityAuthority's on-demand entity loading.
+     * EntityAuthority's on-demand entity loading. A private item is missing
+     * from the result like a deleted one, so its document is removed.
      *
      * @param  list<int>    $ids
      * @param  list<string> $terms
@@ -152,7 +156,7 @@ final class OmekaSourceReader
         }
         $rows = $this->connection->executeQuery(
             'SELECT id, title, is_public, resource_class_id, resource_template_id FROM resource'
-            . ' WHERE resource_type = :rt AND id IN (:ids)',
+            . ' WHERE resource_type = :rt AND is_public = 1 AND id IN (:ids)',
             ['rt' => Item::class, 'ids' => $ids],
             ['ids' => Connection::PARAM_INT_ARRAY],
         )->fetchAllAssociative();

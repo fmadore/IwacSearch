@@ -151,8 +151,12 @@ A record's title — its own, and that of every authority it links to — is its
 public `dcterms:title`: the first French one, else the first untagged one, else
 the first in any language (lowest value id first; `OmekaSourceReader::preferredTitles`).
 
-Three more reading rules hold for every subset:
+Four more reading rules hold for every subset:
 
+- **Visibility**: public items only (`resource.is_public`), content and authorities
+  alike; making an item private deletes its document. A public item with private
+  values is indexed: those values are left out, except a private `bibo:content`,
+  which stays searchable with `has_fulltext: false`.
 - **Thumbnail**: the item's primary media, as its page shows, when that media is
   public and has a thumbnail; else its first public media that has one.
 - **`item_set_ids`**: public item sets only. A private set still counts for the

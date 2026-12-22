@@ -6,6 +6,11 @@ require __DIR__ . '/contracts.php';
 
 use IwacSearch\Indexer\ReindexOrchestrator;
 
+// One article and one entity that stay public throughout, beside the article
+// (1) these cases withdraw: a build with nothing in it is never promoted.
+item(4, 36, 'Lasting article');
+$db->executeStatement('UPDATE resource SET is_public = 1 WHERE id = 11');
+
 // Mutate the source after the article stream has finished. The real journal must
 // replay both changes before either new alias becomes visible.
 $logger = new class ($db, $listener) extends Psr\Log\AbstractLogger {
@@ -46,7 +51,7 @@ $stats = (new ReindexOrchestrator($client, $db, dirname(__DIR__, 2), $logger))->
 check($stats['catch_up']['ok'] && $stats['catch_up']['unlocked_items'] === 2 && $stats['catch_up']['items'] === 0, 'rebuild replays changes before cutover');
 check($stats['catch_up']['acknowledged'] > 0 && $journal->status()['pending'] === 0, 'promotion acknowledges the replayed changes, so the drain does not apply them again');
 check(isset($stats['gate_held_seconds']), 'cutover reports how long it held the write gate');
-check($ops->document('iwac_current', '1')['is_public'] === false && $ops->document('iwac_current', '2') === null, 'cutover includes privatization and deletion');
+check($ops->document('iwac_current', '1') === null && $ops->document('iwac_current', '2') === null && $ops->document('iwac_current', '4') !== null, 'cutover includes privatization and deletion');
 check($ops->documentCount($previous) > 0, 'previous collection retained after promotion');
 check($stats['indexed'] === 1 && $stats['verified_counts']['article'] === 1, 'final source and server subset counts reconciled');
 check($ops->documentCount('iwac_index_current') === 1, 'entity generation rebuilt from final source');
@@ -66,18 +71,13 @@ $recorded = static function () use ($ledger): array {
 };
 check($recorded() === $expectedLedger, 'ledger records both live generations and their rollback targets');
 
-// An import outage specifically during replay must not move either alias.
+// An outage specifically during replay, whose withdrawals are deletes, must not move either alias.
 $db->executeStatement('UPDATE resource SET is_public=1 WHERE id=1');
 $transport = new class implements Psr\Http\Client\ClientInterface {
     public function sendRequest(Psr\Http\Message\RequestInterface $request): Psr\Http\Message\ResponseInterface
     {
-        if (str_contains($request->getUri()->getPath(), '/import')) {
-            foreach (explode("\n", trim((string) $request->getBody())) as $line) {
-                $doc = json_decode($line, true);
-                if (($doc['id'] ?? '') === '1' && ($doc['is_public'] ?? true) === false) {
-                    throw new RuntimeException('Injected replay outage');
-                }
-            }
+        if ($request->getMethod() === 'DELETE' && str_ends_with(rtrim($request->getUri()->getPath(), '/'), '/documents')) {
+            throw new RuntimeException('Injected replay outage');
         }
         return (new GuzzleHttp\Client(['timeout' => 120]))->sendRequest($request);
     }
@@ -99,6 +99,7 @@ check($ledger->generations('building') === [] && $recorded() === $expectedLedger
 check($journal->status()['pending'] > 0, 'failed replay remains durably retryable');
 (new IwacSearch\Indexer\ChangeDrainer($db, $incremental))->run();
 check($journal->status()['pending'] === 0, 'recovery drains failed changes');
+$db->executeStatement('UPDATE resource SET is_public = 1 WHERE id = 1');
 
 // The other guards between a build and live search, each tripped by the
 // fault it exists for. $fault sees every request before it is sent and may
@@ -155,7 +156,7 @@ $rejectImportsInto = static fn (string $prefix): Closure => static function (str
     return new GuzzleHttp\Psr7\Response(200, [], implode("\n", $lines));
 };
 $fault = $rejectImportsInto('iwac_v');
-$refused('a rejected content document', 'rejected 1 document (1)');
+$refused('a rejected content document', 'rejected 2 documents (1, 4)');
 $fault = $rejectImportsInto('iwac_index_v');
 $refused('a rejected entity', 'rejected 1 document (11)');
 
@@ -180,7 +181,7 @@ $atEntityBuild = static fn (Closure $act): Psr\Log\LoggerInterface => $onLog(sta
     }
 });
 $refused('a content document lost before the cutover', 'document counts disagree', $atEntityBuild(static fn (string $new) => $ops->deleteDocuments($new, ['1'])));
-$refused('a content document under another type', 'article (catalog 1, index 0)', $atEntityBuild(static function (string $new) use ($ops): void {
+$refused('a content document under another type', 'article (catalog 2, index 1)', $atEntityBuild(static function (string $new) use ($ops): void {
     $doc = $ops->document($new, '1');
     unset($doc['embedding']);
     $ops->flushBatch($new, [['type_s' => 'document'] + $doc]);
@@ -196,7 +197,6 @@ $fault = static function (string $method, string $path) use ($ops, $liveIndex): 
 $refused('an entity lost before the cutover', 'Entity index count mismatch');
 
 // A save made after the second watermark is replayed under the gate.
-$db->executeStatement('UPDATE resource SET is_public = 1 WHERE id = 1');
 $late = (new ReindexOrchestrator($client, $db, dirname(__DIR__, 2), $atEntityBuild(static function () use ($listener, $db): void {
     $request = (new Omeka\Api\Request('update', 'items'))->setId(1);
     $event = new Laminas\EventManager\Event('api.execute.pre', null, ['request' => $request]);
@@ -204,7 +204,7 @@ $late = (new ReindexOrchestrator($client, $db, dirname(__DIR__, 2), $atEntityBui
     $db->executeStatement('UPDATE resource SET is_public = 0 WHERE id = 1');
     $listener->onAfterWrite($event, 'items');
 })))->run();
-check($late['catch_up']['items'] === 1 && $ops->document('iwac_current', '1')['is_public'] === false, 'a privatisation made while the entities build reaches the promoted index');
+check($late['catch_up']['items'] === 1 && $ops->document('iwac_current', '1') === null && $ops->document('iwac_current', '4') !== null, 'a privatisation made while the entities build reaches the promoted index');
 check($journal->status()['pending'] === 0, 'and is acknowledged with the promotion');
 $db->executeStatement('UPDATE resource SET is_public = 1 WHERE id = 1');
 // That rebuild moved the generations on by one: they are what retires next.
@@ -307,9 +307,11 @@ check($ops->resolveAliasTarget('iwac_current') === $beforeContent && $ops->resol
     && $collectionNames() === $beforeCollections && $ledger->generations('building') === [], 'a stopped rebuild drops its build and leaves the live generations');
 
 // A healthy build far smaller than the live one is refused unless allowed.
-$article = $ops->document('iwac_current', '1');
+$article = $ops->document('iwac_current', '4');
 unset($article['embedding']);
 $ops->flushBatch('iwac_current', array_map(static fn (int $id): array => ['id' => (string) $id] + $article, [901, 902, 903]));
+// Private documents of a generation built while they were indexed do not count.
+$ops->flushBatch('iwac_current', array_map(static fn (int $id): array => ['id' => (string) $id, 'is_public' => false] + $article, range(904, 910)));
 try {
     (new ReindexOrchestrator($client, $db, dirname(__DIR__, 2), new $loggerClass($db, $listener)))->run();
     throw new LogicException('A shrunk build was promoted');

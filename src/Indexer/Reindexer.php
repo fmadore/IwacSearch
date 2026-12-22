@@ -38,9 +38,9 @@ use Throwable;
  * Previous generations are never dropped here; CollectionRetention is the
  * only cross-generation cleanup path.
  *
- * is_public comes straight from resource.is_public (read by the source
- * reader) — there is no ACL overlay step any more, because the database IS
- * the source of truth for visibility.
+ * Only public items are read (resource.is_public, in the source reader) —
+ * there is no ACL overlay step any more, because the database IS the source
+ * of truth for visibility.
  *
  * Safety property unchanged: a failed reindex never affects live search. The
  * alias still points at the previous good collection until promotion, the

@@ -341,10 +341,12 @@ final class ReindexOrchestrator
     }
 
     /**
-     * What the live generations hold — per content type, and the entity
-     * total — with nothing to compare where an alias does not exist yet.
+     * What the live generations hold that is public — per content type, and
+     * the entity total — with nothing to compare where an alias does not exist yet.
      * A live generation that cannot be faceted by `type_s` (a schema that
-     * predates the field's facet) is compared by its total instead; when
+     * predates the field's facet) is compared by its total instead. Private
+     * documents are not counted: a generation built while they were indexed
+     * would otherwise look larger than its replacement can be. When
      * Typesense cannot answer at all, the rebuild fails here, before the gate.
      *
      * @return array{types: ?array<string, int>, total: int, entities: ?int}
@@ -354,14 +356,14 @@ final class ReindexOrchestrator
         $types = [];
         $total = 0;
         if ($content !== null) {
-            $total = $ops->documentCount($content);
+            $total = $ops->publicDocumentCount($content);
             try {
-                $types = $ops->facetCounts($content, 'type_s');
+                $types = $ops->facetCounts($content, 'type_s', filterBy: CollectionOps::PUBLIC_ONLY);
             } catch (\Typesense\Exceptions\ObjectNotFound | \Typesense\Exceptions\RequestMalformed) {
                 $types = null;
             }
         }
-        return ['types' => $types, 'total' => $total, 'entities' => $index === null ? null : $ops->documentCount($index)];
+        return ['types' => $types, 'total' => $total, 'entities' => $index === null ? null : $ops->publicDocumentCount($index)];
     }
 
     /**

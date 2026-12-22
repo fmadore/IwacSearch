@@ -6,10 +6,11 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
-**Upgrade:** a security release; install it promptly. No schema change, so no new collection. Search keys issued before the upgrade stay valid for up to an hour; revoking the search-only parent key in Typesense ends them at once, and opening `/discovery/health` then mints its replacement (a key mounted as a secret is replaced by hand). Run a reindex (`discovery:reindex` or the admin button) afterwards: until a record is rebuilt or saved again, it keeps its old item set IDs, thumbnail and source link.
+**Upgrade:** a security release; install it promptly. No schema change, so no new collection. Search keys issued before the upgrade stay valid for up to an hour; revoking the search-only parent key in Typesense ends them at once, and opening `/discovery/health` then mints its replacement (a key mounted as a secret is replaced by hand). Run a reindex (`discovery:reindex` or the admin button) afterwards: until a record is rebuilt or saved again, it keeps its old item set IDs, thumbnail and source link, and private items stay in the index until the rebuild. Document counts drop by the number of private items.
 
 ### Security
 
+- Only public items are indexed. Private ones used to be in the index too, marked as private and left out by the search key's filter; now making an item private deletes its document. A public item with private values is still indexed, with those values handled as before.
 - The public search key applies its `is_public` filter to curated and pinned hits too (`filter_curated_hits`), and so does the server-rendered first page. Without it, a hand-written request that pinned a record's ID could return a private record's metadata and excerpts.
 - An item's indexed `item_set_ids` lists public item sets only. The ID of a private set was indexed on its public members, so filtering by it showed which items were grouped there. Making a set public or private now queues its members for indexing; any other edit of a set still does not.
 

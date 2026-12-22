@@ -112,6 +112,8 @@ $row = $reader->loadResources([1], $registry->allReadTerms())[1];
 $doc = $registry->get('articles')->map($row['item'], $row['values'], null);
 check(!str_contains(json_encode($doc), 'CONFIDENTIAL') && !str_contains(json_encode($doc), 'Hidden authority'), 'private values and linked private authorities excluded');
 check(str_contains($doc['ocr_text'], 'needle') && !$doc['has_fulltext'], 'restricted OCR remains searchable with visibility flag');
+check($reader->loadResources([2, 11], $registry->allReadTerms()) === []
+    && array_map(static fn (array $row): int => $row['item']['id'], iterator_to_array($reader->streamDocs([36, 94], []), false)) === [1, 10], 'private items are never read for the index, public items with private values are');
 $db->executeStatement('UPDATE `value` SET is_public=0 WHERE resource_id=10 AND property_id=1');
 check($reader->loadResources([10], [])[10]['item']['title'] === '', 'cached private resource title never leaks');
 $db->executeStatement('UPDATE `value` SET is_public=1 WHERE resource_id=10 AND property_id=1');
@@ -163,6 +165,14 @@ $client->aliases->upsert('iwac_current', ['collection_name' => 'iwac_v99_2020010
 $client->aliases->upsert('iwac_index_current', ['collection_name' => 'iwac_index_v99_20200101_000000_aaaaaaaaaaaa']);
 $incremental = new IncrementalIndexer($ops, $reader, $registry, $authority);
 $incremental->reindexItems([1, 2, 10, 11]);
+check($ops->document('iwac_current', '1') !== null && $ops->document('iwac_current', '2') === null && $ops->document('iwac_index_current', '11') === null, 'private items get no document in either collection');
+$indexed = static fn (): array => [$ops->document('iwac_current', '1') !== null, $ops->document('iwac_index_current', '10') !== null];
+$db->executeStatement('UPDATE resource SET is_public=0 WHERE id IN (1, 10)');
+$incremental->reindexItems([1, 10]);
+check($indexed() === [false, false], 'making an item private deletes its document');
+$db->executeStatement('UPDATE resource SET is_public=1 WHERE id IN (1, 10)');
+$incremental->reindexItems([1, 10]);
+check($indexed() === [true, true], 'and making it public again brings it back');
 $doc['embedding'] = [0.1, 0.2];
 $ops->flushBatch('iwac_current', [$doc]);
 check($ops->document('iwac_index_current', '10')['title'] === 'Authority', 'entity metadata indexed incrementally');

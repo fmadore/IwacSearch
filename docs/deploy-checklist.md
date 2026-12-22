@@ -13,7 +13,7 @@ so install it promptly.
 - [ ] Install the module update, then revoke the search-only parent key in Typesense: keys minted before the update stay valid for up to an hour, and revoking their parent ends them at once. With the key cached in Omeka, `/discovery/health` mints the next one; a mounted key is replaced by hand (step 3 of [operations-3.19.md](operations-3.19.md)). Visitors with a page open renew their key on the next search.
 - [ ] `/discovery/health` answers 200 with `typesense.reachable` and the new `typesense.searchable` both true.
 - [ ] The maintenance page shows its panels and buttons as before (its styles moved to `asset/css/iwac-maintenance.css`).
-- [ ] Run the full reindex. Until a record is rebuilt or saved again it keeps its old item set IDs, thumbnail and source link.
+- [ ] Run the full reindex. It removes the private items indexed so far, so the document counts on the maintenance page drop by that number. Until a record is rebuilt or saved again it keeps its old item set IDs, thumbnail and source link.
 - [ ] On the search page, ticking one country leaves the others listed, and ticking a second adds its results.
 
 ## 3.33.0 (2026-12-06): OpenAlex and ORCID links

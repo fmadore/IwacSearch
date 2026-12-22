@@ -27,8 +27,8 @@
 #
 # The public scoped key (collections: ['*']) covers this collection too,
 # and still carries filter_by:is_public:=true. `is_public` is the authority
-# record's own resource.is_public, read from Omeka with everything else —
-# same safe-closed model as content.
+# record's own resource.is_public; private records are not indexed, as in the
+# content collection, so it is always true.
 
 name: iwac_index_v7
 

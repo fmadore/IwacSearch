@@ -19,8 +19,9 @@ use IwacSearch\Indexer\PropertyValues;
  * Implementations return null for rows to skip (e.g. missing id) rather than
  * throwing — the reindex is bulk and resilient to a few bad rows.
  *
- * is_public is taken from the item (resource.is_public) directly; there is no
- * longer an ACL overlay step.
+ * is_public is taken from the item (resource.is_public) directly. The reader
+ * only yields public items, so it is always true; the field stays because the
+ * public key filters on it, as a second barrier.
  */
 interface MapperInterface
 {

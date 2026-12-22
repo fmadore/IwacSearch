@@ -25,6 +25,9 @@ use Typesense\Client as TypesenseClient;
  */
 final class CollectionOps
 {
+    /** The filter for {@see facetCounts()} that leaves private documents out. */
+    public const PUBLIC_ONLY = 'is_public:=true';
+
     /** IDs per filtered delete/export request (keeps the query string short). */
     private const ID_FILTER_CHUNK = 250;
 
@@ -161,6 +164,21 @@ final class CollectionOps
     }
 
     /**
+     * How many of a collection's documents are public. Every document the
+     * module writes is; one built before private items were left out also
+     * holds those, marked `is_public: false`.
+     */
+    public function publicDocumentCount(string $collection): int
+    {
+        return (int) ($this->client()->collections[$collection]->documents->search([
+            'q' => '*',
+            'filter_by' => self::PUBLIC_ONLY,
+            'per_page' => 0,
+            'enable_analytics' => false,
+        ])['found'] ?? 0);
+    }
+
+    /**
      * One document, or null when absent. Only the integration suite reads
      * documents back one at a time; production code uses documentsById().
      *
@@ -179,9 +197,10 @@ final class CollectionOps
     /**
      * Per-value document counts of one facet field, in a single request.
      *
+     * @param string $filterBy '' for every document
      * @return array<string, int>
      */
-    public function facetCounts(string $collection, string $field, int $maxValues = 100): array
+    public function facetCounts(string $collection, string $field, int $maxValues = 100, string $filterBy = ''): array
     {
         $response = $this->client()->collections[$collection]->documents->search([
             'q' => '*',
@@ -189,7 +208,7 @@ final class CollectionOps
             'max_facet_values' => $maxValues,
             'per_page' => 0,
             'enable_analytics' => false,
-        ]);
+        ] + ($filterBy === '' ? [] : ['filter_by' => $filterBy]));
         $counts = [];
         foreach ($response['facet_counts'] ?? [] as $facet) {
             if (($facet['field_name'] ?? null) !== $field) {

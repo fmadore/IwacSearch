@@ -314,5 +314,9 @@ final class IncrementalApplyTest extends TestCase
         self::assertCount(1, $this->server->searches);
         self::assertSame(0, $this->server->searches[0]['per_page']);
         self::assertFalse($this->server->searches[0]['enable_analytics']);
+        self::assertArrayNotHasKey('filter_by', $this->server->searches[0], 'verification counts every document');
+
+        $this->ops()->facetCounts('content', 'type_s', filterBy: CollectionOps::PUBLIC_ONLY);
+        self::assertSame('is_public:=true', $this->server->searches[1]['filter_by']);
     }
 }
