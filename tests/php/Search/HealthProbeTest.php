@@ -66,7 +66,10 @@ final class HealthProbeTest extends TestCase
         ]);
     }
 
-    private function probe(?\Closure $client, ?\Closure $backlog): HealthProbe
+    /**
+     * @param ?\Closure $search null = a public search that works
+     */
+    private function probe(?\Closure $client, ?\Closure $backlog, ?\Closure $search = null): HealthProbe
     {
         $logger = new class ($this->logged) extends AbstractLogger {
             public function __construct(private CallLog $logged)
@@ -79,7 +82,8 @@ final class HealthProbeTest extends TestCase
                 $this->logged->record(['line' => $level . ' ' . $message . ' ' . json_encode($context)]);
             }
         };
-        return new HealthProbe($client, $backlog, $logger);
+        return new HealthProbe($client, $backlog, $search ?? static function (): void {
+        }, $logger);
     }
 
     public function testAHealthyServerAndAnEmptyJournalAreOk(): void
@@ -91,11 +95,41 @@ final class HealthProbeTest extends TestCase
 
         self::assertSame([
             'ok' => true,
-            'typesense' => ['reachable' => true],
+            'typesense' => ['reachable' => true, 'searchable' => true],
             'changes' => ['readable' => true, 'pending' => 0, 'oldest_pending_seconds' => null],
         ], $status);
         self::assertSame([['path' => '/health']], $this->requests->entries);
         self::assertSame(0, $this->logged->count());
+    }
+
+    /** /health needs no key: it is green while every visitor is refused. */
+    public function testAServerThatRefusesVisitorsIsNotOk(): void
+    {
+        $status = $this->probe(
+            $this->typesense(200, '{"ok":true}'),
+            static fn(): array => ['pending' => 0, 'oldest_seconds' => null],
+            static fn() => throw new RuntimeException('Forbidden - http://typesense.internal:8108 refused iwac_current'),
+        )->check();
+
+        self::assertFalse($status['ok']);
+        self::assertSame(['reachable' => true, 'searchable' => false], $status['typesense']);
+        self::assertStringNotContainsString('typesense.internal', (string) json_encode($status));
+        self::assertStringNotContainsString('iwac_current', (string) json_encode($status));
+        self::assertStringContainsString('typesense.internal', (string) $this->logged->entries[0]['line'], 'the cause is logged');
+    }
+
+    public function testAnUnreachableServerIsNotSearchedAsWell(): void
+    {
+        $searched = false;
+        $this->probe(
+            $this->typesense(200, '', new RuntimeException('timed out')),
+            static fn(): array => ['pending' => 0, 'oldest_seconds' => null],
+            static function () use (&$searched): void {
+                $searched = true;
+            },
+        )->check();
+
+        self::assertFalse($searched, 'a second timeout tells the monitor nothing new');
     }
 
     public function testABacklogIsReportedWithoutBeingAnOutage(): void
@@ -164,8 +198,11 @@ final class HealthProbeTest extends TestCase
 
     public function testNothingWiredReportsUnhealthyRatherThanPretending(): void
     {
-        $status = $this->probe(null, null)->check();
+        $status = (new HealthProbe($this->typesense(200, '{"ok":true}'), static fn(): array => ['pending' => 0, 'oldest_seconds' => null], null))->check();
+        self::assertFalse($status['ok'], 'an unwired public search is not a working one');
+        self::assertFalse($status['typesense']['searchable']);
 
+        $status = (new HealthProbe(null, null, null))->check();
         self::assertFalse($status['ok']);
         self::assertFalse($status['typesense']['reachable']);
         self::assertFalse($status['changes']['readable']);

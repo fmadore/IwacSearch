@@ -6,6 +6,52 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+**Upgrade:** a security release; install it promptly. No schema change, so no new collection. Search keys issued before the upgrade stay valid for up to an hour; revoking the search-only parent key in Typesense ends them at once, and opening `/discovery/health` then mints its replacement (a key mounted as a secret is replaced by hand). Run a reindex (`discovery:reindex` or the admin button) afterwards: until a record is rebuilt or saved again, it keeps its old item set IDs, thumbnail and source link, and private items stay in the index until the rebuild. Document counts drop by the number of private items.
+
+### Security
+
+- Only public items are indexed. Private ones used to be in the index too, marked as private and left out by the search key's filter; now making an item private deletes its document. A public item with private values is still indexed, with those values handled as before.
+- The public search key applies its `is_public` filter to curated and pinned hits too (`filter_curated_hits`), and so does the server-rendered first page. Without it, a hand-written request that pinned a record's ID could return a private record's metadata and excerpts.
+- An item's indexed `item_set_ids` lists public item sets only. The ID of a private set was indexed on its public members, so filtering by it showed which items were grouped there. Making a set public or private now queues its members for indexing; any other edit of a set still does not.
+
+### Added
+
+- Values of one filter combine: ticking a country leaves the others listed with their counts, so "Togo or Bénin" can be selected. A filter with no value in the results is hidden.
+- `/discovery/health` runs one empty search with a visitor's kind of key and reports `typesense.searchable`. It answers 503 when visitors are refused, even if Typesense itself is up.
+- `npm run lint` checks that every searched, highlighted and sorted field exists in its schema.
+
+### Changed
+
+- Reference types are shown in English on the English site ("Journal article", not "Article de revue"), and an entity card names its type in the singular ("Place").
+- Active filters appear once, above the results, and the summary no longer repeats the sort order shown in the menu beside it. On a tablet the toolbar fits on one row.
+- Cards: excerpts cut mid-sentence say so with "…", a place no longer names its country twice, English labels lose the French space before the colon, French titles no longer wrap before one, and highlights in titles are slimmer.
+- When a rebuild refuses rejected documents, its message names them.
+- The maintenance page's tables scroll on a phone, and the index cleanup button logs its start, result and failure like the other jobs.
+- A release is refused while entries remain under `[Unreleased]`.
+
+### Fixed
+
+- With related documents shown, the result total no longer grows from page to page, and an export holds the same documents as the list.
+- "Search everything" lists as many results as its tab announces.
+- Enter in the search box, here and in the site header, runs the search even when the mouse rests over a suggestion. It no longer opens a suggestion for text already replaced, nor repeats a recent search after one letter.
+- Swiping the filter drawer from the year slider, or clicking one of its handles, no longer sets a year.
+- A link with a filter or sort that no longer exists opens the search without it instead of "Search unavailable", and a page number past the end opens the last page.
+- Search works in browsers without `AbortSignal.any`.
+- BibTeX exports keep `_` as it is in links and DOIs, and a corporate author with "and" in its name stays one author. An export started before a new search is labelled with the search it holds.
+- Keyboard focus stays in the results after using a filter on a card, Retry, or a filter on the All tab. Alt+arrow and other browser shortcuts no longer move the year slider or the view and tab controls.
+- A `$` in a search is shown as typed, a trailing space no longer runs the search again, and coming straight back to the search box no longer closes its suggestions.
+- One badly encoded record no longer blocks indexing. A DOI address escaped in Latin-1 (`caf%E9`) keeps its encoded form, and a document that cannot be written as JSON is rejected alone, by ID, instead of failing every later change.
+- The index keeps up during steady saving: the drain waits up to five seconds for saves in flight, where it used to give up at once.
+- A card's source link is always a web address, never a link's label. Its thumbnail follows the item's primary media when that is public.
+- When the cached search-only parent key has been deleted in Typesense, the health check replaces it. Search used to stay broken until the setting was deleted by hand.
+- With a wrong admin key, the maintenance page says "Request refused" with the reason, not "Reachable, 0 documents".
+- A page block whose saved scope no longer exists shows as Custom in its form; saving it again used to turn it into a search of all content. A block title made only of spaces no longer prints an empty heading.
+- During an outage without APCu, a page with several search blocks waits for one timeout, not one per block.
+
+### Removed
+
+- `Reindexer` and `IndexReindexer` can no longer put a build live themselves, which would have skipped the orchestrator's checks. No command used it.
+
 ## [3.34.1] - 2026-12-21
 
 ### Security

@@ -194,7 +194,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     clear_history: "Effacer l'historique",
     tab_all: 'Tout',
     results_in_scope: 'dans',
-    sorted_by: 'triés par',
     no_results_in_scope: 'Aucun résultat dans',
     union_cap_hint:
       'Fin des résultats combinés. Affinez votre recherche, ou ouvrez un onglet pour parcourir la totalité d’une collection.',
@@ -358,7 +357,6 @@ const STRINGS: Record<Locale, Record<string, string>> = {
     clear_history: 'Clear history',
     tab_all: 'All',
     results_in_scope: 'in',
-    sorted_by: 'sorted by',
     no_results_in_scope: 'No results in',
     union_cap_hint:
       'End of the combined results. Refine your search, or open a tab to page through a whole collection.',
@@ -419,7 +417,8 @@ const SUGGEST_STRINGS: Record<Locale, Record<string, string>> = {
 function interpolate(s: string, vars?: Record<string, string | number>): string {
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
-      s = s.replaceAll(`{${k}}`, String(v));
+      // A function, so `$&` or `$'` typed in a query is text, not a pattern.
+      s = s.replaceAll(`{${k}}`, () => String(v));
     }
   }
   return s;
@@ -635,8 +634,38 @@ const FACET_LABELS: Record<Locale, Record<string, string>> = {
   },
 };
 
+/** The colon after a field's name: French sets a no-break space before it. */
+export function fieldColon(locale: Locale): string {
+  return locale === 'fr' ? '\u00a0:' : ':';
+}
+
 export function facetLabel(field: string, locale: Locale): string {
   return FACET_LABELS[locale]?.[field] ?? FACET_LABELS.fr[field] ?? humanise(field);
+}
+
+/** The facets of the entity collection (data/schema-index.yaml). */
+const ENTITY_FACET_FIELDS: ReadonlySet<string> = /* @__PURE__ */ new Set([
+  'entity_type_s',
+  'is_part_of_ss',
+  'country_ss',
+  'pub_year',
+]);
+
+/**
+ * Can this surface's collection be filtered on `field`? The allowlist a URL's
+ * `f.<field>=` is held to: a name the collection does not have (a facet since
+ * retired, the other collection's) is a 400 that fails the whole search, and
+ * Retry sends it again. A content facet is any field labelled above that is
+ * not a text field or one of the entity collection's own.
+ */
+export function isFacetField(field: string, card: CardKind = 'content'): boolean {
+  if (card === 'entity') return ENTITY_FACET_FIELDS.has(field);
+  return (
+    Object.hasOwn(FACET_LABELS.fr, field) &&
+    !field.endsWith('_txt') &&
+    field !== 'entity_type_s' &&
+    field !== 'is_part_of_ss'
+  );
 }
 
 /**
@@ -779,6 +808,53 @@ export function entityTypeLabel(value: string, locale: Locale): string {
   return ENTITY_TYPE_LABELS[locale]?.[value] ?? value;
 }
 
+/** The same types for ONE record: a card's eyebrow says "Place", the filter "Places". */
+const ENTITY_TYPE_SINGULAR: Record<Locale, Record<string, string>> = {
+  fr: {
+    Personnes: 'Personne',
+    Lieux: 'Lieu',
+    Organisations: 'Organisation',
+    Événements: 'Événement',
+    Sujets: 'Sujet',
+    "Notices d'autorité": "Notice d'autorité",
+  },
+  en: {
+    Personnes: 'Person',
+    Lieux: 'Place',
+    Organisations: 'Organisation',
+    Événements: 'Event',
+    Sujets: 'Subject',
+    "Notices d'autorité": 'Authority record',
+  },
+};
+
+export function entityTypeSingular(value: string, locale: Locale): string {
+  return ENTITY_TYPE_SINGULAR[locale]?.[value] ?? entityTypeLabel(value, locale);
+}
+
+// ── reference_type_ss value labels ─────────────────────────────────────
+// The nine publication types the indexer writes in French
+// (IwacInstance::REFERENCE_CLASS_LABELS). Only the display is translated:
+// the value filtered on, and so the shared link, is the same on both sites.
+
+const REFERENCE_TYPE_LABELS: Partial<Record<Locale, Record<string, string>>> = {
+  en: {
+    'Article de revue': 'Journal article',
+    Chapitre: 'Chapter',
+    Thèse: 'Thesis',
+    Livre: 'Book',
+    Rapport: 'Report',
+    'Compte rendu': 'Review',
+    Communication: 'Conference paper',
+    'Ouvrage collectif': 'Edited volume',
+    'Article de blog': 'Blog post',
+  },
+};
+
+export function referenceTypeLabel(value: string, locale: Locale): string {
+  return REFERENCE_TYPE_LABELS[locale]?.[value] ?? value;
+}
+
 // ── Country value labels ───────────────────────────────────────────────
 // The country_ss data values are mostly already correct in both locales
 // (Burkina Faso, Côte d'Ivoire, Niger, Togo). Only Bénin / Nigéria need a
@@ -851,6 +927,9 @@ export function facetValueLabel(field: string, value: string, locale: Locale): s
   if (field === 'language_ss') {
     return languageLabel(value, locale);
   }
+  if (field === 'reference_type_ss') {
+    return referenceTypeLabel(value, locale);
+  }
   if (field === 'media_kind_s') {
     return mediaKindLabel(value, locale);
   }
@@ -899,32 +978,15 @@ export function sortOptions(
 }
 
 /**
- * Every sort value ANY surface offers, across both card vocabularies.
- *
- * Derived from sortOptions() rather than listed, so a new sort order stays a
- * one-line change there — a hand-maintained twin is the thing that drifts. The
- * values are locale-independent (only the labels are translated), so reading
- * one locale is enough.
- *
- * This is the allowlist `?sort=` is validated against on decode: the param
- * goes straight into a Typesense `sort_by`, where an unknown field is a 422
- * that error-states the whole surface. Every other URL param was already
- * clamped or allowlisted (see urlState.ts); sort was the one hole.
+ * Does this surface offer `value`? The allowlist `?sort=` is held to: the param
+ * goes straight into a Typesense `sort_by`, where a field the collection does
+ * not have fails the whole search. Per surface, because each vocabulary's
+ * fields exist only in its own collection (`frequency` on content is as
+ * unknown as a typo). Derived from sortOptions(), so a new sort order stays a
+ * one-line change there.
  */
-export const SORT_VALUES: ReadonlySet<string> = /* @__PURE__ */ collectSortValues();
-
-/**
- * Built through a PURE-annotated call so a bundle that never reads
- * SORT_VALUES can drop it. Written inline, the top-level `new Set([...
- * sortOptions()])` was a call the bundler had to assume had side effects, so
- * the site-wide header typeahead — which sorts nothing — carried
- * sortOptions(), translate() and the whole STRINGS table on every page.
- */
-function collectSortValues(): ReadonlySet<string> {
-  return new Set([
-    ...sortOptions('fr', 'content').map((o) => o.value),
-    ...sortOptions('fr', 'entity').map((o) => o.value),
-  ]);
+export function isSortValue(value: string, card: CardKind = 'content'): boolean {
+  return sortOptions('fr', card).some((o) => o.value === value);
 }
 
 /**

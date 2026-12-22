@@ -31,8 +31,7 @@
    *
    *   FILTERS                     Clear all
    *   ──────────────────────────────────────
-   *   Active
-   *     [Burkina Faso ✕] [Niger ✕] [Sidwaya ✕]
+   *   [Burkina Faso ✕] [Niger ✕]            (the phone's drawer only)
    *   ──────────────────────────────────────
    *   Year
    *     1989 ── 2010
@@ -53,7 +52,9 @@
    *     are active yet.
    *
    * Order of facet groups = bootstrap.prominent_facets order, so the
-   * block admin owns the order and we render whatever they picked.
+   * block admin owns the order and we render whatever they picked. A facet
+   * with no value in the current results and nothing selected is left out: a
+   * search that found nothing used to leave a column of "No values".
    */
 
   interface Props {
@@ -78,6 +79,12 @@
      * group falls back to filtering its loaded values client-side only.
      */
     onFacetSearch?: (field: string, text: string) => Promise<IwacFacetCount[]>;
+    /**
+     * List the active filters at the top: in the drawer, which covers the
+     * result summary, and after an error, when there is none. Beside the
+     * summary, the same chips stood on screen twice.
+     */
+    showActive?: boolean;
   }
 
   const {
@@ -91,6 +98,7 @@
     onClearAll,
     onYearRangeChange,
     onFacetSearch,
+    showActive = false,
   }: Props = $props();
 
   const { locale, t } = useI18n();
@@ -111,8 +119,11 @@
   // one parent group so they open and close together; everything else
   // renders as a flat list of facet groups. Order within each bucket is
   // preserved from the prominent_facets list the server sent.
-  const regularFacets = $derived(facets.filter((f) => !SENTIMENT_FIELDS.has(f.field_name)));
-  const sentimentFacets = $derived(facets.filter((f) => SENTIMENT_FIELDS.has(f.field_name)));
+  const usableFacets = $derived(
+    facets.filter((f) => f.counts.length > 0 || (selected[f.field_name]?.length ?? 0) > 0),
+  );
+  const regularFacets = $derived(usableFacets.filter((f) => !SENTIMENT_FIELDS.has(f.field_name)));
+  const sentimentFacets = $derived(usableFacets.filter((f) => SENTIMENT_FIELDS.has(f.field_name)));
   let sentimentOpen = $state(false);
   const sentimentBodyId = nextSentimentBodyId();
   const sentimentActiveCount = $derived(
@@ -166,7 +177,7 @@
     {/if}
   </header>
 
-  {#if hasActive}
+  {#if showActive && hasActive}
     <!-- Not a named region: the summary strip is the page's one "Active
          filters" region; here the list names itself. -->
     <div class="iwac-facets__section iwac-facets__section--active">
@@ -335,7 +346,7 @@
    * Sentiment parent group — wraps the polarity / centrality /
    * subjectivity sub-facets so they collapse together. Heading mirrors
    * the FacetGroup eyebrow, so it resets the border, padding and background
-   * the theme's base <button> is quiet (outlined, ink, no shadow or lift — IWAC-theme 2.10+).
+   * of the theme's base <button>, which is otherwise quiet (IWAC-theme 2.10+).
    */
   .iwac-facets__group {
     padding-block: var(--space-4, 1rem);

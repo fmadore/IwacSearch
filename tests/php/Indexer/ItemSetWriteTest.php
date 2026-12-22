@@ -10,9 +10,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Which item set writes journal the set's members (#133). Members index only
- * their sets' IDs, so only removing a set changes their documents; an update
- * of the press set used to queue the whole press corpus.
+ * Which item set writes journal the set's members whatever they say (#133).
+ * Members index only their public sets' IDs, so removing a set changes their
+ * documents and an ordinary update does not; an update of the press set used
+ * to queue the whole press corpus. The update that makes a set public or
+ * private needs the catalog to tell, so the integration suite covers it.
  */
 #[CoversClass(ItemEventListener::class)]
 final class ItemSetWriteTest extends TestCase

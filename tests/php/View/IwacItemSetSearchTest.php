@@ -76,7 +76,7 @@ final class IwacItemSetSearchTest extends TestCase
                 return $this->response;
             }
         };
-        $helper = new IwacItemSetSearch(new InitialResponseRenderer(clientFactory: static fn(): TypesenseClient => $client));
+        $helper = new IwacItemSetSearch(new InitialResponseRenderer(clientFactory: static fn(): TypesenseClient => $client, hiddenIds: null));
         $helper->setView($this->view($coreCount, $site, $identity));
         return $helper(new class {
             public function id(): int
@@ -308,6 +308,7 @@ final class IwacItemSetSearchTest extends TestCase
     {
         $asked = false;
         $helper = new IwacItemSetSearch(new InitialResponseRenderer(
+            hiddenIds: null,
             clientFactory: static function () use (&$asked): TypesenseClient {
                 $asked = true;
                 throw new LogicException('Typesense must not be asked');

@@ -76,9 +76,12 @@
     if (busy) return;
     busy = true;
     error = null;
+    // Read before the wait: the reader may type a new query while the pages
+    // load, and the file would then name a search it does not hold.
+    const exported = query.trim();
     try {
       const { docs, found: total } = await fetchDocs();
-      const meta: ExportMeta = { query: query.trim(), found: total };
+      const meta: ExportMeta = { query: exported, found: total };
       const spec = EXPORT_FORMATS.find((f) => f.format === format)!;
       download(exportFilename(spec.extension), spec.mime, serialize(format, docs, meta, locale));
       open = false;
@@ -90,9 +93,10 @@
     } finally {
       busy = false;
     }
-    // The format button went with the menu (and the trigger was disabled
-    // while busy): hand focus back to the trigger once it is enabled again.
-    if (!open) void refocus(trigger);
+    // The format button went with the menu, or was disabled while busy (a
+    // disabled button drops focus, so a failed export lost it too): hand it
+    // back to the trigger once that is enabled again.
+    void refocus(trigger);
   }
 </script>
 

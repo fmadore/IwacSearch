@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  SORT_VALUES,
-  createI18n,
   facetValueLabel,
+  isFacetField,
+  isSortValue,
+  createI18n,
   formatNumber,
   pluralKey,
   sortOptions,
@@ -43,14 +45,57 @@ describe('translateSuggest / translate', () => {
   });
 });
 
-describe('SORT_VALUES', () => {
-  it('is every value any surface offers (it is the ?sort= allowlist)', () => {
-    const offered = [...sortOptions('fr', 'content'), ...sortOptions('fr', 'entity')].map(
-      (o) => o.value,
-    );
-    expect([...SORT_VALUES].sort()).toEqual([...new Set(offered)].sort());
-    expect(SORT_VALUES.has('_text_match:desc')).toBe(true);
-    expect(SORT_VALUES.has('title:desc')).toBe(false);
+describe('isSortValue', () => {
+  it('is what the surface offers, and nothing the other one does', () => {
+    for (const o of sortOptions('fr', 'content')) expect(isSortValue(o.value)).toBe(true);
+    for (const o of sortOptions('fr', 'entity')) expect(isSortValue(o.value, 'entity')).toBe(true);
+    expect(isSortValue('frequency:desc')).toBe(false);
+    expect(isSortValue('_text_match:desc', 'entity')).toBe(false);
+    expect(isSortValue('title:desc', 'entity')).toBe(false);
+  });
+});
+
+/** The allowlist for `f.<field>=`, held to the schemas that decide what a filter may name. */
+describe('isFacetField', () => {
+  const facetsOf = (file: string): string[] =>
+    [
+      ...readFileSync(`data/${file}`, 'utf8').matchAll(/^\s*- \{ name: (\w+),[^}]*\bfacet: true/gm),
+    ].map((m) => String(m[1]));
+
+  it('accepts every facet of the surface’s own collection', () => {
+    const content = facetsOf('schema.yaml');
+    const entity = facetsOf('schema-index.yaml');
+    expect(content.length).toBeGreaterThan(30);
+    expect(content.filter((f) => !isFacetField(f))).toEqual([]);
+    expect(entity.length).toBeGreaterThan(2);
+    expect(entity.filter((f) => !isFacetField(f, 'entity'))).toEqual([]);
+    // …and none the other collection alone has.
+    expect(entity.filter((f) => !content.includes(f) && isFacetField(f))).toEqual([]);
+    expect(content.filter((f) => !entity.includes(f) && isFacetField(f, 'entity'))).toEqual([]);
+  });
+
+  it('refuses a text field, a retired facet and an inherited name', () => {
+    for (const f of ['toc_txt', 'gemini_polarite_ss', 'constructor', 'is_public'])
+      expect(isFacetField(f)).toBe(false);
+  });
+});
+
+describe('value labels', () => {
+  it('names a reference type in English, and leaves French as stored', () => {
+    expect(facetValueLabel('reference_type_ss', 'Article de revue', 'en')).toBe('Journal article');
+    expect(facetValueLabel('reference_type_ss', 'Article de revue', 'fr')).toBe('Article de revue');
+  });
+
+  it('has an English name for every type the indexer writes', () => {
+    const php = readFileSync('src/IwacInstance.php', 'utf8');
+    const table = /REFERENCE_CLASS_LABELS = \[([\s\S]*?)\];/.exec(php)?.[1] ?? '';
+    const types = [...table.matchAll(/=> '([^']+)'/g)].map((m) => String(m[1]));
+    expect(types).toHaveLength(9);
+    expect(types.filter((v) => facetValueLabel('reference_type_ss', v, 'en') === v)).toEqual([]);
+  });
+
+  it('inserts a value literally, whatever the query holds', () => {
+    expect(translateSuggest('en', 'search_for', { q: "$& $' 5$" })).toBe("Search for “$& $' 5$”");
   });
 });
 

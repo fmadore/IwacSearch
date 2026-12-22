@@ -98,7 +98,8 @@
   /*
    * Removable scope token. Outlined in primary like the summary chips, but the
    * offending value is the headline here, so it carries a touch more weight.
-   * Its own border and colour sit over the theme's base <button> is quiet (outlined, ink, no shadow or lift — IWAC-theme 2.10+).
+   * The theme's base <button> is quiet (IWAC-theme 2.10+), so only border and
+   * colour are set.
    */
   .iwac-empty__sep {
     color: var(--primary, #18298d);

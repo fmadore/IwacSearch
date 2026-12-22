@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace IwacSearch\Job;
 
+use Doctrine\DBAL\Connection;
 use IwacSearch\Indexer\CollectionRetention;
-use IwacSearch\Log\LoggerResolver;
-use Omeka\Job\AbstractJob;
-use Typesense\Client;
+use Psr\Log\LoggerInterface;
+use Typesense\Client as TypesenseClient;
 
 /** The maintenance page's cleanup button (see CollectionRetention). */
-final class PruneCollections extends AbstractJob
+final class PruneCollections extends AbstractTypesenseJob
 {
-    public function perform(): void
+    protected function label(): string
     {
-        $services = $this->getServiceLocator();
-        $logger = LoggerResolver::fromContainer($services);
-        $removed = (new CollectionRetention($services->get('Omeka\Connection'), $services->get(Client::class), $logger))->prune();
-        $logger->info('IwacSearch: removed old index generations', ['collections' => $removed]);
+        return 'index generation cleanup';
+    }
+
+    protected function operate(
+        TypesenseClient $typesense,
+        string $moduleRoot,
+        LoggerInterface $logger
+    ): array {
+        /** @var Connection $connection */
+        $connection = $this->getServiceLocator()->get('Omeka\Connection');
+
+        return ['collections' => (new CollectionRetention($connection, $typesense, $logger))->prune()];
     }
 }

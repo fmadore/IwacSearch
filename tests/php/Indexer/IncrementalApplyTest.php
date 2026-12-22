@@ -173,6 +173,49 @@ final class IncrementalApplyTest extends TestCase
         $this->indexer()->applySnapshot(self::badAndGoodArticles());
     }
 
+    /** @return array{id:int, content:array<string,mixed>, entity:null} */
+    private static function unencodableArticle(int $id): array
+    {
+        return ['id' => $id, 'content' => ['id' => (string) $id, 'type_s' => 'article', 'is_public' => true, 'doi' => "10.1000/caf\xE9"], 'entity' => null];
+    }
+
+    public function testARecordThatCannotBeJsonDoesNotHoldTheJournal(): void
+    {
+        // Alone in its batch nothing is accepted either, but nothing was
+        // refused by the server: throwing would block the drain for good.
+        $this->server->collections['content'][] = ['id' => '5', 'type_s' => 'article', 'title_txt' => 'stale'];
+
+        $outcome = $this->indexer()->applySnapshot([self::unencodableArticle(5)], tolerateRejected: true);
+
+        self::assertSame([], $this->server->collections['content']);
+        self::assertSame([5], $outcome['rejected']);
+        self::assertSame([5 => null], $outcome['content']);
+    }
+
+    public function testAnOutageIsStillSeenBesideARecordThatCannotBeJson(): void
+    {
+        $this->server->collections['content'][] = ['id' => '5', 'type_s' => 'article', 'title_txt' => 'live'];
+        $this->server->collections['content'][] = ['id' => '6', 'type_s' => 'article', 'title_txt' => 'live'];
+        $this->server->importDecision = static fn(array $doc): bool => false;
+        $good = ['id' => 6, 'content' => ['id' => '6', 'type_s' => 'article', 'is_public' => true], 'entity' => null];
+
+        try {
+            $this->indexer()->applySnapshot([self::unencodableArticle(5), $good], tolerateRejected: true);
+            self::fail('A server that accepts nothing must throw.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('content (1)', $e->getMessage());
+        }
+
+        self::assertSame(['5', '6'], array_column($this->server->collections['content'], 'id'));
+    }
+
+    public function testTheRebuildNamesTheRecordItRefuses(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('rejected 1 document (5)');
+        $this->indexer()->applySnapshot([self::unencodableArticle(5)]);
+    }
+
     public function testABatchWithNothingAcceptedIsAServerFailureNotARejection(): void
     {
         // The embedding model not loaded rejects every document: removing
@@ -271,5 +314,9 @@ final class IncrementalApplyTest extends TestCase
         self::assertCount(1, $this->server->searches);
         self::assertSame(0, $this->server->searches[0]['per_page']);
         self::assertFalse($this->server->searches[0]['enable_analytics']);
+        self::assertArrayNotHasKey('filter_by', $this->server->searches[0], 'verification counts every document');
+
+        $this->ops()->facetCounts('content', 'type_s', filterBy: CollectionOps::PUBLIC_ONLY);
+        self::assertSame('is_public:=true', $this->server->searches[1]['filter_by']);
     }
 }

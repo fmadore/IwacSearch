@@ -71,6 +71,8 @@ export interface SearchOutcomeDetail {
 export interface SearchResultsOptions {
   /** Full-mode surfaces draw the year histogram; compact ones never ask for it. */
   withHistogram: boolean;
+  /** Look up spelling suggestions for a query that found nothing. Only a full surface shows them. */
+  didYouMean?: boolean;
   /** Always requested, whatever is selected (see facetUnion). */
   prominentFacets: readonly string[];
   /** Reported on the outcome event. */
@@ -261,7 +263,7 @@ export function createSearchResults(
             // Only fruitful queries enter the recent-searches history, so
             // typo dead-ends don't pollute the dropdown.
             onFruitfulQuery(q);
-          } else if (r.found === 0 && q.trim().length >= 3) {
+          } else if (opts.didYouMean !== false && r.found === 0 && q.trim().length >= 3) {
             // Only an empty list shows "did you mean" (App.svelte): a
             // semantic-only dead end after the opt-in lists related
             // documents, so a lookup there would never be seen.

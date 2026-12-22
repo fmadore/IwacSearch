@@ -21,7 +21,6 @@ use Throwable;
  *   - OmekaSourceReader → DBAL item streaming + value loading
  *   - EntityAuthority   → entity lookup (built from MySQL, shared with mappers)
  *   - MapperRegistry    → item → doc per subset
- *   - EntityOccurrences → accumulate per-entity metrics for the entity pass
  *   - StopwordsSync     → ensure fr_default stopword set exists
  *   - CurationSync      → ensure iwac_diversity curation set exists
  *   - SynonymsSync      → ensure iwac_synonyms synonym set exists
@@ -30,23 +29,23 @@ use Throwable;
  *   1. Sync stopwords + the curation and synonym sets (idempotent)
  *   2. Build the EntityAuthority cache from the Omeka entity classes
  *   3. Create the new versioned collection (e.g. iwac_v8_<UTC>_<random>)
- *   4. Stream → map → import each content subset; record entity occurrences
- *   5. Only when run(true): swap the iwac_current alias to the new
- *      collection. ReindexOrchestrator calls run(false) and promotes after
- *      its own replay and count reconciliation.
+ *   4. Stream → map → import each content subset
+ *
+ * It never promotes. ReindexOrchestrator swaps the alias after its own
+ * replay, count reconciliation and shrink guard; a build this class returns
+ * has passed none of them.
  *
  * Previous generations are never dropped here; CollectionRetention is the
  * only cross-generation cleanup path.
  *
- * is_public comes straight from resource.is_public (read by the source
- * reader) — there is no ACL overlay step any more, because the database IS
- * the source of truth for visibility.
+ * Only public items are read (resource.is_public, in the source reader) —
+ * there is no ACL overlay step any more, because the database IS the source
+ * of truth for visibility.
  *
  * Safety property unchanged: a failed reindex never affects live search. The
- * alias still points at the previous good collection until promotion; the
- * half-built collection is dropped when an import step throws, any rejected
- * document refuses promotion, and the swap itself is guarded —
- * CollectionOps::promote() refuses an empty or failed import.
+ * alias still points at the previous good collection until promotion, the
+ * half-built collection is dropped when an import step throws, and any
+ * rejected document fails the build.
  */
 final class Reindexer
 {
@@ -54,9 +53,7 @@ final class Reindexer
 
     public function __construct(
         // Shared import/alias/drop plumbing (also used by IndexReindexer).
-        // INJECTED, not constructed here: promote()'s health guard is the
-        // code that protects live search, and it can only be unit-tested
-        // against a stubbed client if the collaborator comes from outside.
+        // Injected, so its guards can be tested against a stubbed client.
         private readonly CollectionOps $ops,
         private readonly SchemaLoader $schemaLoader,
         private readonly OmekaSourceReader $reader,
@@ -65,11 +62,6 @@ final class Reindexer
         // mapper in the registry (which hold the same reference) and by the
         // IndexReindexer that runs next.
         private readonly EntityAuthority $authority,
-        // Filled during the content pass for a caller that consumes it; null
-        // when nothing does. The rebuild passes null: its pass 2 re-maps every
-        // record into a fresh accumulator, and filling one here for the whole
-        // corpus only to throw it away cost memory and time.
-        private readonly ?EntityOccurrences $occurrences,
         private readonly StopwordsSync $stopwordsSync,
         private readonly CurationSync $curationSync,
         private readonly SynonymsSync $synonymsSync,
@@ -89,7 +81,7 @@ final class Reindexer
      *     duration_seconds: float
      * }
      */
-    public function run(bool $promote = true): array
+    public function run(): array
     {
         $start = microtime(true);
 
@@ -117,13 +109,15 @@ final class Reindexer
         $totalIndexed = 0;
         $totalErrors  = 0;
         $perSubset    = [];
+        $rejected     = [];
 
         try {
             foreach ($this->mappers->subsets() as $subset) {
-                [$indexed, $errors] = $this->indexSubset($newName, $subset);
+                [$indexed, $errors, $ids] = $this->indexSubset($newName, $subset);
                 $perSubset[$subset] = ['indexed' => $indexed, 'errors' => $errors];
                 $totalIndexed += $indexed;
                 $totalErrors  += $errors;
+                array_push($rejected, ...$ids);
             }
         } catch (Throwable $e) {
             // A stop request is an outcome, not a failure: notice, not error.
@@ -137,13 +131,12 @@ final class Reindexer
 
         // Every rejection blocks promotion, and a build that can never be
         // promoted is dropped rather than left resident in Typesense memory.
-        // Orchestration may defer the swap for replay.
         if ($totalErrors > 0) {
             $this->ops->safelyDropCollection($newName);
-            throw new VerificationException('Reindex import rejected documents; refusing promotion.');
-        }
-        if ($promote) {
-            $this->ops->promote($alias, $newName, $totalIndexed, $totalErrors);
+            throw new VerificationException(sprintf(
+                'Reindex import rejected %s; refusing promotion.',
+                CollectionOps::nameRejected($totalErrors, $rejected)
+            ));
         }
 
         return [
@@ -163,22 +156,21 @@ final class Reindexer
     /**
      * Index one content subset (one or more Omeka resource classes).
      *
-     * @return array{0: int, 1: int} [indexed, errors]
+     * @return array{0: int, 1: int, 2: list<string>} [indexed, errors, ids of the rejected documents]
      */
     private function indexSubset(string $collection, string $subset): array
     {
         $mapper = $this->mappers->get($subset);
         $this->logger->info('Indexing subset', ['subset' => $subset, 'classes' => $mapper->classIds()]);
 
-        [$indexed, $errors] = $this->ops->importAll($collection, $this->mapSubset($mapper), self::BATCH_SIZE);
+        [$indexed, $errors, $rejected] = $this->ops->importAll($collection, $this->mapSubset($mapper), self::BATCH_SIZE);
 
         $this->logger->info('Subset indexed', ['subset' => $subset, 'indexed' => $indexed, 'errors' => $errors]);
-        return [$indexed, $errors];
+        return [$indexed, $errors, $rejected];
     }
 
     /**
-     * Stream one subset's rows through its mapper, feeding the entity
-     * occurrence pass along the way (cheap, in-memory).
+     * Stream one subset's rows through its mapper.
      *
      * @return \Generator<array<string,mixed>>
      */
@@ -189,7 +181,6 @@ final class Reindexer
             if ($doc === null) {
                 continue;
             }
-            $this->occurrences?->record($doc);
             yield $doc;
         }
     }

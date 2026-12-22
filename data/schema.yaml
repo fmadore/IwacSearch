@@ -388,8 +388,8 @@ fields:
 
   # ── ACL ───────────────────────────────────────────────────────────────
   # Sourced from Omeka, NOT HF. Public scoped keys carry filter_by:is_public:=true
-  # as a hard filter. Even if the indexer briefly lags an Omeka ACL change,
-  # the public key cannot return private docs.
+  # as a hard filter. Private items are not indexed at all (OmekaSourceReader),
+  # so this is always true: a second barrier, kept in case one ever is.
   - { name: is_public,    type: bool, facet: false }
   - { name: item_set_ids, type: "int32[]", facet: false, optional: true }
 

@@ -94,15 +94,6 @@ final class ChangeJournal
         )));
     }
 
-    /** @return list<array{id:int, item_id:int}> */
-    public function pending(int $limit = 200): array
-    {
-        $rows = $this->connection->executeQuery(
-            'SELECT id, item_id FROM iwac_search_change WHERE processed = 0 ORDER BY id LIMIT ' . max(1, min(200, $limit))
-        )->fetchAllAssociative();
-        return array_values(array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'item_id' => (int) $row['item_id']], $rows));
-    }
-
     /**
      * The next drain batch: up to $limit DISTINCT pending items, oldest change
      * first, and `through`, the newest journal row among them.

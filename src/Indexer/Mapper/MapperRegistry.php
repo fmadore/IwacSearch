@@ -23,7 +23,7 @@ final class MapperRegistry
 {
     /**
      * The canonical content-mapper set, shared by the bulk pipeline
-     * (ReindexOrchestrator) and the incremental one (IncrementalIndexerFactory).
+     * (ReindexOrchestrator) and the incremental one (IncrementalIndexer::create()).
      * ONE registration point — a mapper added here is guaranteed to behave
      * identically in both; the two wiring sites used to hand-copy this list
      * and could silently drift.

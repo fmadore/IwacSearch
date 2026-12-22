@@ -12,10 +12,11 @@ use Throwable;
 use Typesense\Client as TypesenseClient;
 
 /**
- * Shared skeleton for every IwacSearch background job.
+ * Shared skeleton for the background jobs the maintenance page starts.
+ * (DrainChanges is not one: it is a worker with a lease, see there.)
  *
- * All four jobs (bulk reindex, stopwords sync, synonyms sync, analytics
- * provisioning) did the same six things around one line of real work:
+ * The jobs (bulk reindex, stopwords sync, synonyms sync, analytics
+ * provisioning, index generation cleanup) did the same six things around one line of real work:
  * resolve the logger, resolve the Typesense client, compute the module root,
  * log a "starting" line carrying the job id, run the operation inside a
  * try/catch that logs and rethrows (so AbstractJob marks the job ERROR), and

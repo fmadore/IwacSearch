@@ -135,11 +135,12 @@ final class IncrementalIndexer
      * metadata, then content — whose import may run embedding inference.
      *
      * With $tolerateRejected (the live drain), a document Typesense rejects —
-     * a schema violation in the source data — is removed from its collection
+     * a schema violation in the source data — or that cannot be written as
+     * JSON at all is removed from its collection
      * (fail closed: its old copy may show metadata that has since changed,
      * a withdrawal included) and reported, instead of failing the batch. One
      * bad record then no longer holds every later change in the journal
-     * behind it. When a collection accepted none of the documents sent to it,
+     * behind it. When a collection accepted none of the documents SENT to it,
      * the failure is treated as server-side (the embedding model not loaded, a
      * schema out of step) and still throws before anything is removed from
      * either collection, so an outage never empties the index — even when the
@@ -203,18 +204,20 @@ final class IncrementalIndexer
         $this->ops->deleteDocuments($this->collectionAlias, $contentDeletes);
 
         // Authority visibility/metadata is applied before potentially expensive content embeddings.
-        $accepted = $rejected = [];
+        $accepted = $rejected = $unsendable = [];
         if ($this->indexAlias !== null) {
-            [$accepted[$this->indexAlias], $rejected[$this->indexAlias]] = $this->import($this->indexAlias, $entityDocs, $tolerateRejected);
+            [$accepted[$this->indexAlias], $rejected[$this->indexAlias], $unsendable[$this->indexAlias]] = $this->import($this->indexAlias, $entityDocs, $tolerateRejected);
         }
-        [$accepted[$this->collectionAlias], $rejected[$this->collectionAlias]] = $this->import($this->collectionAlias, $docs, $tolerateRejected);
+        [$accepted[$this->collectionAlias], $rejected[$this->collectionAlias], $unsendable[$this->collectionAlias]] = $this->import($this->collectionAlias, $docs, $tolerateRejected);
 
         // Judged per collection, before any delete: an entity accepted beside
         // a content batch the embedding model refused wholesale must not let
-        // that refusal empty the content collection (#131).
+        // that refusal empty the content collection (#131). A document that
+        // never left this process says nothing about the server.
         foreach ($rejected as $collection => $ids) {
-            if ($ids !== [] && $accepted[$collection] === 0) {
-                throw new RuntimeException(sprintf('Typesense rejected every document sent to %s (%d); not removing them.', $collection, count($ids)));
+            $refused = count($ids) - count($unsendable[$collection]);
+            if ($refused > 0 && $accepted[$collection] === 0) {
+                throw new RuntimeException(sprintf('Typesense rejected every document sent to %s (%d); not removing them.', $collection, $refused));
             }
         }
 
@@ -230,7 +233,7 @@ final class IncrementalIndexer
                 $outcome['entity'][(int) $id] = false;
             }
             $outcome['rejected'] = array_values(array_unique(array_map('intval', $rejectedIds)));
-            $this->logger->warning('Typesense rejected documents; they are removed from search until the items are fixed and saved again', [
+            $this->logger->warning('Documents could not be indexed; they are removed from search until the items are fixed and saved again', [
                 'ids' => $outcome['rejected'],
             ]);
         }
@@ -240,17 +243,18 @@ final class IncrementalIndexer
 
     /**
      * @param  list<array<string,mixed>> $docs
-     * @return array{0: int, 1: list<string>} [accepted, IDs rejected (only when tolerated)]
+     * @return array{0: int, 1: list<string>, 2: list<string>} [accepted, IDs
+     *   rejected (only when tolerated), those of them that were never sent]
      */
     private function import(string $collection, array $docs, bool $tolerateRejected): array
     {
-        [$ok, $failed, $rejectedIds] = $this->ops->flushBatch($collection, $docs);
+        [$ok, $failed, $rejectedIds, $unsendable] = $this->ops->flushBatch($collection, $docs);
         if ($failed === 0 && $ok === count($docs)) {
-            return [$ok, []];
+            return [$ok, [], []];
         }
         if (!$tolerateRejected || $ok + count($rejectedIds) !== count($docs)) {
-            throw new RuntimeException(sprintf('Incomplete import into %s: %d accepted, %d failed.', $collection, $ok, $failed));
+            throw new RuntimeException(sprintf('Incomplete import into %s: %d accepted, rejected %s.', $collection, $ok, CollectionOps::nameRejected($failed, $rejectedIds)));
         }
-        return [$ok, $rejectedIds];
+        return [$ok, $rejectedIds, $unsendable];
     }
 }

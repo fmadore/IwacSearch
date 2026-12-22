@@ -14,12 +14,16 @@ use IwacSearch\Job\BulkReindex;
 use IwacSearch\Job\ProvisionAnalytics;
 use IwacSearch\Job\SyncStopwords;
 use IwacSearch\Job\SyncSynonyms;
+use IwacSearch\Util\ExceptionMessage;
 use Laminas\Http\Response;
 use Laminas\Mvc\Controller\AbstractActionController;
 use Laminas\View\Model\ViewModel;
 use Omeka\Stdlib\Message;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Throwable;
 use Typesense\Client as TypesenseClient;
+use Typesense\Exceptions\ObjectNotFound;
 use Typesense\Exceptions\TypesenseClientError;
 
 /**
@@ -85,17 +89,8 @@ class MaintenanceController extends AbstractActionController
         private readonly ?\IwacSearch\Indexer\GenerationLedger $ledger = null,
         // Read for the drain worker's status line; null hides it.
         private readonly ?\IwacSearch\Indexer\WorkerLease $lease = null,
+        private readonly LoggerInterface $logger = new NullLogger(),
     ) {
-    }
-
-    /** Resolve the lazy client; null if unconfigured/unreachable. */
-    private function client(): ?TypesenseClient
-    {
-        try {
-            return $this->clientFactory !== null ? ($this->clientFactory)() : null;
-        } catch (Throwable) {
-            return null;
-        }
     }
 
     /**
@@ -150,17 +145,30 @@ class MaintenanceController extends AbstractActionController
      * renders every panel as unreachable, with that error, after one wait
      * instead of six.
      *
+     * A client that cannot be built (no admin secret) is reported the same
+     * way, with its cause. A call Typesense REFUSES (a wrong admin key, an
+     * internal error) is neither down nor empty: the row says so, because
+     * reading it as "0 documents" sent operators to a full reindex the same
+     * key could not have run.
+     *
      * @return array{
      *   statuses: list<array{alias: string, label: string, reachable: bool, documents: ?int, error: ?string}>,
-     *   generations: array{available: bool, generations: list<array{name: string, documents: int, created: ?int, serves: list<string>, ledger: ?string}>, memory: ?array{active: ?int, used: ?int, total: ?int}},
+     *   generations: array{available: bool, error: ?string, generations: list<array{name: string, documents: int, created: ?int, serves: list<string>, ledger: ?string}>, memory: ?array{active: ?int, used: ?int, total: ?int}},
      *   analytics: array{available: bool, reason: ?string, popular: list<array{q: string, count: int}>, nohits: list<array{q: string, count: int}>}
      * }
      */
     private function collectServerState(): array
     {
-        $client = $this->client();
+        $client = null;
         $listing = null;
         $down = null;
+        $refused = null;
+        try {
+            $client = $this->clientFactory !== null ? ($this->clientFactory)() : null;
+        } catch (Throwable $e) {
+            $this->logger->error('IwacSearch maintenance: no Typesense client', ['error' => ExceptionMessage::chain($e)]);
+            $down = self::rootCause($e);
+        }
         if ($client !== null) {
             try {
                 $listing = [
@@ -169,9 +177,11 @@ class MaintenanceController extends AbstractActionController
                 ];
             } catch (Throwable $e) {
                 $down = self::unanswered($e);
+                $refused = $down === null ? $e : null;
             }
         }
         $generations = $this->collectGenerations($client, $listing, $down);
+        $generations['error'] ??= ($down ?? $refused)?->getMessage();
         $statuses = $this->collectStatuses($client, $listing, $down);
         return [
             'statuses'    => $statuses,
@@ -187,6 +197,15 @@ class MaintenanceController extends AbstractActionController
     private static function unanswered(Throwable $e): ?Throwable
     {
         return $e instanceof TypesenseClientError ? null : $e;
+    }
+
+    /** What an operator can act on, below Laminas's ServiceNotCreatedException wrapper. */
+    private static function rootCause(Throwable $e): Throwable
+    {
+        while (($previous = $e->getPrevious()) !== null) {
+            $e = $previous;
+        }
+        return $e;
     }
 
     /**
@@ -206,11 +225,11 @@ class MaintenanceController extends AbstractActionController
     private function collectAnalytics(?TypesenseClient $client, ?Throwable $down): array
     {
         $out = ['available' => false, 'reason' => null, 'popular' => [], 'nohits' => []];
-        if ($client === null) {
-            return $out;
-        }
         if ($down !== null) {
             $out['reason'] = $down->getMessage();
+            return $out;
+        }
+        if ($client === null) {
             return $out;
         }
 
@@ -218,13 +237,13 @@ class MaintenanceController extends AbstractActionController
             $out['popular']   = $this->topQueries($client, AnalyticsSync::POPULAR_COLLECTION);
             $out['nohits']    = $this->topQueries($client, AnalyticsSync::NOHITS_COLLECTION);
             $out['available'] = true;
+        } catch (ObjectNotFound) {
+            // No destination collection = analytics never provisioned (or
+            // server flags absent). The reason stays null in that common case,
+            // so the view shows setup guidance instead of an error.
+            return $out;
         } catch (Throwable $e) {
-            // Missing destination collection = analytics never provisioned
-            // (or server flags absent). Keep reason null in that common
-            // case so the view shows setup guidance instead of an error.
-            $msg = $e->getMessage();
-            $isAbsent = stripos($msg, 'not found') !== false || str_contains($msg, '404');
-            $out['reason'] = $isAbsent ? null : $msg;
+            $out['reason'] = $e->getMessage();
         }
         return $out;
     }
@@ -253,13 +272,13 @@ class MaintenanceController extends AbstractActionController
 
     /**
      * One status row per Typesense collection (content + entity index):
-     * whether it's reachable and its live document count. `documents` is null
-     * when Typesense is unreachable, 0 when the server is up but the
-     * collection was never built. Mirrors DRE-Search's maintenance probe.
+     * whether it's reachable and its live document count. `documents` is 0
+     * only when Typesense says the collection does not exist (never built);
+     * it is null, with an `error`, when the server is unreachable or refuses
+     * the request.
      *
      * Read from the listings when they answered; otherwise each alias is
-     * retrieved, with a health probe to tell "server down" from "collection
-     * absent".
+     * retrieved.
      *
      * @param  ?array{aliases: mixed, collections: mixed} $listing null when it did not answer
      * @return list<array{alias: string, label: string, reachable: bool, documents: ?int, error: ?string}>
@@ -294,24 +313,14 @@ class MaintenanceController extends AbstractActionController
                     $info = $client->collections[$target['alias']]->retrieve();
                     $row['reachable'] = true;
                     $row['documents'] = isset($info['num_documents']) ? (int) $info['num_documents'] : null;
+                } catch (ObjectNotFound) {
+                    // A 404 is an answer: the collection was never built.
+                    $row['reachable'] = true;
+                    $row['documents'] = 0;
                 } catch (Throwable $e) {
-                    // The collection may simply not exist yet (never reindexed).
-                    // Probe health to tell "server down" from "collection absent"
-                    // unless the server already gave no answer.
                     $down = self::unanswered($e);
-                    if ($down !== null) {
-                        $row['error'] = $e->getMessage();
-                        $rows[] = $row;
-                        continue;
-                    }
-                    try {
-                        $client->health->retrieve();
-                        $row['reachable'] = true;
-                        $row['documents'] = 0;
-                    } catch (Throwable $inner) {
-                        $down = self::unanswered($inner);
-                        $row['error'] = $inner->getMessage();
-                    }
+                    $row['reachable'] = $down === null;
+                    $row['error'] = $e->getMessage();
                 }
             }
 
@@ -359,13 +368,14 @@ class MaintenanceController extends AbstractActionController
      * @param  ?array{aliases: mixed, collections: mixed} $listing null when it did not answer
      * @return array{
      *   available: bool,
+     *   error: ?string,
      *   generations: list<array{name: string, documents: int, created: ?int, serves: list<string>, ledger: ?string}>,
      *   memory: ?array{active: ?int, used: ?int, total: ?int}
      * }
      */
     private function collectGenerations(?TypesenseClient $client, ?array $listing, ?Throwable &$down): array
     {
-        $out = ['available' => false, 'generations' => [], 'memory' => null];
+        $out = ['available' => false, 'error' => null, 'generations' => [], 'memory' => null];
         if ($client === null || $listing === null) {
             return $out;
         }
@@ -395,7 +405,8 @@ class MaintenanceController extends AbstractActionController
             }
             usort($out['generations'], static fn (array $a, array $b): int => strcmp($b['name'], $a['name']));
             $out['available'] = true;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $out['error'] = $e->getMessage();
             return $out;
         }
         try {

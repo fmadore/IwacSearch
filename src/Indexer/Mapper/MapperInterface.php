@@ -19,8 +19,9 @@ use IwacSearch\Indexer\PropertyValues;
  * Implementations return null for rows to skip (e.g. missing id) rather than
  * throwing — the reindex is bulk and resilient to a few bad rows.
  *
- * is_public is taken from the item (resource.is_public) directly; there is no
- * longer an ACL overlay step.
+ * is_public is taken from the item (resource.is_public) directly. The reader
+ * only yields public items, so it is always true; the field stays because the
+ * public key filters on it, as a second barrier.
  */
 interface MapperInterface
 {
@@ -55,9 +56,10 @@ interface MapperInterface
      *
      * `item_sets` is part of the contract, not incidental: the document /
      * photograph / reference mappers derive `country_ss` from per-country set
-     * membership, and every subset emits `item_set_ids`.
+     * membership, public or not, and every subset emits `item_set_ids` from
+     * `public_item_sets`, the ones a visitor may know about.
      *
-     * @param  array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>} $item
+     * @param  array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>} $item
      * @param  ?string $thumbnailUrl  first thumbnailed-media derivative URL, or null
      * @return array<string,mixed>|null  null = skip this item
      */

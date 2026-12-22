@@ -202,6 +202,23 @@ final class PropertyValues
     }
 
     /**
+     * The web address a term holds, or '': the first http(s) URI value, else
+     * the first http(s) literal. For a link the client puts behind an anchor
+     * (`fabio:hasURL`), where a URI value's label ("Read online") and a value
+     * that is no address at all are both a dead link. Read by its address,
+     * never its label, unlike {@see firstScalar()}.
+     */
+    public function firstWebUrl(string $term): string
+    {
+        foreach ([...$this->uris($term), ...$this->literals($term)] as $candidate) {
+            if (preg_match('~^https?://[^\s/]~i', $candidate) === 1) {
+                return $candidate;
+            }
+        }
+        return '';
+    }
+
+    /**
      * value_resource ids for a term (linked-resource targets only) — the
      * entity-authority lookup key. NOT deduplicated: a repeated link is a
      * repeated occurrence, and the callers that care dedupe themselves.

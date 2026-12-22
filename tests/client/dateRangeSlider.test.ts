@@ -54,8 +54,8 @@ function setup(value: YearRange | null) {
   return { onChange, from, to };
 }
 
-function pointer(el: HTMLElement, type: string, clientX: number): void {
-  el.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true, cancelable: true }));
+function pointer(el: HTMLElement, type: string, clientX: number, button = 0): void {
+  el.dispatchEvent(new MouseEvent(type, { clientX, button, bubbles: true, cancelable: true }));
   flushSync();
 }
 
@@ -108,6 +108,59 @@ describe('DateRangeSlider', () => {
     pointer(to, 'pointerup', 60);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenLastCalledWith({ from: 2011, to: 2090 });
+  });
+
+  it('a press on a thumb, off its centre or trembling, sets no year', () => {
+    const { onChange, from } = setup({ from: 2010 });
+    pointer(from, 'pointerdown', 14); // 4px right of the thumb's centre
+    pointer(from, 'pointermove', 16);
+    pointer(from, 'pointerup', 16);
+    expect(from.getAttribute('aria-valuenow')).toBe('2010');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('drags by the distance moved, keeping where the thumb was grabbed', () => {
+    const { onChange, from } = setup({ from: 2010 });
+    pointer(from, 'pointerdown', 14);
+    pointer(from, 'pointermove', 34);
+    pointer(from, 'pointerup', 34);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ from: 2030 });
+  });
+
+  it('puts the thumb back when the browser takes the gesture for a scroll', () => {
+    const { onChange, from } = setup({ from: 2010 });
+    pointer(from, 'pointerdown', 10);
+    pointer(from, 'pointermove', 40);
+    pointer(from, 'pointercancel', 40);
+    expect(from.getAttribute('aria-valuenow')).toBe('2010');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores the other mouse buttons', () => {
+    const { onChange, from } = setup({ from: 2010 });
+    pointer(from, 'pointerdown', 10, 2);
+    pointer(from, 'pointermove', 40);
+    pointer(from, 'pointerup', 40);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('jumps to a click on the track, not to a finger landing on it', () => {
+    const { onChange } = setup(null);
+    const track = defined(document.querySelector<HTMLElement>('.iwac-daterange__track'), 'track');
+    pointer(track, 'pointerdown', 20);
+    pointer(track, 'pointercancel', 20);
+    expect(onChange).not.toHaveBeenCalled();
+    pointer(track, 'click', 20);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ from: 2020 });
+  });
+
+  it('leaves Alt+arrow to the browser (Back)', async () => {
+    const { onChange, from } = setup({ from: 2010 });
+    const e = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, cancelable: true });
+    from.dispatchEvent(e);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(e.defaultPrevented).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('commits a typed year, clamped to the span, and orders a reversed pair', () => {

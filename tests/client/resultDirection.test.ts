@@ -30,6 +30,24 @@ const doc: IwacDoc = {
   language_ss: ['Arabe'],
 };
 
+describe('an entity card', () => {
+  it('says “Place” for one place, and its country once', () => {
+    render({
+      document: {
+        id: '4',
+        title: 'Niamey',
+        entity_type_s: 'Lieux',
+        is_part_of_ss: ['Niger', 'Capitale'],
+        country_ss: ['Niger'],
+      },
+    });
+    const text = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((el) => el.textContent?.trim());
+    expect(text('.iwac-card__type')).toEqual(['Place']);
+    expect(text('.iwac-card__source .iwac-card__chip')).toEqual(['Capitale', 'Niger']);
+  });
+});
+
 describe('record text direction', () => {
   it('marks the title and abstract dir=auto with their lang', () => {
     render({ document: { ...doc, abstract: 'ملخص المقال' } });

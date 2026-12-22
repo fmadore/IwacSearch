@@ -121,13 +121,11 @@ final class ReindexOrchestrator
             $reader,
             $registry,
             $authority,
-            // Pass 2 counts occurrences itself, after the late changes.
-            null,
             new StopwordsSync($this->typesense, $this->moduleRoot . '/data/stopwords-fr.json', $this->logger),
             new CurationSync($this->typesense, $this->logger),
             new SynonymsSync($this->typesense, $this->moduleRoot . '/data/synonyms-fr.json', $this->logger),
             $this->logger,
-        ))->run(false);
+        ))->run();
         // Pass 1 mapped every record once: name the press titles it could not
         // place. Pass 2 re-maps them, so the resolver forgets on report.
         $countries->reportUnmapped($this->logger);
@@ -158,7 +156,7 @@ final class ReindexOrchestrator
                 }
             }
             $indexer = new IndexReindexer($ops, $indexSchema, $authority, $occurrences, new IndexEntityMapper(), $this->logger);
-            $indexStats = $indexer->run(false);
+            $indexStats = $indexer->run();
             $index = $indexStats['collection'];
             $entityIds = array_fill_keys($indexer->indexedIds(), true);
 
@@ -343,10 +341,12 @@ final class ReindexOrchestrator
     }
 
     /**
-     * What the live generations hold — per content type, and the entity
-     * total — with nothing to compare where an alias does not exist yet.
+     * What the live generations hold that is public — per content type, and
+     * the entity total — with nothing to compare where an alias does not exist yet.
      * A live generation that cannot be faceted by `type_s` (a schema that
-     * predates the field's facet) is compared by its total instead; when
+     * predates the field's facet) is compared by its total instead. Private
+     * documents are not counted: a generation built while they were indexed
+     * would otherwise look larger than its replacement can be. When
      * Typesense cannot answer at all, the rebuild fails here, before the gate.
      *
      * @return array{types: ?array<string, int>, total: int, entities: ?int}
@@ -356,14 +356,14 @@ final class ReindexOrchestrator
         $types = [];
         $total = 0;
         if ($content !== null) {
-            $total = $ops->documentCount($content);
+            $total = $ops->publicDocumentCount($content);
             try {
-                $types = $ops->facetCounts($content, 'type_s');
+                $types = $ops->facetCounts($content, 'type_s', filterBy: CollectionOps::PUBLIC_ONLY);
             } catch (\Typesense\Exceptions\ObjectNotFound | \Typesense\Exceptions\RequestMalformed) {
                 $types = null;
             }
         }
-        return ['types' => $types, 'total' => $total, 'entities' => $index === null ? null : $ops->documentCount($index)];
+        return ['types' => $types, 'total' => $total, 'entities' => $index === null ? null : $ops->publicDocumentCount($index)];
     }
 
     /**

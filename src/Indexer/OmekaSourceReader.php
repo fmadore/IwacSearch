@@ -26,7 +26,8 @@ use Omeka\Entity\Item;
  *   resource(id, title, is_public, resource_type, resource_class_id)
  *   value(resource_id, property_id, value, uri, value_resource_id, lang, is_public)
  *   property(id, vocabulary_id, local_name) · vocabulary(id, prefix)
- *   item_item_set(item_id, item_set_id) · media(item_id, storage_id, …)
+ *   item(id, primary_media_id) · item_item_set(item_id, item_set_id)
+ *   media(item_id, storage_id, …)
  *
  * DBAL VERSION NOTE — array parameters bind through the legacy
  * `Connection::PARAM_INT_ARRAY` / `PARAM_STR_ARRAY` constants, NOT
@@ -64,7 +65,10 @@ final class OmekaSourceReader
     /**
      * Stream items of the given resource classes, each already enriched with
      * its grouped property values and (optionally) a thumbnail URL — so the
-     * caller just maps. Value-loading is batched per keyset page, so a full
+     * caller just maps. Only public items: a private one has no document in
+     * the index at all, whatever its values say. A public item with private
+     * values is read, each value carrying its own visibility ({@see
+     * loadValues()}). Value-loading is batched per keyset page, so a full
      * corpus costs ~ (rows / 500) value queries, not one per item.
      *
      * @param  list<int>      $classIds  resource_class_id allowlist (e.g. [36] for articles)
@@ -72,7 +76,7 @@ final class OmekaSourceReader
      * @param  list<int>|null $itemSetIds optional item-set scope (AND membership)
      * @param  bool           $withThumbnail resolve the item's first thumbnailed media
      * @return Generator<int, array{
-     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>},
+     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>},
      *     values: PropertyValues,
      *     thumbnail: ?string
      * }>
@@ -101,7 +105,7 @@ final class OmekaSourceReader
         // prepared statement re-executed per page. Both are cast through
         // intval, so the inlining is safe by construction.
         $sql = 'SELECT id, title, is_public, resource_class_id, resource_template_id FROM resource'
-            . ' WHERE resource_type = :rt'
+            . ' WHERE resource_type = :rt AND is_public = 1'
             . ' AND resource_class_id IN (' . $classList . ')'
             . ' AND id > :lastId'
             . $setClause
@@ -134,12 +138,13 @@ final class OmekaSourceReader
      * Load specific resources by id (resource_type = Item), each enriched with
      * its values / item-sets / thumbnail — the same shape streamDocs() yields.
      * Used by the incremental indexer (the one changed content item) and by
-     * EntityAuthority's on-demand entity loading.
+     * EntityAuthority's on-demand entity loading. A private item is missing
+     * from the result like a deleted one, so its document is removed.
      *
      * @param  list<int>    $ids
      * @param  list<string> $terms
      * @return array<int, array{
-     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>},
+     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>},
      *     values: PropertyValues,
      *     thumbnail: ?string
      * }>
@@ -151,7 +156,7 @@ final class OmekaSourceReader
         }
         $rows = $this->connection->executeQuery(
             'SELECT id, title, is_public, resource_class_id, resource_template_id FROM resource'
-            . ' WHERE resource_type = :rt AND id IN (:ids)',
+            . ' WHERE resource_type = :rt AND is_public = 1 AND id IN (:ids)',
             ['rt' => Item::class, 'ids' => $ids],
             ['ids' => Connection::PARAM_INT_ARRAY],
         )->fetchAllAssociative();
@@ -182,10 +187,10 @@ final class OmekaSourceReader
      * @param  array<string, mixed> $row
      * @param  array<int, array<string, list<array{vrid:?int,value:?string,uri:?string,title:?string,vpub:bool}>>> $valuesByItem
      * @param  array<int, string>    $titles
-     * @param  array<int, list<int>> $sets
+     * @param  array<int, array{all: list<int>, public: list<int>}> $sets
      * @param  array<int, string>    $thumbs
      * @return array{
-     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>},
+     *     item: array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>},
      *     values: PropertyValues,
      *     thumbnail: ?string
      * }
@@ -204,7 +209,8 @@ final class OmekaSourceReader
                 // periodical-issue ToC, template 21) — see
                 // IwacInstance::AI_TABLE_OF_CONTENTS_TEMPLATES.
                 'template'  => $row['resource_template_id'] !== null ? (int) $row['resource_template_id'] : null,
-                'item_sets' => $sets[$id] ?? [],
+                'item_sets' => $sets[$id]['all'] ?? [],
+                'public_item_sets' => $sets[$id]['public'] ?? [],
             ],
             'values'    => $values,
             'thumbnail' => $thumbs[$id] ?? null,
@@ -348,32 +354,43 @@ final class OmekaSourceReader
     }
 
     /**
-     * Item-set membership per resource id (for the 244 Sujets-vs-Notices split
-     * and references' country-by-set derivation). Returns id → list of set ids.
+     * Item-set membership per resource id: `all` for the derivations that
+     * read a set as a cataloguing signal (the 244 Sujets-vs-Notices split, the
+     * country of a per-country set), `public` for `item_set_ids`, the one
+     * field that publishes the memberships themselves.
      *
      * @param  list<int> $ids
-     * @return array<int, list<int>>
+     * @return array<int, array{all: list<int>, public: list<int>}>
      */
-    public function loadItemSets(array $ids): array
+    private function loadItemSets(array $ids): array
     {
         if ($ids === []) {
             return [];
         }
-        $sql = 'SELECT item_id AS iid, item_set_id AS sid FROM item_item_set WHERE item_id IN (:ids)';
+        $sql = 'SELECT m.item_id AS iid, m.item_set_id AS sid, s.is_public AS pub FROM item_item_set m'
+            . ' LEFT JOIN resource s ON s.id = m.item_set_id WHERE m.item_id IN (:ids)'
+            . ' ORDER BY m.item_id ASC, m.item_set_id ASC';
         $out = [];
         $rows = $this->connection
             ->executeQuery($sql, ['ids' => $ids], ['ids' => Connection::PARAM_INT_ARRAY])
             ->fetchAllAssociative();
         foreach ($rows as $row) {
-            $out[(int) $row['iid']][] = (int) $row['sid'];
+            $iid = (int) $row['iid'];
+            $out[$iid] ??= ['all' => [], 'public' => []];
+            $out[$iid]['all'][] = (int) $row['sid'];
+            if ((bool) $row['pub']) {
+                $out[$iid]['public'][] = (int) $row['sid'];
+            }
         }
         return $out;
     }
 
     /**
-     * First thumbnailed media derivative URL per item (lowest position). The
-     * medium derivative path Omeka serves at /files/medium/<storage_id>.jpg.
-     * Mirrors DRE-Search::mediaThumbnails.
+     * One thumbnail URL per item, at the medium derivative path Omeka serves
+     * (/files/medium/<storage_id>.jpg): the primary media the cataloguer
+     * chose, as the item page shows, when it is public and has a thumbnail;
+     * else the first public thumbnailed media (lowest position). At most
+     * those two rows are read per item, however many pages it has.
      *
      * @param  list<int> $ids
      * @return array<int, string>
@@ -385,11 +402,13 @@ final class OmekaSourceReader
         }
         $sql = 'SELECT m.item_id AS iid, m.storage_id AS sid FROM media m'
             . ' JOIN resource mr ON mr.id = m.id AND mr.is_public = 1'
+            . ' LEFT JOIN item i ON i.id = m.item_id'
             . ' WHERE m.item_id IN (:ids) AND m.has_thumbnails = 1'
-            . ' AND NOT EXISTS (SELECT 1 FROM media earlier JOIN resource er ON er.id = earlier.id'
+            . ' AND (m.id = i.primary_media_id OR NOT EXISTS (SELECT 1 FROM media earlier JOIN resource er ON er.id = earlier.id'
             . ' WHERE earlier.item_id = m.item_id AND earlier.has_thumbnails = 1 AND er.is_public = 1'
-            . ' AND (earlier.position < m.position OR (earlier.position = m.position AND earlier.id < m.id)))'
-            . ' ORDER BY m.item_id ASC, m.position ASC, m.id ASC';
+            . ' AND (earlier.position < m.position OR (earlier.position = m.position AND earlier.id < m.id))))'
+            . ' ORDER BY m.item_id ASC, CASE WHEN m.id = i.primary_media_id THEN 0 ELSE 1 END ASC,'
+            . ' m.position ASC, m.id ASC';
 
         $out = [];
         $rows = $this->connection
@@ -398,7 +417,7 @@ final class OmekaSourceReader
         foreach ($rows as $row) {
             $iid = (int) $row['iid'];
             if (isset($out[$iid])) {
-                continue; // keep the first (lowest position) only
+                continue; // the primary media, else the lowest position
             }
             $sid = (string) ($row['sid'] ?? '');
             if ($sid !== '') {

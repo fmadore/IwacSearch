@@ -4,7 +4,7 @@
  * @var \Omeka\Api\Representation\SitePageBlockRepresentation $block
  * @var array $data        Raw block data (site_page_block.data).
  * @var array $bootstrap   Config blob the Svelte client reads on mount.
- * @var string $title
+ * @var string $title      Trimmed; '' for a block without a heading.
  * @var string $intro_html HTML purified by IwacSearchBlock (onHydrate on
  *                          save, re-purified in render() for legacy blocks).
  *
@@ -27,7 +27,7 @@ $headingId = 'iwac-search-heading-' . $blockId;
 $hasHeading = $title !== '';
 ?>
 <section
-    class="iwac-search-block iwac-search-block--<?= $this->escapeHtmlAttr($data['mode'] ?? 'full') ?>"
+    class="iwac-search-block iwac-search-block--<?= $this->escapeHtmlAttr($bootstrap['mode']) ?>"
     <?php if ($hasHeading): ?>
     aria-labelledby="<?= $this->escapeHtmlAttr($headingId) ?>"
     <?php else: ?>

@@ -32,7 +32,7 @@
     fetchDocs: (() => Promise<{ docs: IwacDoc[]; found: number }>) | null;
     query: string;
     found: number;
-    /** The RESOLVED order, so the control and the summary below can never disagree. */
+    /** The RESOLVED order (App's effectiveSort). */
     sort: string;
     onSortChange: (next: string) => void;
   }
@@ -121,8 +121,7 @@
       <span class="iwac-search__filters-trigger-badge">{activeFilterCount}</span>
     {/if}
   </button>
-  <!-- Shows the RESOLVED order, so the control and the summary a few
-       pixels below it can never disagree about the ordering — which
+  <!-- Shows the RESOLVED order: what the list is really sorted by — which
        also means it must not offer a value that resolves to a
        different one, hence hasQuery. -->
   <SortSelect value={sort} onChange={onSortChange} hasQuery={query.trim() !== ''} />
@@ -183,6 +182,34 @@
     color: var(--primary, #18298d);
   }
 
+  /* Up to lg (1024px) the bar has no room for its words: beside the filter
+     column the three labelled groups took a row each. The select shows the
+     order itself ("Newest first"), and copy-link and export keep their icon;
+     the labels stay for assistive tech. */
+  @media (max-width: 1023px) {
+    .iwac-search__controls {
+      flex-wrap: nowrap;
+      column-gap: var(--space-2, 0.5rem);
+    }
+    .iwac-search__controls :global(.iwac-sort),
+    .iwac-search__controls :global(.iwac-sort__select) {
+      min-width: 0;
+    }
+    .iwac-search__controls :global(.iwac-sort__label),
+    .iwac-search__copylink-label,
+    .iwac-search__controls :global(.iwac-export__label) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+
   /* 767px = md 768 − 1 on the theme's published scale — the same boundary at
      which App collapses its layout and lib/filterDrawer.svelte.ts moves the
      facet panel into the Drawer, which is why the Filters trigger appears
@@ -232,23 +259,6 @@
       min-width: 0;
       width: 100%;
     }
-    /* The select shows the order itself ("Newest first"), so the "Sort by"
-       prefix only cost the half-row it sits in. Kept for assistive tech:
-       it is the select's label. */
-    .iwac-search__controls :global(.iwac-sort__label),
-    .iwac-search__copylink-label,
-    .iwac-search__controls :global(.iwac-export__label) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
-
     /* Comfortable 44px touch targets across the whole bar; the icon-only
        actions are square. */
     .iwac-search__filters-trigger,

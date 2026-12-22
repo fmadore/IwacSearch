@@ -15,22 +15,19 @@ use Throwable;
 /**
  * Builds the INDEX (authority) collection — the entity browse surface.
  *
- * No database pass of its own: it iterates the EntityAuthority cache the
- * content {@see Reindexer} already built, merging in each entity's occurrence
- * aggregate (frequency / first–last year / countries) accumulated during the
- * content pass. So it MUST run after Reindexer::run() (which populates both
- * the shared authority and the occurrences) on the same job.
+ * No database pass of its own: it iterates the EntityAuthority cache,
+ * merging in each entity's occurrence aggregate (frequency / first–last year
+ * / countries). ReindexOrchestrator fills both in its second, metadata-only
+ * pass over the catalog, so this MUST run after it.
  *
- * Same safety property as Reindexer: fresh timestamped collection, atomic
- * alias swap only on success, previous collection retained.
+ * Same safety property as {@see Reindexer}: a fresh timestamped collection,
+ * dropped on any failure and never promoted here.
  */
 final class IndexReindexer
 {
     private const BATCH_SIZE = 200;
 
     public function __construct(
-        // Same helper the content Reindexer uses, injected for the same
-        // reason (see Reindexer) — the guarded swap is the testable seam.
         private readonly CollectionOps $ops,
         private readonly SchemaLoader $schemaLoader,
         private readonly EntityAuthority $authority,
@@ -47,13 +44,13 @@ final class IndexReindexer
     /**
      * @return array{collection: string, alias: string, indexed: int, errors: int, duration_seconds: float}
      */
-    public function run(bool $promote = true): array
+    public function run(): array
     {
         $this->indexedIds = [];
         $start = microtime(true);
 
         if ($this->authority->size() === 0) {
-            $this->logger->warning('IndexReindexer: entity authority is empty — did Reindexer run first?');
+            $this->logger->warning('IndexReindexer: entity authority is empty: was it built first?');
         }
 
         $schema   = $this->schemaLoader->loadForReindex($this->aliasTarget);
@@ -64,7 +61,7 @@ final class IndexReindexer
         $this->ops->createVersioned($schema);
 
         try {
-            [$indexed, $errors] = $this->ops->importAll($newName, $this->mapEntities(), self::BATCH_SIZE);
+            [$indexed, $errors, $rejected] = $this->ops->importAll($newName, $this->mapEntities(), self::BATCH_SIZE);
         } catch (Throwable $e) {
             $this->logger->log($e instanceof ReindexCancelledException ? 'notice' : 'error', 'Index reindex did not finish; dropping half-built collection', [
                 'collection' => $newName,
@@ -74,14 +71,13 @@ final class IndexReindexer
             throw $e;
         }
 
-        // Every rejection blocks promotion (and drops the unpromotable build);
-        // the orchestrator can defer the swap.
+        // Every rejection blocks promotion (and drops the unpromotable build).
         if ($errors > 0) {
             $this->ops->safelyDropCollection($newName);
-            throw new VerificationException('Reindex import rejected documents; refusing promotion.');
-        }
-        if ($promote) {
-            $this->ops->promote($alias, $newName, $indexed, $errors);
+            throw new VerificationException(sprintf(
+                'Reindex import rejected %s; refusing promotion.',
+                CollectionOps::nameRejected($errors, $rejected)
+            ));
         }
 
         return [
@@ -106,7 +102,7 @@ final class IndexReindexer
 
     /**
      * Map every cached entity to its index document, merging in the
-     * occurrence aggregate accumulated during the content pass.
+     * occurrence aggregate ({@see EntityOccurrences}).
      *
      * @return \Generator<array<string,mixed>>
      */

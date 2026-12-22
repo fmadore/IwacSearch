@@ -85,3 +85,97 @@ namespace Laminas\Mvc\Controller {
         }
     }
 }
+
+// What the page block's onHydrate() touches (tests/php/Site/BlockHydrationTest.php):
+// that method is where an editor's HTML is purified and an unsafe filter is
+// refused, so the wiring is tested, not only the rules it calls.
+namespace Omeka\Site\BlockLayout {
+    if (!class_exists(AbstractBlockLayout::class)) {
+        abstract class AbstractBlockLayout
+        {
+        }
+        interface TemplateableBlockLayoutInterface
+        {
+        }
+    }
+}
+
+namespace Omeka\Entity {
+    if (!class_exists(SitePageBlock::class)) {
+        class SitePageBlock
+        {
+            protected $data;
+
+            public function setData($data)
+            {
+                $this->data = $data;
+            }
+
+            public function getData()
+            {
+                return $this->data;
+            }
+        }
+    }
+}
+
+namespace Omeka\Stdlib {
+    if (!class_exists(ErrorStore::class)) {
+        class ErrorStore
+        {
+            protected $errors = [];
+
+            public function addError($key, $message)
+            {
+                $this->errors[$key][] = $message;
+            }
+
+            public function getErrors()
+            {
+                return $this->errors;
+            }
+        }
+
+        class HtmlPurifier
+        {
+            public function purify($html)
+            {
+                return $html;
+            }
+        }
+    }
+}
+
+// What the two factories that wire the pending-change exclusion need
+// (tests/php/Service/PendingChangeWiringTest.php).
+namespace Psr\Container {
+    if (!interface_exists(ContainerInterface::class)) {
+        interface ContainerInterface
+        {
+            public function get(string $id);
+
+            public function has(string $id): bool;
+        }
+    }
+}
+
+namespace Laminas\ServiceManager\Factory {
+    if (!interface_exists(FactoryInterface::class)) {
+        interface FactoryInterface
+        {
+            public function __invoke(\Psr\Container\ContainerInterface $container, $requestedName, ?array $options = null);
+        }
+    }
+}
+
+namespace Doctrine\DBAL {
+    if (!class_exists(Connection::class)) {
+        class Connection
+        {
+            public function fetchFirstColumn(string $query, array $params = [], $types = []): array
+            {
+                return [];
+            }
+        }
+    }
+}

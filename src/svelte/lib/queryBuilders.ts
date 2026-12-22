@@ -135,7 +135,7 @@ export const EXACT_MODE_PARAMS = {
 
 /**
  * The sort order the surface will ACTUALLY apply, as a plain sort-option
- * value (one of i18n's SORT_VALUES — no Typesense decoration).
+ * value (one the surface offers, i18n's isSortValue — no Typesense decoration).
  *
  * Relevance sort is meaningless in browse mode (`q=*`), so it falls back to
  * date:desc unless the surface configured its own default. That substitution

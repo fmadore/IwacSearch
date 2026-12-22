@@ -28,8 +28,8 @@ use Typesense\Client as TypesenseClient;
  *
  *  1. **Admin key, never browser-reachable.** The public scoped key
  *     carries `filter_by:is_public:=true` and {@see PublicSearchPolicy}
- *     (`exclude_fields:ocr_text,toc_txt,embedding` plus excerpt bounds)
- *     as hard constraints. The SSR path must impose the same constraints
+ *     (`exclude_fields:ocr_text,toc_txt,embedding`, the curated-hit filter
+ *     and excerpt bounds) as hard constraints. The SSR path must impose the same constraints
  *     explicitly (see `applyPublicConstraints()` and the policy spread in
  *     `buildSearch()`), because the admin key bypasses them.
  *
@@ -77,12 +77,26 @@ final class InitialResponseRenderer
     private bool $hiddenRead = false;
     private ?string $versionMemo = null;
 
+    /**
+     * Typesense could not be reached earlier in this request. The breaker in
+     * the snapshot cache needs APCu; without it a page with several blocks
+     * waited the full timeout once per block during an outage.
+     */
+    private bool $unavailable = false;
+
     public function __construct(
         // Lazily-resolved, memoizing client factory (TypesenseClientLazy) —
         // a missing secret / down Typesense surfaces inside render()'s
         // catch, so the page still renders (without an initial response).
         /** @var Closure(): TypesenseClient */
         private readonly Closure $clientFactory,
+        // Resources with a journaled change not yet in Typesense, to exclude;
+        // null from the closure = too many to list (skip the SSR). Required,
+        // because leaving it out would serve withdrawn documents with nothing
+        // failing: a caller with no journal (tests) says null, which hides
+        // nothing.
+        /** @var ?Closure(): ?list<int> */
+        private readonly ?Closure $hiddenIds,
         private readonly LoggerInterface $logger = new NullLogger(),
         private readonly string $defaultCollection = IwacInstance::CONTENT_ALIAS,
         // Short-lived, shared across visitors — safe because every snapshot
@@ -90,11 +104,6 @@ final class InitialResponseRenderer
         private readonly ?SnapshotCacheInterface $cache = null,
         /** @var ?Closure(): string */
         private readonly ?Closure $cacheVersion = null,
-        // Resources with a journaled change not yet in Typesense, to exclude;
-        // null from the closure = too many to list (skip the SSR). Null here
-        // (tests, no database) hides nothing.
-        /** @var ?Closure(): ?list<int> */
-        private readonly ?Closure $hiddenIds = null,
     ) {
     }
 
@@ -142,7 +151,7 @@ final class InitialResponseRenderer
         // Typesense was unreachable moments ago: skip the attempt — and its
         // timeouts — and let every surface fetch for itself, as it would after
         // a failed render anyway.
-        if ($this->cache?->isUnavailable()) {
+        if ($this->unavailable || $this->cache?->isUnavailable()) {
             return array_fill(0, count($bootstraps), null);
         }
 
@@ -312,9 +321,9 @@ final class InitialResponseRenderer
                 'per_page'              => max(1, min(SearchDefaults::MAX_RESULTS_PER_PAGE, $perPage)),
                 // Drop full body fields and bound the excerpts — the same
                 // policy the scoped key enforces for the live client
-                // (exclude_fields, highlight_full_fields, snippet_threshold,
-                // highlight_affix_num_tokens). Highlights still ship, but the
-                // inlined JSON stays lean.
+                // (exclude_fields, filter_curated_hits, highlight_full_fields,
+                // snippet_threshold, highlight_affix_num_tokens). Highlights
+                // still ship, but the inlined JSON stays lean.
                 ...PublicSearchPolicy::parameters(),
                 'enable_analytics' => false,
                 'highlight_fields'      => 'title_txt',
@@ -386,6 +395,7 @@ final class InitialResponseRenderer
                     'IwacSearch SSR: Typesense multi_search failed, falling back to client-side fetch',
                     ['error' => $e->getMessage(), 'collections' => $collections]
                 );
+                $this->unavailable = true;
                 $this->cache?->markUnavailable(self::UNAVAILABLE_SECONDS);
                 return $none;
             }

@@ -5,7 +5,7 @@
  * CHANGELOG.md has a section for that version, dated as CITATION.cff is.
  *
  *     node scripts/check-versions.js          # the declarations agree
- *     node scripts/check-versions.js 3.22.0   # ...and are this version
+ *     node scripts/check-versions.js 3.22.0   # ...and are this version, with nothing unreleased
  *
  * Run on every push by .github/workflows/ci.yml, so drift is caught on the
  * commit that introduces it rather than at the next release — or, as with
@@ -16,6 +16,10 @@
  * notes from it (scripts/release-notes.js): a missing or empty section would
  * otherwise surface at tag time, after the version was bumped, committed and
  * pushed. DRESearch's check-version-consistency.mjs does the same.
+ *
+ * Entries under [Unreleased] are normal between releases, so they fail only
+ * the check of a tag: the tagged tree would ship those changes with release
+ * notes that leave them out.
  */
 
 import {
@@ -24,6 +28,7 @@ import {
   readAll,
   readChangelog,
   readReleaseDate,
+  unreleasedEntries,
 } from './lib/versions.js';
 
 const expected = process.argv[2] ? process.argv[2].replace(/^v/, '') : null;
@@ -50,7 +55,8 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
   problems.push(`CITATION.cff: date-released is "${date}", not an ISO date`);
 }
 
-const section = reference ? changelogSection(readChangelog(), reference) : null;
+const changelog = readChangelog();
+const section = reference ? changelogSection(changelog, reference) : null;
 if (reference && !section) {
   problems.push(
     `${CHANGELOG}: no "## [${reference}]" section — the release notes are built from it`,
@@ -66,6 +72,13 @@ if (reference && !section) {
       `${CHANGELOG}: [${reference}] is dated ${section.date ?? '(no date)'}, CITATION.cff date-released ${date}`,
     );
   }
+}
+
+if (expected && unreleasedEntries(changelog) !== '') {
+  problems.push(
+    `${CHANGELOG}: [Unreleased] still has entries — tag ${expected} would ship them unmentioned; ` +
+      `release them as a new version, or move them under [${expected}]`,
+  );
 }
 
 if (problems.length > 0) {

@@ -4,7 +4,8 @@
    * (default) plus whatever the surface offers: Gallery on content surfaces
    * (design review §01), Map on the entity index. Mirrors the toolbar's
    * control vocabulary (outlined, surface ground, primary on engagement).
-   * Its segments set their own border and fill over the theme's base <button> is quiet (outlined, ink, no shadow or lift — IWAC-theme 2.10+).
+   * Its segments set their own border and fill; the theme's base <button> is
+   * quiet (IWAC-theme 2.10+).
    *
    * ── Semantics ────────────────────────────────────────────────────────
    * A RADIOGROUP, not a group of toggle buttons. `aria-pressed` on each
@@ -51,6 +52,7 @@
    * selected segment is the only one that will still be tabbable.
    */
   function handleKeydown(e: KeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left is Back
     const delta =
       e.key === 'ArrowRight' || e.key === 'ArrowDown'
         ? 1
@@ -175,11 +177,12 @@
     font-size: 0.95em;
   }
 
-  /* On the narrowest screens the labels drop from sight; the icons keep the
-     meaning. Visually hidden rather than `display: none`, which took each
+  /* On the narrowest screens, and between md and lg where the filter column
+     leaves the toolbar about as little room, the labels drop from sight; the
+     icons keep the meaning. Visually hidden rather than `display: none`, which took each
      radio's only accessible name with it (the icon is aria-hidden): below
      400px the control announced as three unnamed radios. */
-  @media (max-width: 399px) {
+  @media (max-width: 399px), (min-width: 768px) and (max-width: 1023px) {
     .iwac-view__label {
       position: absolute;
       width: 1px;

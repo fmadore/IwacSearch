@@ -14,6 +14,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Typesense\Client as TypesenseClient;
+use Typesense\Collection;
+use Typesense\Collections;
+use Typesense\Documents;
+use Typesense\Exceptions\RequestUnauthorized;
 use Typesense\Key;
 use Typesense\Keys;
 
@@ -129,6 +133,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         $params = $this->signed->entries[0]['params'];
         self::assertSame('is_public:=true', $params['filter_by']);
         self::assertSame('ocr_text,toc_txt,embedding', $params['exclude_fields']);
+        self::assertTrue($params['filter_curated_hits'], 'filter_by must cover curated and pinned hits');
     }
 
     /**
@@ -336,6 +341,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
                 throw new RuntimeException('/run/secrets/typesense_api_key is not readable');
             },
             settings:      $settings,
+            pendingIds:    null,
             searchKeyFile: '/nonexistent/typesense_search_key',
         ), $this->signed);
 
@@ -478,6 +484,185 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         self::assertCount(1, $this->created->entries);
     }
 
+    // ---- the health probe's search ----
+
+    /**
+     * An admin client whose key list is $listed, minting `new-parent-N`.
+     *
+     * @param list<array<string, mixed>> $listed
+     * @return \Closure(): TypesenseClient
+     */
+    private function keyList(array $listed): \Closure
+    {
+        $client = (new \ReflectionClass(TypesenseClient::class))->newInstanceWithoutConstructor();
+        $client->keys = new class ($this->created, $this->listed, $listed) extends Keys {
+            /** @param list<array<string, mixed>> $rows */
+            public function __construct(private CallLog $created, private CallLog $listed, private array $rows)
+            {
+            }
+
+            /**
+             * @param  array<string, mixed> $schema
+             * @return array<string, mixed>
+             */
+            public function create(array $schema): array
+            {
+                $this->created->record($schema);
+                return ['id' => 9, 'value' => 'new-parent-' . $this->created->count()];
+            }
+
+            /** @return array<string, mixed> */
+            public function retrieve(): array
+            {
+                $this->listed->record([]);
+                return ['keys' => $this->rows];
+            }
+        };
+        return static fn(): TypesenseClient => $client;
+    }
+
+    /**
+     * A visitor's client that accepts keys signed by parents starting with
+     * one of $live, and records each search with its key.
+     *
+     * @param  list<string> $live
+     * @return \Closure(string): TypesenseClient
+     */
+    private static function visitor(array $live, CallLog $searches): \Closure
+    {
+        return static function (string $key) use ($live, $searches): TypesenseClient {
+            $client = (new \ReflectionClass(TypesenseClient::class))->newInstanceWithoutConstructor();
+            $documents = new class ($key, $live, $searches) extends Documents {
+                /** @param list<string> $live */
+                public function __construct(private string $key, private array $live, private CallLog $searches)
+                {
+                }
+
+                /**
+                 * @param  array<string, mixed> $searchParams
+                 * @return array<string, mixed>
+                 */
+                public function search(array $searchParams): array
+                {
+                    $prefix = RecordingKeyMinter::decode($this->key)['prefix'];
+                    $this->searches->record(['prefix' => $prefix, 'params' => $searchParams]);
+                    if (!in_array($prefix, $this->live, true)) {
+                        throw new RequestUnauthorized('Forbidden - a valid `x-typesense-api-key` header must be sent.');
+                    }
+                    return ['found' => 1, 'hits' => []];
+                }
+            };
+            $client->collections = new class ($documents) extends Collections {
+                public function __construct(private Documents $documents)
+                {
+                }
+
+                /** @param mixed $offset */
+                public function offsetGet($offset): Collection
+                {
+                    if ($offset !== 'iwac_current') {
+                        throw new \LogicException('searched ' . $offset);
+                    }
+                    return new class ($this->documents) extends Collection {
+                        public function __construct(Documents $documents)
+                        {
+                            $this->documents = $documents;
+                        }
+                    };
+                }
+            };
+            return $client;
+        };
+    }
+
+    /** @param \Closure(): TypesenseClient $admin */
+    private static function probed(\Closure $admin, FakeSettings $settings, ?\Closure $freshSetting = null): TypesenseSearchKeyProvider
+    {
+        return new TypesenseSearchKeyProvider(
+            clientFactory:   $admin,
+            settings:        $settings,
+            pendingIds:      null,
+            searchKeyFile:   '/nonexistent/typesense_search_key',
+            collectionScope: ['*'],
+            freshSetting:    $freshSetting,
+        );
+    }
+
+    public function testAWorkingPublicSearchNeedsNoAdminClient(): void
+    {
+        $searches = new CallLog();
+        self::probed(
+            static fn(): TypesenseClient => throw new RuntimeException('/run/secrets/typesense_api_key is not readable'),
+            new FakeSettings([TypesenseSearchKeyProvider::SETTINGS_KEY => 'good-parent']),
+        )->checkPublicSearch(self::visitor(['good'], $searches));
+
+        self::assertCount(1, $searches->entries);
+        self::assertSame(0, $searches->entries[0]['params']['per_page'], 'the probe reads no documents');
+    }
+
+    /** B3: a parent key deleted on the server used to break search until someone cleared the setting. */
+    public function testAParentKeyDeletedOnTheServerIsReplaced(): void
+    {
+        $searches = new CallLog();
+        $settings = new FakeSettings([TypesenseSearchKeyProvider::SETTINGS_KEY => 'gone-parent']);
+        self::probed($this->keyList([['id' => 3, 'value_prefix' => 'othe']]), $settings)
+            ->checkPublicSearch(self::visitor(['new-'], $searches));
+
+        self::assertSame(['gone', 'new-'], array_column($searches->entries, 'prefix'));
+        self::assertSame('new-parent-1', $settings->get(TypesenseSearchKeyProvider::SETTINGS_KEY));
+    }
+
+    /** Refused for another reason (its scope): a new key would be refused too, once per probe. */
+    public function testAParentKeyTheServerStillListsIsNotReplaced(): void
+    {
+        $settings = new FakeSettings([TypesenseSearchKeyProvider::SETTINGS_KEY => 'gone-parent']);
+        $provider = self::probed($this->keyList([['id' => 3, 'value_prefix' => 'gone']]), $settings);
+        try {
+            $provider->checkPublicSearch(self::visitor(['new-'], new CallLog()));
+            self::fail('the refusal must reach the probe');
+        } catch (RequestUnauthorized) {
+        }
+
+        self::assertSame(0, $this->created->count());
+        self::assertSame('gone-parent', $settings->get(TypesenseSearchKeyProvider::SETTINGS_KEY));
+    }
+
+    public function testAKeyAnotherRequestReplacedMeanwhileIsUsed(): void
+    {
+        $searches = new CallLog();
+        $settings = new FakeSettings([TypesenseSearchKeyProvider::SETTINGS_KEY => 'gone-parent']);
+        self::probed($this->keyList([]), $settings, static fn(): string => 'new-from-the-other-request')
+            ->checkPublicSearch(self::visitor(['new-'], $searches));
+
+        self::assertSame(0, $this->created->count(), 'no second parent key');
+        self::assertSame('new-from-the-other-request', $settings->get(TypesenseSearchKeyProvider::SETTINGS_KEY));
+    }
+
+    /** A mounted secret is the operator's to rotate; the settings slot is not in use. */
+    public function testARefusedMountedKeyIsReportedNotReplaced(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'iwac');
+        self::assertIsString($file);
+        file_put_contents($file, 'key-mounted');
+        $settings = new FakeSettings([TypesenseSearchKeyProvider::SETTINGS_KEY => 'unused-parent']);
+        $provider = new TypesenseSearchKeyProvider(
+            clientFactory:   $this->keyList([['value_prefix' => 'key-', 'collections' => ['*'], 'actions' => ['documents:search']]]),
+            settings:        $settings,
+            pendingIds:      null,
+            searchKeyFile:   $file,
+            collectionScope: ['*'],
+            validated:       new ValidatedKeyMemo(0),
+        );
+        try {
+            $provider->checkPublicSearch(self::visitor(['new-'], new CallLog()));
+            self::fail('the refusal must reach the probe');
+        } catch (RequestUnauthorized) {
+        } finally {
+            unlink($file);
+        }
+        self::assertSame(0, $this->created->count());
+    }
+
     // ---- failure modes ----
 
     public function testCreateFailureIsWrappedWithTheFullChain(): void
@@ -501,6 +686,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         $provider = new TypesenseSearchKeyProvider(
             clientFactory: static fn(): TypesenseClient => $client,
             settings:      new FakeSettings(),
+            pendingIds:    null,
             searchKeyFile: '/nonexistent/typesense_search_key',
         );
 
@@ -612,6 +798,7 @@ final class TypesenseSearchKeyProviderTest extends TestCase
         $provider = new TypesenseSearchKeyProvider(
             clientFactory: static fn(): TypesenseClient => $client,
             settings:      $settings,
+            pendingIds:    null,
             searchKeyFile: '/nonexistent/typesense_search_key',
         );
 

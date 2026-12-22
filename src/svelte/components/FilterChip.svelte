@@ -19,6 +19,7 @@
    * in Bénin"), where the sidebar and strip stand alone and need it.
    */
   import type { ActiveFilterChip } from '../lib/filterChips';
+  import { fieldColon } from '../lib/i18n';
   import { useI18n } from '../lib/i18nContext';
   import Icon from './Icon.svelte';
 
@@ -32,7 +33,7 @@
 
   const { chip, onRemove, showField = true, size = 'sm' }: Props = $props();
 
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 </script>
 
 <button
@@ -41,7 +42,7 @@
   onclick={() => onRemove(chip)}
   aria-label={t('remove_filter', { label: chip.label, value: chip.displayValue })}
 >
-  {#if showField}<span class="iwac-chip__field">{chip.label}:</span>{/if}
+  {#if showField}<span class="iwac-chip__field">{chip.label}{fieldColon(locale)}</span>{/if}
   <span class="iwac-chip__value">{chip.displayValue}</span>
   <span class="iwac-chip__x" aria-hidden="true"><Icon name="x" /></span>
 </button>
@@ -50,7 +51,7 @@
   /*
    * Outlined chip, primary border, value in ink; square, like every control
    * since the theme's flat redesign (pills are kept for dots). It sets its own border and
-   * background over the theme's base <button> is quiet (outlined, ink, no shadow or lift — IWAC-theme 2.10+).
+   * background; the theme's base <button> is quiet (IWAC-theme 2.10+).
    */
   .iwac-chip {
     display: inline-flex;

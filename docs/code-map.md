@@ -26,6 +26,7 @@ IwacSearch/
 │   │   ├── EntityAuthority.php                 #   entity lookup from classes 94/9/96/54/244
 │   │   ├── EntityOccurrences.php               #   per-entity metric accumulator (histogram)
 │   │   ├── CountryResolver.php                 #   derives country_ss (newspaper / item-set)
+│   │   ├── LatinFolding.php                    #   accents → ASCII, for lookup and sort keys
 │   │   ├── StopwordsSync.php                   #   PUTs fr_default to Typesense
 │   │   ├── CurationSync.php                    #   PUTs iwac_diversity curation set
 │   │   ├── SynonymsSync.php                    #   PUTs iwac_synonyms global synonym set
@@ -58,6 +59,7 @@ IwacSearch/
 │   ├── Browse/FacetCatalog.php                 # facetable fields + content/entity sort sets
 │   ├── Site/BlockLayout/IwacSearchBlock.php    # Page block — drop into any Site page (templateable)
 │   │   ├── BlockSettings.php                   #   stored block data → normalised settings, on save and on render
+│   │   ├── BlockHydration.php                  #   what a posted block is stored as: purified intro, checked filter
 │   │   ├── BlockForm.php                       #   admin form's view model (partial: view/common/block-layout/)
 │   │   ├── IntroHtml.php                       #   intro purification rules + plain text for site search
 │   │   └── IntroMigration.php                  #   3.20 upgrade step: purify + flag stored intros
@@ -89,7 +91,7 @@ IwacSearch/
 │   │   ├── RetiredQuery.php                    # the pre-3.0 surface's params, and what survives a redirect
 │   │   ├── ItemSetSurface.php                  # item-set page: item_set_ids scope + index-coverage guard
 │   │   ├── TypesenseSearchKeyProvider.php      # mints scoped keys for the browser
-│   │   ├── HealthProbe.php                     # /discovery/health: Typesense reachable? journal backlog
+│   │   ├── HealthProbe.php                     # /discovery/health: reachable? searchable by a visitor? journal backlog
 │   │   └── ValidatedKeyMemo.php                # APCu memo of mounted-secret scope validation
 │   ├── svelte/                                 # Svelte 5 + TS client source — public bundle
 │   │   ├── App.svelte                          #   per-mount root: owns search state, wires the rest
@@ -173,6 +175,7 @@ IwacSearch/
 │   └── common/block-layout/iwac-search-block.phtml
 ├── asset/
 │   ├── css/iwac-search.css                     # Block container + skeleton (consumes IWAC-theme tokens)
+│   ├── css/iwac-maintenance.css                # the admin maintenance page
 │   └── dist/                                   # Compiled bundles (npm run build; untracked, in the release zip)
 │       ├── iwac-search.{js,css}                #   public client
 │       └── iwac-search-header.{js,css}         #   site-wide header typeahead

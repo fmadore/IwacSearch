@@ -341,6 +341,22 @@ function bib(value: string): string {
   );
 }
 
+/** A url or DOI is read verbatim: escaping its `_`, `%` or `&` breaks the link. */
+function bibVerbatim(value: string): string {
+  return value.replace(/[\\{}\s]/g, '');
+}
+
+/**
+ * BibTeX splits names on " and ", so a corporate author holding one ("Peace
+ * and Development Institute") is braced to stay one name.
+ */
+function bibNames(names: readonly string[] | undefined): string {
+  return (names ?? [])
+    .map((name) => (/\sand\s/i.test(name) ? `{${bib(name)}}` : bib(name)))
+    .filter((name) => name !== '')
+    .join(' and ');
+}
+
 function toBibtex(docs: IwacDoc[]): string {
   const entries: string[] = [];
   for (const d of docs) {
@@ -350,10 +366,14 @@ function toBibtex(docs: IwacDoc[]): string {
       const v = (value ?? '').trim();
       if (v !== '') fields.push([name, bib(v)]);
     };
+    /** A value already in BibTeX form. */
+    const addRaw = (name: string, value: string): void => {
+      if (value !== '') fields.push([name, value]);
+    };
 
     add('title', d.title);
-    add('author', (d.creator_ss ?? []).join(' and '));
-    add('editor', (d.editor_ss ?? []).join(' and '));
+    addRaw('author', bibNames(d.creator_ss));
+    addRaw('editor', bibNames(d.editor_ss));
     add('year', year(d));
 
     const cont = container(d);
@@ -379,8 +399,8 @@ function toBibtex(docs: IwacDoc[]): string {
     if (pages) add('pages', pages.replace(/[–—]/g, '--'));
     add('language', d.language_ss?.[0]);
     add('keywords', (d.subjects_ss ?? []).join(', '));
-    add('doi', d.doi);
-    add('url', recordUrl(d));
+    addRaw('doi', bibVerbatim(d.doi ?? ''));
+    addRaw('url', bibVerbatim(recordUrl(d)));
     // BibTeX has one url field, and it must stay on the IWAC record; the
     // canonical source goes in note, which is where a reader looks for it.
     add('note', externalUrl(d));

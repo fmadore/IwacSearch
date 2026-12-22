@@ -84,7 +84,10 @@ final class ExternalIds
     /**
      * The first candidate that reads as a DOI, as the bare `10.…` string, or
      * ''. A doi.org address is percent-decoded, so the card prints the DOI a
-     * reader would cite rather than its URL encoding.
+     * reader would cite rather than its URL encoding — unless the bytes it
+     * decodes to are not UTF-8 (an escape typed in Latin-1, `caf%E9`): no JSON
+     * document can hold those, so such an address keeps its encoded form,
+     * which still resolves.
      *
      * @param list<string> $candidates
      */
@@ -93,7 +96,8 @@ final class ExternalIds
         foreach ($candidates as $raw) {
             $raw = trim($raw);
             if (preg_match(self::DOI, $raw, $m)) {
-                return preg_match('~^https?://~i', $raw) ? rawurldecode($m[1]) : $m[1];
+                $decoded = preg_match('~^https?://~i', $raw) ? rawurldecode($m[1]) : $m[1];
+                return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $m[1];
             }
         }
         return '';

@@ -193,10 +193,33 @@ describe('result export serializers', () => {
       expect(bibtex).toContain(
         "howpublished = {Cercle d'études, de Recherches et de Formation Islamiques}",
       );
-      // BibTeX escaping applies to URLs too (the `_` in the site slug).
-      expect(bibtex).toContain('url = {https://islam.zmo.de/s/afrique\\_ouest/item/110631}');
+      // Verbatim: an escaped `_` in the site slug was a dead link.
+      expect(bibtex).toContain('url = {https://islam.zmo.de/s/afrique_ouest/item/110631}');
       expect(bibtex).toContain('note = {https://www.youtube.com/watch?v=vtrJSbeZNsg}');
     });
+  });
+});
+
+describe('BibTeX names and identifiers', () => {
+  const doc = {
+    id: '9',
+    title: 'T',
+    type_s: 'reference',
+    reference_type_ss: ['Livre'],
+    creator_ss: ['Peace and Development Institute', 'Madore, Frédérick'],
+    doi: '10.1163/15700666_12340_01}',
+  } as IwacDoc;
+
+  it('keeps a corporate name holding “and” in one piece', () => {
+    expect(serialize('bibtex', [doc], { query: '', found: 1 }, 'fr')).toContain(
+      'author = {{Peace and Development Institute} and Madore, Frédérick}',
+    );
+  });
+
+  it('writes a DOI verbatim, minus what would close its field', () => {
+    expect(serialize('bibtex', [doc], { query: '', found: 1 }, 'fr')).toContain(
+      'doi = {10.1163/15700666_12340_01}',
+    );
   });
 });
 

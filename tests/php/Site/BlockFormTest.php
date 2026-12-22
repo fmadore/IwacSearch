@@ -71,6 +71,31 @@ final class BlockFormTest extends TestCase
         self::assertSame('date:>=1', $vars['locked_filters']);
     }
 
+    /** B7: with nothing selected the browser posted the first scope, the whole corpus. */
+    public function testAScopeTheCatalogueNoLongerHasIsShownAsCustom(): void
+    {
+        $doc = $this->render(['preset' => 'retired-scope', 'locked_filters' => 'date:>=1']);
+
+        self::assertSame(PresetCatalog::CUSTOM, $this->selected($doc, BlockForm::NAME_PREFIX . '[preset]'));
+    }
+
+    public function testEveryLabelLabelsAControlAndEveryPickerIsANamedGroup(): void
+    {
+        $doc = $this->render(['preset' => PresetCatalog::CUSTOM]);
+
+        foreach ($doc->querySelectorAll('label') as $label) {
+            self::assertTrue(
+                $label->hasAttribute('for') || $label->querySelector('input') !== null,
+                'labels nothing: ' . trim((string) $label->textContent)
+            );
+        }
+        foreach ($doc->querySelectorAll('input[type=checkbox]') as $box) {
+            $group = $box->closest('[role=group]');
+            self::assertNotNull($group, 'ungrouped: ' . $box->getAttribute('name'));
+            self::assertNotSame('', trim((string) $doc->getElementById((string) $group->getAttribute('aria-labelledby'))?->textContent));
+        }
+    }
+
     public function testASavedValueTheIndexNoLongerOffersStaysCheckedAndFlagged(): void
     {
         $pickers = BlockForm::pickers(['newspaper_ss' => ['Sidwaya', 'Gone paper']], self::counts());

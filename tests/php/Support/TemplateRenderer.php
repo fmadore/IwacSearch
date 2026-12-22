@@ -59,6 +59,22 @@ final class TemplateRenderer extends PhpRenderer
         return $this->markTranslations ? '⟦' . $message . '⟧' : $message;
     }
 
+    /** No current site: the partials then leave out what only a site has. */
+    public function currentSite(): null
+    {
+        return null;
+    }
+
+    /**
+     * A nested partial, by name only: each is rendered by its own test.
+     *
+     * @param array<string, mixed> $variables
+     */
+    public function partial(string $name, array $variables = []): string
+    {
+        return '<!-- partial ' . $name . ' -->';
+    }
+
     /** @param array<string, mixed> $variables */
     public function renderTemplate(string $template, array $variables): string
     {

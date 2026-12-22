@@ -37,16 +37,6 @@ use RuntimeException;
  */
 final class CountryResolver
 {
-    /** Lowercase Latin diacritics → ASCII, for {@see normalise()}. */
-    private const FOLD = [
-        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a',
-        'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
-        'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n',
-        'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o',
-        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'ÿ' => 'y',
-        'œ' => 'oe', 'æ' => 'ae',
-    ];
-
     /** @var array<string, string> normalised newspaper name → country */
     private array $byNewspaper;
 
@@ -209,6 +199,6 @@ final class CountryResolver
     private function normalise(string $name): string
     {
         $lower = mb_strtolower(str_replace(["\u{2019}", "\u{02BC}"], "'", trim($name)), 'UTF-8');
-        return strtr($lower, self::FOLD);
+        return LatinFolding::fold($lower);
     }
 }

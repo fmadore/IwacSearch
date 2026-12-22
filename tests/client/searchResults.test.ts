@@ -358,6 +358,14 @@ describe('createSearchResults', () => {
     expect(results.didYouMean.map((e) => e.value)).toEqual(['T1', 'T2', 'T3', 'T4']);
   });
 
+  it('looks nothing up on a surface that would not show it', async () => {
+    const client = fakeClient(async () => ({ response: res(0) }));
+    const { results } = make(client, { didYouMean: false });
+    results.run(req({ q: 'tidjaniya' }));
+    await flush();
+    expect(client.suggest).not.toHaveBeenCalled();
+  });
+
   it('treats a semantic-only response as a dead end too', async () => {
     const client = fakeClient(async () => ({
       response: res(0, { keyword_found: 0, hybrid_found: 100 }),

@@ -82,6 +82,12 @@ export interface TypeaheadCallbacks {
 export function createTypeahead(blockId: string | number, callbacks: TypeaheadCallbacks) {
   let open = $state(false);
   let activeId = $state<string | null>(null);
+  /** The close a blur scheduled. Focus or typing before it fires cancels it. */
+  let blurTimer: number | null = null;
+  function keepOpen(): void {
+    if (blurTimer !== null) clearTimeout(blurTimer);
+    blurTimer = null;
+  }
   let ref: SuggestDropdown | undefined = $state();
 
   // block_id is unique per mount, so the listbox id (and the option ids
@@ -128,9 +134,11 @@ export function createTypeahead(blockId: string | number, callbacks: TypeaheadCa
      * does still offer the recent searches — that press is a request for them.
      */
     handleInput(raw: string): void {
+      keepOpen();
       open = raw.trim() !== '';
     },
     handleFocus(): void {
+      keepOpen();
       open = true;
     },
     /**
@@ -143,7 +151,9 @@ export function createTypeahead(blockId: string | number, callbacks: TypeaheadCa
       const next = e?.relatedTarget;
       const form = e?.currentTarget;
       if (next instanceof Node && form instanceof Node && form.contains(next)) return;
-      window.setTimeout(() => {
+      keepOpen();
+      blurTimer = window.setTimeout(() => {
+        blurTimer = null;
         open = false;
       }, BLUR_CLOSE_MS);
     },

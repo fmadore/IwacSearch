@@ -31,8 +31,9 @@ use Doctrine\DBAL\Connection;
  * Deadlock-free by construction: a writer holds at most one stripe and holds
  * nothing while it waits (nested writes in one process re-enter the stripe
  * they already hold), and every exclusive holder acquires in one fixed order
- * — the drain without waiting at all, the rebuild (one at a time, under the
- * rebuild lock) with a wait.
+ * — the drain with a wait of a few seconds, after which it gives back what it
+ * took ({@see ChangeDrainer::GATE_WAIT_SECONDS}), the rebuild (one at a time,
+ * under the rebuild lock) with a longer one.
  *
  * Locks are per MySQL session and re-entrant there, as before: a process
  * whose own write holds a stripe can still take the exclusive gate on the

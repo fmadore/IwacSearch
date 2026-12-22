@@ -72,4 +72,12 @@ final class ExternalIdsTest extends TestCase
         self::assertSame('', ExternalIds::doi(['en cours', 'https://example.org/10.1000/182']));
         self::assertSame('', ExternalIds::doi([]));
     }
+
+    public function testAnAddressThatDecodesToInvalidUtf8KeepsItsEncodedForm(): void
+    {
+        // "é" escaped in Latin-1: decoded, no JSON document could hold it,
+        // and the record blocked every index update until it was edited.
+        self::assertSame('10.1000/caf%E9.1', ExternalIds::doi(['https://doi.org/10.1000/caf%E9.1']));
+        self::assertSame('10.1000/café.1', ExternalIds::doi(['https://doi.org/10.1000/caf%C3%A9.1']));
+    }
 }

@@ -431,7 +431,10 @@ export class HeaderSearch {
 
     // Keep input focus so the dropdown survives the click long enough to act.
     el.addEventListener('mousedown', (e) => e.preventDefault());
-    el.addEventListener('mouseenter', () => {
+    // Only a mouse that MOVES chooses a row: rows appear under a resting one,
+    // and Enter must still run the search (as in SuggestDropdown.svelte).
+    el.addEventListener('mousemove', (e) => {
+      if (!e.movementX && !e.movementY) return;
       this.highlighted = index;
       this.renderHighlight();
     });

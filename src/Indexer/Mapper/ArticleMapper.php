@@ -45,7 +45,7 @@ final class ArticleMapper extends AbstractMapper
         $values = $values->publicMetadata();
         $doc = $this->buildBase($item, $values, $thumbnailUrl);
 
-        $this->maybeAdd($doc, 'source_url', $values->firstScalar('fabio:hasURL'));
+        $this->maybeAdd($doc, 'source_url', $values->firstWebUrl('fabio:hasURL'));
         $this->addCommonFacets($doc, $values, press: true);
         $this->addAuthorityEntities($doc, $values);
         $this->addDateFields($doc, $values);

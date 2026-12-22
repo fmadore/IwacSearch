@@ -38,7 +38,7 @@ Every build is recorded in `iwac_search_generation` **before** its collection is
 
 Saves of items, media and item sets no longer queue behind one another. A save takes **any one of eight** named MySQL locks; the drain snapshot and the rebuild's watermarks and cutover take all eight, in order, so they still exclude every save exactly as before.
 
-- Concurrent editors' saves, and a long batch write, no longer make other saves wait. A save waits only while a drain snapshot (milliseconds) or the rebuild cutover holds the gate, or when eight saves are in flight at once.
+- Concurrent editors' saves, and a long batch write, no longer make other saves wait. A save waits only while a drain snapshot (milliseconds, once the drain has the whole gate) or the rebuild cutover holds the gate, or when eight saves are in flight at once.
 - The cutover may now wait for up to one in-flight save per stripe before it holds the gate (each save is short). `gate_held_seconds` still measures the time saves may have waited; the 300-second limits are unchanged, and a save that waits that long still fails loudly rather than proceed unjournaled.
 - MariaDB ≥ 10.0.2 and MySQL ≥ 5.7 allow several named locks per session, which this relies on.
 
@@ -51,6 +51,10 @@ A save starts a `DrainChanges` worker only when it wins the lease row `iwac_sear
 - **After a failure** (Typesense down, say) the lease is held for one two-minute window: one retry per window instead of one failing job per save. **Retry pending changes** on the maintenance page still dispatches a worker at once. The page now shows whether a worker is active.
 - A worker that dies stops beating; after two minutes the next save, or the scheduled drain, takes over.
 - `cli/maintenance.php drain` works only when it can claim the lease; otherwise it logs "A drain worker holds the lease" and exits. Several minutes of that line while the queue grows means a worker is alive but stuck — check the job log.
+- **Since the release after 3.27**, a drain batch waits up to five seconds for the saves in flight before it yields. It used to give up at once, so during steady saving (a long import, several editors) nothing was applied until the saving stopped. A save that meets a waiting drain takes a lock the drain has not reached; at worst it waits those five seconds.
+- **A record that cannot be indexed no longer stops the queue**, whether Typesense rejects it or it cannot be written as JSON (bytes that are not UTF-8). It is removed from search, logged with its ID ("Documents could not be indexed"), and indexed again when the item is fixed and saved. A full rebuild still refuses such a record, and its error names the IDs: `Reindex import rejected 1 document (12345); refusing promotion.`
+- **Making an item set public or private queues its members**, because only public sets are indexed on an item. For the press set that is the whole press corpus: expect a long drain, and see the next section for what the pending items do meanwhile. Any other edit of a set still queues only the items that link to it.
+- **Private items are not indexed.** Making one private deletes its document, and making it public again adds it back. An authority's mention counts and histogram restart at zero then, until the next rebuild counts them again.
 - Fewer `DrainChanges` rows accumulate in Omeka's job table (one per worker, not one per save while none was running); retention still prunes completed ones after seven days.
 
 ## Pending changes hidden from public search

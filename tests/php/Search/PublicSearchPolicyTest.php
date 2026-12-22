@@ -24,4 +24,10 @@ final class PublicSearchPolicyTest extends TestCase
 
         self::assertStringContainsString("`exclude_fields: {$excluded}`", $security);
     }
+
+    /** Typesense exempts curated and pinned hits from filter_by unless told otherwise. */
+    public function testThePublicFilterCoversCuratedHits(): void
+    {
+        self::assertTrue(PublicSearchPolicy::parameters()['filter_curated_hits'] ?? null);
+    }
 }

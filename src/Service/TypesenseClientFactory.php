@@ -53,12 +53,27 @@ class TypesenseClientFactory implements FactoryInterface
         int $retries,
     ): TypesenseClient {
         $config = $container->get('Config')['iwac_search']['typesense'] ?? [];
+        $apiKey = self::readApiKey($config['api_key_file'] ?? '/run/secrets/typesense_api_key');
+        return self::withKey($container, $apiKey, $connectTimeout, $timeout, $retries);
+    }
+
+    /**
+     * A client on the configured node that authenticates with $apiKey. The
+     * health probe searches with a visitor's scoped key this way, which needs
+     * no admin secret.
+     */
+    public static function withKey(
+        ContainerInterface $container,
+        string $apiKey,
+        float $connectTimeout,
+        float $timeout,
+        int $retries,
+    ): TypesenseClient {
+        $config = $container->get('Config')['iwac_search']['typesense'] ?? [];
 
         $host     = $config['host']     ?? 'typesense';
         $port     = (int) ($config['port'] ?? 8108);
         $protocol = $config['protocol'] ?? 'http';
-
-        $apiKey = self::readApiKey($config['api_key_file'] ?? '/run/secrets/typesense_api_key');
 
         return new TypesenseClient([
             'api_key'         => $apiKey,

@@ -1,10 +1,16 @@
 import type { IwacHit } from './types';
-import { countryLabel, entityTypeLabel, typeLabel as typeLabelFor } from './i18n';
+import {
+  countryLabel,
+  entityTypeSingular,
+  referenceTypeLabel,
+  typeLabel as typeLabelFor,
+} from './i18n';
 import { useI18n } from './i18nContext';
 import { sizedThumbnail, thumbnailSrcset } from './thumbnail';
 import { recordPath } from './siteUrl';
 import { densifyByYear, parseMentionsByYear } from './sparkline';
 import {
+  bindPunctuation,
   buildByline,
   buildCitationParts,
   buildSourceChips,
@@ -48,7 +54,7 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
   const doc = $derived(input().hit.document);
   const hideCountry = $derived(input().hideCountry);
 
-  const title = $derived(doc.title || t('untitled', { id: doc.id }));
+  const title = $derived(doc.title ? bindPunctuation(doc.title) : t('untitled', { id: doc.id }));
   /**
    * BCP-47 tag for this record's own text, or undefined when it names no
    * language the map knows. The card stamps it on the title and the body
@@ -79,7 +85,11 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
   // revue…"; every other subset shows its type_s label.
   const typeChip = $derived.by<CardChip | null>(() => {
     if (isReference && referenceType) {
-      return { field: 'reference_type_ss', value: referenceType, display: referenceType };
+      return {
+        field: 'reference_type_ss',
+        value: referenceType,
+        display: referenceTypeLabel(referenceType, locale),
+      };
     }
     if (typeKey && typeLabel) {
       return { field: 'type_s', value: typeKey, display: typeLabel };
@@ -100,7 +110,7 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
       ? {
           field: 'entity_type_s',
           value: doc.entity_type_s,
-          display: entityTypeLabel(doc.entity_type_s, locale),
+          display: entityTypeSingular(doc.entity_type_s, locale),
         }
       : null,
   );
@@ -139,8 +149,11 @@ export function createResultCard(input: () => { hit: IwacHit; hideCountry: boole
         })),
   );
   // Entity category (dcterms:isPartOf) — organisation kind for organisations.
+  // A place is filed under its country, which the country chip already says.
   const entityPartOfChips = $derived.by<CardChip[]>(() =>
-    (doc.is_part_of_ss ?? []).map((v) => ({ field: 'is_part_of_ss', value: v, display: v })),
+    (doc.is_part_of_ss ?? [])
+      .filter((v) => !doc.country_ss?.includes(v))
+      .map((v) => ({ field: 'is_part_of_ss', value: v, display: v })),
   );
   // Compact source line: publisher · country (· carrier). The rule lives in
   // resultCard.ts, where it is unit-tested.

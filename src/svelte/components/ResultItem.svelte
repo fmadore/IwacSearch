@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ActiveFilters, IwacHit, ViewMode } from '../lib/types';
-  import { facetLabel } from '../lib/i18n';
+  import { facetLabel, fieldColon } from '../lib/i18n';
   import { useI18n } from '../lib/i18nContext';
   import { CHIP_ICONS, createResultCard, type CardChip } from '../lib/resultCard.svelte';
   import Icon from './Icon.svelte';
@@ -476,7 +476,7 @@
             <span class="iwac-card__matched-label">{t('matched_in')}</span>
             {#each cardData.matchedIn as m, i (m.field)}<span class="iwac-card__matched-item">
                 <span class="iwac-card__matched-field">
-                  {m.label}
+                  {m.label}{fieldColon(locale)}
                 </span><span class="iwac-card__matched-value">
                   <!-- eslint-disable-next-line svelte/no-at-html-tags -->
                   {@html m.snippet}
@@ -987,6 +987,18 @@
     border-radius: var(--radius-sm, 0);
     padding-inline: 0.15em;
   }
+  /* At title size the padding opened a gap on each side of the word, and the
+     tint filled the serif's tall line box, over the descenders of the line
+     above: a band about the letters' own height instead. */
+  .iwac-card__title :global(mark) {
+    --iwac-mark: color-mix(
+      in oklab,
+      var(--primary, #18298d) var(--accent-mix-subtle, 25%),
+      transparent
+    );
+    background: linear-gradient(var(--iwac-mark), var(--iwac-mark)) center / 100% 1.1em no-repeat;
+    padding-inline: 0;
+  }
 
   .iwac-card__matched {
     margin: var(--space-1, 0.25rem) 0 0;
@@ -1007,10 +1019,8 @@
   }
   .iwac-card__matched-field {
     font-weight: 600;
+    margin-inline-end: 0.35em;
     color: var(--ink-light, #3f4349);
-  }
-  .iwac-card__matched-field::after {
-    content: ' : ';
   }
   .iwac-card__matched-sep::before {
     content: ' · ';
@@ -1102,6 +1112,7 @@
    */
   .iwac-card__docs {
     align-self: flex-start;
+    padding-block: 0.15rem; /* a 24px target (WCAG 2.5.8) */
     font-size: var(--text-xs, 0.8125rem);
     font-weight: 600;
     color: var(--primary-hover, #132278);
@@ -1173,6 +1184,7 @@
    * not look identical to them.
    */
   .iwac-card__chip--external {
+    padding-block: 0.3rem; /* a 24px target (WCAG 2.5.8) */
     color: var(--muted, #66696e);
     text-decoration: underline;
     text-underline-offset: 2px;

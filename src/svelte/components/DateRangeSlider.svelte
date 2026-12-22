@@ -83,6 +83,16 @@
    * span the range could not be widened by dragging at all.
    */
   let undecided = false;
+  /** Pointer minus thumb centre at the press, so a grab off-centre moves nothing. */
+  let grabOffset = 0;
+  /** Where the press landed, until the pointer has left the slop around it. */
+  let pressX: number | null = null;
+  /** A click trembles by a pixel or two, which is a year on a narrow track. */
+  const DRAG_SLOP_PX = 3;
+  /** A key had moved a thumb and not committed yet when the press came: this gesture does. */
+  let keyMovePending = false;
+  /** Where the thumbs stood at the press, for a gesture the browser takes over. */
+  let beforeDrag = { from: 0, to: 0 };
 
   function emit(): void {
     // A commit of the current handles: a key commit still waiting is moot.
@@ -111,9 +121,16 @@
     return Math.round(min + ratio * (max - min));
   }
 
+  /** Where on screen a year's thumb is centred — valueFromClientX, the other way. */
+  function clientXOf(year: number): number {
+    if (!trackEl) return 0;
+    const rect = trackEl.getBoundingClientRect();
+    return rect.left + ((year - min) / Math.max(1, max - min)) * rect.width;
+  }
+
   /** Move the dragged thumb to the year that corresponds to the cursor. */
   function moveDraggedThumb(clientX: number): void {
-    const v = valueFromClientX(clientX);
+    const v = valueFromClientX(clientX - grabOffset);
     if (undecided) {
       if (v === fromHandle) return; // no direction yet
       dragging = v < fromHandle ? 'from' : 'to';
@@ -126,18 +143,29 @@
     }
   }
 
+  /**
+   * A press alone moves nothing: it used to jump the thumb to the pointer and
+   * search on release, so clicking a handle to focus it could change the year.
+   */
   function startDrag(which: 'from' | 'to', e: PointerEvent): void {
+    if (e.button !== 0 || dragging !== null) return;
+    keyMovePending = keyTimer !== null;
     cancelKeyCommit();
+    const thumb = e.currentTarget as HTMLElement;
+    grabOffset = e.clientX - clientXOf(which === 'from' ? fromHandle : toHandle);
+    pressX = e.clientX;
+    beforeDrag = { from: fromHandle, to: toHandle };
     dragging = which;
     undecided = fromHandle === toHandle;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    // Overlapping thumbs wait for a direction; a press alone moves neither.
-    if (!undecided) moveDraggedThumb(e.clientX);
+    thumb.setPointerCapture(e.pointerId);
     e.preventDefault();
+    thumb.focus({ preventScroll: true }); // preventDefault stopped the native focus
   }
 
   function onPointerMove(e: PointerEvent): void {
     if (dragging === null) return;
+    if (pressX !== null && Math.abs(e.clientX - pressX) < DRAG_SLOP_PX) return;
+    pressX = null;
     moveDraggedThumb(e.clientX);
   }
 
@@ -149,7 +177,17 @@
     }
     dragging = null;
     undecided = false;
-    emit();
+    if (keyMovePending || fromHandle !== beforeDrag.from || toHandle !== beforeDrag.to) emit();
+  }
+
+  /** The browser took the gesture (a scroll that began on a thumb): undo it. */
+  function cancelDrag(): void {
+    if (dragging === null) return;
+    dragging = null;
+    undecided = false;
+    fromHandle = beforeDrag.from;
+    toHandle = beforeDrag.to;
+    if (keyMovePending) emit();
   }
 
   /**
@@ -183,6 +221,8 @@
    * using one. Arrow ± 1, Page ± 10, Home/End to bounds.
    */
   function handleKeydown(which: 'from' | 'to', e: KeyboardEvent): void {
+    // Alt+Left is Back, Ctrl/Cmd+arrow the browser's or the reader's.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     let delta = 0;
     let absolute: number | null = null;
     switch (e.key) {
@@ -253,8 +293,10 @@
   /**
    * Click on the track (not a thumb) — jump the nearer thumb to the
    * clicked position. Same behaviour as the macOS / iOS native slider.
+   * On click, not pointerdown: a finger that lands here to scroll the filter
+   * drawer never clicks, and must not set a year.
    */
-  function onTrackPointerDown(e: PointerEvent): void {
+  function onTrackClick(e: MouseEvent): void {
     if (e.target !== trackEl) return; // already handled by a thumb
     const v = valueFromClientX(e.clientX);
     const distFrom = Math.abs(v - fromHandle);
@@ -347,7 +389,7 @@
     bind:this={trackEl}
     class="iwac-daterange__track"
     style="--iwac-fill-start: {fillStart}%; --iwac-fill-end: {fillEnd}%;"
-    onpointerdown={onTrackPointerDown}
+    onclick={onTrackClick}
     role="presentation"
   >
     <div class="iwac-daterange__filled" aria-hidden="true"></div>
@@ -368,7 +410,7 @@
       onpointerdown={(e) => startDrag('from', e)}
       onpointermove={onPointerMove}
       onpointerup={endDrag}
-      onpointercancel={endDrag}
+      onpointercancel={cancelDrag}
       onkeydown={(e) => handleKeydown('from', e)}
       onblur={flushKeyCommit}
     ></div>
@@ -388,7 +430,7 @@
       onpointerdown={(e) => startDrag('to', e)}
       onpointermove={onPointerMove}
       onpointerup={endDrag}
-      onpointercancel={endDrag}
+      onpointercancel={cancelDrag}
       onkeydown={(e) => handleKeydown('to', e)}
       onblur={flushKeyCommit}
     ></div>
@@ -552,7 +594,7 @@
    * Single visible track. The whole row is 1.5rem tall so the thumbs
    * have room to sit on top, but the track itself is just 6px.
    * Click anywhere on the row → jump the nearer thumb (handled by
-   * the parent's onpointerdown when the target is the track itself).
+   * the parent's onclick when the target is the track itself).
    */
   .iwac-daterange__track {
     position: relative;
