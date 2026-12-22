@@ -83,12 +83,109 @@ describe('search()', () => {
     });
 
     const searches = defined(bodies[0]?.searches, 'the searches sent');
-    expect(searches).toHaveLength(4); // main, histogram, keyword count, span
+    expect(searches).toHaveLength(5); // main, histogram, other count, span, open facet
     const span = defined(searches[3], 'the span sub-search');
     expect(span).toMatchObject({ q: '*', facet_by: 'pub_year', max_facet_values: 1, per_page: 0 });
     expect(span.filter_by).toBe('type_s:=reference');
     expect(out.span).toEqual({ min: 1912, max: 2026 });
     expect(out.response.keyword_found).toBe(3);
+  });
+
+  /**
+   * Ticking one country must leave the others to tick: counted under its own
+   * selection, a single-valued facet listed only the value already chosen.
+   */
+  it('counts a facet that has a selection without that selection', async () => {
+    const { bodies } = serve(() => ({
+      results: [
+        page(3, {
+          facet_counts: [
+            { field_name: 'country_ss', counts: [{ value: 'Rare', count: 3 }] },
+            { field_name: 'type_s', counts: [{ value: 'article', count: 3 }] },
+          ],
+        }),
+        page(9, {
+          facet_counts: [
+            {
+              field_name: 'country_ss',
+              counts: [
+                { value: 'Togo', count: 9 },
+                { value: 'Rare', count: 2 },
+              ],
+              stats: { total_values: 40 },
+            },
+          ],
+        }),
+      ],
+    }));
+    const client = new TypesenseClient(bootstrap({ locked_filters: 'type_s:=article' }));
+    const { response } = await client.search({
+      q: '',
+      facetBy: ['country_ss', 'type_s'],
+      activeFilters: { country_ss: ['Rare', 'Gone'], language_ss: ['Français'] },
+      yearRange: { from: 1990 },
+    });
+
+    const searches = defined(bodies[0]?.searches, 'the searches sent');
+    expect(searches).toHaveLength(2);
+    expect(searches[0]?.filter_by).toContain('country_ss');
+    const open = defined(searches[1], 'the open facet');
+    expect(open).toMatchObject({ facet_by: 'country_ss', per_page: 0, enable_analytics: false });
+    expect(open.filter_by).not.toContain('country_ss');
+    for (const kept of ['type_s:=article', 'language_ss', 'pub_year'])
+      expect(open.filter_by).toContain(kept);
+
+    const [country, type] = defined(response.facet_counts, 'the facets');
+    // The selected values stay listed, with the count of the list on screen.
+    expect(country?.counts).toEqual([
+      { value: 'Rare', count: 3 },
+      { value: 'Gone', count: 0 },
+      { value: 'Togo', count: 9 },
+    ]);
+    expect(country?.stats?.total_values).toBe(40);
+    expect(type?.counts).toEqual([{ value: 'article', count: 3 }]);
+  });
+
+  it('stays within the per-request limit however many facets are selected', async () => {
+    const { bodies } = serve(() => ({ results: [page(1)] }));
+    const fields = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((x) => `${x}_ss`);
+    await new TypesenseClient(bootstrap()).search({
+      q: 'islam',
+      facetBy: fields,
+      activeFilters: Object.fromEntries(fields.map((f) => [f, ['x']])),
+      withYearDistribution: true,
+      withYearSpan: true,
+    });
+    expect(bodies[0]?.searches?.length).toBeLessThanOrEqual(10);
+  });
+
+  it('counts the related documents once per query and scope, not per page', async () => {
+    const { bodies } = serve((body) => ({
+      results: body.searches?.map((_, i) => page(i === 0 ? 5 : 105)),
+    }));
+    const client = new TypesenseClient(bootstrap({ query_by: 'title_txt,embedding' }));
+    const search = async (args: object) =>
+      (await client.search({ q: 'hadj', ...args })).response.hybrid_found;
+    expect(await search({})).toBe(105);
+    expect(await search({ page: 2 })).toBe(105);
+    expect(bodies.map((b) => b.searches?.length)).toEqual([2, 1]);
+    await search({ activeFilters: { country_ss: ['Niger'] } });
+    expect(bodies[2]?.searches).toHaveLength(3); // counted again, plus the open facet
+  });
+
+  it('asks every hybrid search for the same number of neighbours', async () => {
+    const { bodies } = serve((body) => ({ results: body.searches?.map(() => page(1)) }));
+    const client = new TypesenseClient(bootstrap({ query_by: 'title_txt,embedding' }));
+    await client.search({ q: 'hadj', semantic: true, page: 7 });
+    await client.fetchForExport({ q: 'hadj', semantic: true });
+    const hybrid = bodies
+      .flatMap((b) => b.searches ?? [])
+      .filter((s) => String(s.query_by).includes('embedding'));
+    expect(hybrid.length).toBeGreaterThanOrEqual(2);
+    for (const s of hybrid) expect(s.vector_query).toBe('embedding:([], k:100)');
+    // A keyword search naming the vector field would be a hybrid one.
+    await client.search({ q: '' });
+    expect(bodies.at(-1)?.searches?.[0]).not.toHaveProperty('vector_query');
   });
 
   it('lets the newer search win when an older one is still waiting for its key', async () => {
@@ -195,6 +292,15 @@ describe('unionSearch()', () => {
       snippet_threshold: 30,
       highlight_affix_num_tokens: 8,
     });
+  });
+
+  it('asks for the plain sum: the two collections share no document', async () => {
+    const { bodies } = serve(() => page(4));
+    await new TypesenseClient(bootstrap()).unionSearch({
+      q: 'hadj',
+      searches: [{ collection: 'iwac_current', queryBy: 'title_txt' }],
+    });
+    expect(bodies.find((b) => b.union)).toMatchObject({ remove_duplicates: false });
   });
 
   /** S-10: paging the merged list used to re-send the counts every time. */

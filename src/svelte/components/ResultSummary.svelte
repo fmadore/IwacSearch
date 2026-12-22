@@ -3,19 +3,19 @@
    * Persistent result-summary strip — the orientation line above the results,
    * on every viewport (design review §02). Reads as one sentence:
    *
-   *   1,284 results in [Country: Burkina Faso ×] [Year: 1989 – 2010 ×]  Clear all   …  sorted by Newest
+   *   1,284 results in [Country: Burkina Faso ×] [Year: 1989 – 2010 ×]  Clear all
    *
    * Closed by a 2px ink rule, tying it to the section-head grammar and the
    * IwacVisualizations KPI "almanac" figures. The active-filter chips are
    * removable inline, so on a phone — where the FacetPanel hides behind the
    * drawer — this doubles as the filter readout: after applying filters and
-   * closing the drawer, the screen still says what's being looked at.
+   * closing the drawer, the screen still says what's being looked at. The
+   * order is not repeated here: the sort menu just above already names it.
    *
    * Chips come from the shared deriveActiveChips() so this can never disagree
    * with the FacetPanel sidebar or the empty state about the active scope.
    */
   import type { ActiveFilters, YearRange } from '../lib/types';
-  import { sortOptions } from '../lib/i18n';
   import { useI18n } from '../lib/i18nContext';
   import { deriveActiveChips, type ActiveFilterChip } from '../lib/filterChips';
   import type { YearBounds } from '../lib/yearBounds';
@@ -29,7 +29,6 @@
     yearRange: YearRange | null;
     /** The slider's bounds, so an open-ended year chip names the same ends. */
     yearBounds?: YearBounds;
-    sort: string;
     /** Remove one chip (the parent decides facet-toggle vs year-clear). */
     onRemoveChip: (chip: ActiveFilterChip) => void;
     onClearAll: () => void;
@@ -47,13 +46,12 @@
     filters,
     yearRange,
     yearBounds,
-    sort,
     onRemoveChip,
     onClearAll,
     semantic = false,
   }: Props = $props();
 
-  const { locale, card, t, tp, formatNumber } = useI18n();
+  const { locale, t, tp, formatNumber } = useI18n();
 
   const chips = $derived(
     deriveActiveChips({ selected: filters, yearRange, yearBounds, locale, t }),
@@ -84,10 +82,6 @@
     onClearAll();
     void refocus(stripEl);
   }
-
-  // Human label for the active sort (e.g. "Newest first"); empty if the value
-  // isn't in this surface's option set, in which case the readout is hidden.
-  const sortLabel = $derived(sortOptions(locale, card).find((o) => o.value === sort)?.label ?? '');
 </script>
 
 <!--
@@ -122,13 +116,6 @@
       <button type="button" class="iwac-summary__clear" onclick={handleClearAll}>
         {t('clear_all')}
       </button>
-    {/if}
-
-    {#if sortLabel}
-      <span class="iwac-summary__sort">
-        {t('sorted_by')}
-        <span class="iwac-summary__sort-value">{sortLabel}</span>
-      </span>
     {/if}
   </div>
 </section>
@@ -231,6 +218,7 @@
     border: none;
     box-shadow: none;
     padding: 0;
+    min-height: 1.5rem; /* a 24px target (WCAG 2.5.8) */
     color: var(--primary-hover, #132278);
     cursor: pointer;
     font: inherit;
@@ -246,24 +234,5 @@
   .iwac-summary__clear:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
-  }
-
-  .iwac-summary__sort {
-    /* Pushed to the end of the line — the dateline-style tail of the sentence. */
-    margin-inline-start: auto;
-    color: var(--muted, #66696e);
-    font-size: var(--text-xs, 0.8125rem);
-    white-space: nowrap;
-  }
-  .iwac-summary__sort-value {
-    color: var(--ink-strong, #05070c);
-    font-weight: 600;
-  }
-
-  @media (max-width: 767px) {
-    /* Let the sort readout sit under the count/chips rather than be squeezed. */
-    .iwac-summary__sort {
-      margin-inline-start: 0;
-    }
   }
 </style>

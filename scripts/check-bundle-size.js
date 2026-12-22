@@ -38,13 +38,15 @@ const HEADER_ENTRY = join(ROOT, 'src', 'svelte', 'header.ts');
  * Svelte 5.59.0: its custom renderer API routes the runtime's DOM operations
  * through a layer tree-shaking cannot drop, ~4 000 B gzipped (64 058 B on
  * 5.58.0, 68 068 B on 5.59.0, same source). Svelte 5.60 gave about 1 500 B
- * back (69 923 B on 5.59.1, 68 423 B on 5.60.2, December 2026). Lower it
+ * back (69 923 B on 5.59.1, 68 423 B on 5.60.2, December 2026). The December
+ * review's fixes (combining facets, English type names, focus and slider
+ * handling) then took it to ~69 900 B, and the budget to 71 000. Lower it
  * again if a later Svelte gives the rest back.
  */
 const BUDGETS = {
   'iwac-search-header.js': 7_000,
   'iwac-search-header.css': 1_500,
-  'iwac-search.js': 70_000,
+  'iwac-search.js': 71_000,
   'iwac-search.css': 10_000,
 };
 

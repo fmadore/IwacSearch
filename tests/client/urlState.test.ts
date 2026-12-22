@@ -86,17 +86,22 @@ describe('readUrlState', () => {
     });
   });
 
-  it('passes a retired sentiment facet name through rather than remapping it', () => {
+  it('drops a retired facet name, and neither remaps nor sends it', () => {
     // v6 dropped the generation-1 sentiment fields and emptied the alias map:
     // no generation-2 model is an honest stand-in, so a link predating the
     // change must NOT come back filtered on a different model's judgement.
-    // The unknown field survives decoding (the codec is a codec, not a
-    // validator) and Typesense's filter is built from the live facet list.
+    // Nor may it be sent: Typesense answers a filter on a field it does not
+    // have with a 400, so the link opened on "Search unavailable".
     const s = readUrlState(`${base}?f.gemini_polarite_ss=Neutre&f.gpt_5_6_luna_subjectivite=4`);
-    expect(s.filters).toEqual({
-      gemini_polarite_ss: ['Neutre'],
-      gpt_5_6_luna_subjectivite: ['4'],
-    });
+    expect(s.filters).toEqual({ gpt_5_6_luna_subjectivite: ['4'] });
+  });
+
+  it('drops the other collection’s facets and sorts', () => {
+    const url = `${base}?f.newspaper_ss=Sidwaya&f.entity_type_s=Lieux&sort=date:asc`;
+    expect(readUrlState(url).filters).toEqual({ newspaper_ss: ['Sidwaya'] });
+    const entity = readUrlState(url, '', 'frequency:desc', 'entity');
+    expect(entity.filters).toEqual({ entity_type_s: ['Lieux'] });
+    expect(entity.sort).toBe('frequency:desc');
   });
 
   it('round-trips a current sentiment facet name unchanged', () => {
@@ -109,8 +114,7 @@ describe('readUrlState', () => {
     // must be an own-property test — otherwise the field becomes a function
     // and stringifies into a garbage filter_by clause.
     const s = readUrlState(`${base}?f.constructor=x&f.country_ss=Niger`);
-    expect(Object.keys(s.filters).sort()).toEqual(['constructor', 'country_ss']);
-    expect(s.filters.constructor).toEqual(['x']);
+    expect(Object.keys(s.filters)).toEqual(['country_ss']);
   });
 
   it('drops facet fields whose names are not schema-shaped', () => {
@@ -160,7 +164,9 @@ describe('readUrlState', () => {
     });
 
     it('lets an explicit ?sort override the surface default', () => {
-      expect(readUrlState(`${base}?sort=title:asc`, '', 'frequency:desc').sort).toBe('title:asc');
+      expect(readUrlState(`${base}?sort=title:asc`, '', 'frequency:desc', 'entity').sort).toBe(
+        'title:asc',
+      );
     });
 
     it('falls back for an empty ?sort= rather than yielding an empty sort', () => {
@@ -185,17 +191,12 @@ describe('readUrlState', () => {
       expect(readUrlState(`${base}?sort=junk`).sort).toBe(FALLBACK_SORT);
     });
 
-    it('accepts every value the surfaces actually offer, in both vocabularies', () => {
-      for (const value of [
-        '_text_match:desc',
-        'date:desc',
-        'date:asc',
-        'creator_sort:asc',
-        'frequency:desc',
-        'frequency:asc',
-        'title:asc',
-      ]) {
-        expect(readUrlState(`${base}?sort=${value}`, '', 'date:desc').sort).toBe(value);
+    it('accepts every value the surface offers', () => {
+      for (const value of ['_text_match:desc', 'date:desc', 'date:asc', 'creator_sort:asc']) {
+        expect(readUrlState(`${base}?sort=${value}`, '', 'x').sort).toBe(value);
+      }
+      for (const value of ['frequency:desc', 'frequency:asc', 'title:asc']) {
+        expect(readUrlState(`${base}?sort=${value}`, '', 'x', 'entity').sort).toBe(value);
       }
     });
   });

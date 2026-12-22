@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IwacDoc, IwacHit } from '../../src/svelte/lib/types';
 import {
+  bindPunctuation,
   buildByline,
   buildCitation,
   buildCitationParts,
@@ -39,12 +40,12 @@ describe('pickSnippet', () => {
       { field: 'abstract', snippet: 'from the <mark>abstract</mark>' },
       { field: 'ocr_text', snippet: 'from the <mark>page</mark>' },
     ]);
-    expect(pickSnippet(h)).toBe('from the <mark>page</mark>');
+    expect(pickSnippet(h)).toBe('…from the <mark>page</mark>…');
   });
 
   it('falls back to the abstract when the OCR did not match', () => {
     expect(pickSnippet(hit([{ field: 'abstract', snippet: 'the <mark>abstract</mark>' }]))).toBe(
-      'the <mark>abstract</mark>',
+      '…the <mark>abstract</mark>…',
     );
   });
 
@@ -53,7 +54,7 @@ describe('pickSnippet', () => {
       { field: 'abstract', snippet: 'the short <mark>excerpt</mark>' },
       { field: 'toc_txt', snippet: 'p. 5: article about <mark>education</mark>' },
     ]);
-    expect(pickSnippet(h)).toBe('p. 5: article about <mark>education</mark>');
+    expect(pickSnippet(h)).toBe('…p. 5: article about <mark>education</mark>…');
   });
 
   it('is empty on a browse response, which carries no highlights at all', () => {
@@ -65,7 +66,32 @@ describe('pickSnippet', () => {
     const h = hit([
       { field: 'ocr_text', snippet: '<img src=x onerror=alert(1)> <mark>hit</mark>' },
     ]);
-    expect(pickSnippet(h)).toBe('&lt;img src=x onerror=alert(1)&gt; <mark>hit</mark>');
+    expect(pickSnippet(h)).toBe('…&lt;img src=x onerror=alert(1)&gt; <mark>hit</mark>…');
+  });
+
+  it('marks a cut exactly when the whole abstract is there to compare', () => {
+    const abstract = 'A report on education. It names schools';
+    const of = (snippet: string) =>
+      pickSnippet(hit([{ field: 'abstract', snippet }], { abstract }));
+    expect(of('A report on <mark>education</mark>.')).toBe('A report on <mark>education</mark>.…');
+    expect(of('It names <mark>schools</mark>')).toBe('…It names <mark>schools</mark>');
+    expect(of('A report on <mark>education</mark>. It names schools')).toBe(
+      'A report on <mark>education</mark>. It names schools',
+    );
+  });
+
+  it('takes a sentence’s own ends for the ends of an OCR snippet', () => {
+    const h = hit([{ field: 'ocr_text', snippet: 'Le <mark>hadj</mark> commence demain.' }]);
+    expect(pickSnippet(h)).toBe('Le <mark>hadj</mark> commence demain.');
+  });
+});
+
+describe('bindPunctuation', () => {
+  it('keeps French punctuation on its word’s line', () => {
+    expect(bindPunctuation('Hadj 2010 : « tout est prêt » ?')).toBe(
+      'Hadj 2010\u00a0: «\u00a0tout est prêt\u00a0»\u00a0?',
+    );
+    expect(bindPunctuation('Hadj 2010: the return')).toBe('Hadj 2010: the return');
   });
 });
 

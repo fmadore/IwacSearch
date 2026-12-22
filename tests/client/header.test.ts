@@ -121,6 +121,23 @@ describe('combobox wiring', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(rows[2]?.id);
   });
 
+  /** A row that appears under a resting mouse is not a choice: Enter must still search. */
+  it('highlights a row under the mouse only when the mouse moves', async () => {
+    const { input } = mount();
+    await typeAndSettle(input, 'Ouaga');
+    const rows = options();
+    const over = (type: string, moved: number): void => {
+      const e = new MouseEvent(type, { bubbles: true });
+      Object.defineProperty(e, 'movementY', { value: moved });
+      rows[1]?.dispatchEvent(e);
+    };
+    over('mouseenter', 0);
+    over('mousemove', 0);
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[0]?.id);
+    over('mousemove', 3);
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[1]?.id);
+  });
+
   it('clears aria-activedescendant when the panel closes', async () => {
     const { input } = mount();
     await typeAndSettle(input, 'Ouaga');

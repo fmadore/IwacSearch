@@ -7,7 +7,7 @@
   import { ssrTabCounts } from '../lib/federatedCounts';
   import { semanticView } from '../lib/semanticFallback';
   import { resultAnnouncement } from '../lib/announce';
-  import { landOnResults, refocusAfterResponse } from '../lib/refocus';
+  import { landOnResults, refocus, refocusAfterResponse } from '../lib/refocus';
   import { normalizeLocale, type Locale } from '../lib/i18n';
   import { provideI18n } from '../lib/i18nContext';
   import { provideHeadingLevel, type HeadingLevel } from '../lib/headings';
@@ -252,6 +252,12 @@
     unionPage = 1;
   }
 
+  /** The notice and its Retry are replaced by the answer: focus goes to the list. */
+  function retryUnion(): void {
+    unionRetry += 1;
+    void refocus(() => unionListEl);
+  }
+
   /** The union tab's sentence for the live region — App speaks for the other tabs. */
   const unionAnnouncement = $derived(
     activeTab === 'all' && !unionLoading
@@ -279,6 +285,8 @@
       field === 'entity_type_s' || field === 'is_part_of_ss' ? 'entities' : 'content';
     seed.handOff(target, field, value);
     activeTab = focusTab = target;
+    // The card and its chip leave with this tab: land on the one now open.
+    void refocus(() => document.getElementById(`iwac-fed-tab-${target}`));
   }
 
   // Mirror state into the URL so a federated search is shareable /
@@ -375,6 +383,7 @@
    * inactive tabs (tabindex="-1") are unreachable by keyboard entirely.
    */
   function onTablistKeydown(e: KeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left is Back
     const idx = tabIds.indexOf(focusTab);
     let nextIdx: number;
     switch (e.key) {
@@ -415,8 +424,8 @@
 
   function countLabel(id: string): string {
     if (id === 'all') {
-      // Sum of the per-collection counts (union dedups, so this is an upper
-      // bound — close enough for a badge).
+      // The collections share no document, so their counts add up to the
+      // merged list's own total.
       const values = tabs.map((tab) => counts[tab.id]);
       if (values.some((v) => typeof v !== 'number')) return '';
       return formatNumber(values.reduce((a: number, b) => a + (b as number), 0));
@@ -524,7 +533,7 @@
           <div class="iwac-fed__union-error" role="alert">
             <strong>{t('search_unavailable')}</strong>
             <span>{t('search_failed_hint')}</span>
-            <button type="button" onclick={() => (unionRetry += 1)}>{t('retry_search')}</button>
+            <button type="button" onclick={retryUnion}>{t('retry_search')}</button>
           </div>
         {:else if unionLoading && !unionResponse}
           <p class="iwac-fed__union-status">{t('searching')}</p>

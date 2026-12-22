@@ -357,3 +357,21 @@ describe('dismissOnOutsidePointer', () => {
     expect(closed).toBe(0);
   });
 });
+
+describe('a blur that is taken back', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('does not close the panel the reader has returned to', () => {
+    for (const comeBack of ['handleFocus', 'handleInput'] as const) {
+      const { suggest } = opened();
+      suggest.handleBlur();
+      suggest[comeBack]('Chamb');
+      vi.advanceTimersByTime(1000);
+      expect(suggest.open, comeBack).toBe(true);
+      suggest.handleBlur();
+      vi.advanceTimersByTime(1000);
+      expect(suggest.open).toBe(false);
+    }
+  });
+});

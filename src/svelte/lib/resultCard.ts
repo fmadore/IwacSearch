@@ -68,7 +68,28 @@ export function snippetField(hit: IwacHit): (typeof SNIPPET_FIELDS)[number] | nu
 export function pickSnippet(hit: IwacHit): string {
   const field = snippetField(hit);
   const raw = field ? (hit.highlights?.find((h) => h.field === field)?.snippet ?? '') : '';
-  return sanitizeHighlight(raw);
+  return raw && withEllipses(raw, field === 'abstract' ? hit.document.abstract : undefined);
+}
+
+/**
+ * Mark where Typesense cut the snippet out of its field. Exact when the whole
+ * field is at hand (the abstract); the OCR and the contents never reach the
+ * browser, so there an end that does not look like a sentence's counts as a cut.
+ */
+function withEllipses(raw: string, full: string | undefined): string {
+  const text = raw.replace(/<\/?mark>/g, '').trim();
+  const whole = full?.trim();
+  const cutBefore = whole ? !whole.startsWith(text) : !/^[\p{Lu}\p{N}«“"(]/u.test(text);
+  const cutAfter = whole ? !whole.endsWith(text) : !/[.!?…»”"]$/.test(text);
+  return `${cutBefore ? '…' : ''}${sanitizeHighlight(raw.trim())}${cutAfter ? '…' : ''}`;
+}
+
+/**
+ * Keep French punctuation with its word: catalogue titles carry a plain space
+ * before « : ; ? ! » », so a line could begin with the colon.
+ */
+export function bindPunctuation(s: string): string {
+  return s.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
 }
 
 /**
@@ -97,7 +118,7 @@ export function isAiBody(hit: IwacHit): boolean {
 export function pickTitleMarkup(hit: IwacHit): string {
   const h = hit.highlights?.find((x) => x.field === 'title_txt');
   const s = h?.value ?? h?.snippet ?? '';
-  return s.includes('<mark>') ? sanitizeHighlight(s) : '';
+  return s.includes('<mark>') ? bindPunctuation(sanitizeHighlight(s)) : '';
 }
 
 /**

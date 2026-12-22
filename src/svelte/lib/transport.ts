@@ -43,6 +43,32 @@ export class HttpError extends Error {
  */
 export const MULTI_SEARCH_LIMIT = 10;
 
+const REQUEST_TIMEOUT_MS = 15000;
+
+/**
+ * One signal for "superseded" and "took too long". Written by hand rather
+ * than with AbortSignal.any/timeout: a browser without `any` (Safari before
+ * 17.4, Firefox before 124) threw on every request that carries a signal,
+ * which is every search. `done` clears the timer and the listener.
+ */
+function withDeadline(signal: AbortSignal | undefined): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController();
+  const supersede = (): void => controller.abort(signal?.reason);
+  const timer = setTimeout(
+    () => controller.abort(new DOMException('The request timed out.', 'TimeoutError')),
+    REQUEST_TIMEOUT_MS,
+  );
+  if (signal?.aborted) supersede();
+  else signal?.addEventListener('abort', supersede, { once: true });
+  return {
+    signal: controller.signal,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', supersede);
+    },
+  };
+}
+
 /**
  * POST a JSON body and parse the JSON response, throwing a formatted error
  * on a non-2xx status. `signal` aborts superseded requests (fast typing) —
@@ -61,20 +87,24 @@ export async function postJson<T>(
       `${label}: ${searches.length} searches exceed the per-request limit of ${MULTI_SEARCH_LIMIT}`,
     );
   }
-  const deadline = AbortSignal.timeout(15000);
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-TYPESENSE-API-KEY': apiKey,
-    },
-    body: JSON.stringify(body),
-    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-  });
-  if (!res.ok) {
-    throw new HttpError(await formatHttpError(label, res), res.status);
+  const deadline = withDeadline(signal);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-TYPESENSE-API-KEY': apiKey,
+      },
+      body: JSON.stringify(body),
+      signal: deadline.signal,
+    });
+    if (!res.ok) {
+      throw new HttpError(await formatHttpError(label, res), res.status);
+    }
+    return (await res.json()) as T;
+  } finally {
+    deadline.done();
   }
-  return (await res.json()) as T;
 }
 
 /**

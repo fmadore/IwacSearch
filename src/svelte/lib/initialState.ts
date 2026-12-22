@@ -8,6 +8,7 @@
  */
 import type { IwacBootstrap, IwacSearchResponse, SearchState } from './types';
 import { readUrlState } from './urlState';
+import { normalizeCard } from './i18n';
 
 export interface InitialStateOptions {
   /** Surfaces that sync hydrate from the URL; the others start empty. */
@@ -32,7 +33,12 @@ export function initialSearchState(
   opts: InitialStateOptions,
 ): SearchState {
   if (opts.syncUrl) {
-    return readUrlState(opts.href ?? window.location.href, opts.urlPrefix, opts.defaultSort);
+    return readUrlState(
+      opts.href ?? window.location.href,
+      opts.urlPrefix,
+      opts.defaultSort,
+      normalizeCard(bootstrap.card),
+    );
   }
   return {
     q: opts.sharedQuery ?? '',

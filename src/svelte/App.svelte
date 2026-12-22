@@ -213,6 +213,7 @@
   // svelte-ignore state_referenced_locally
   const results = createSearchResults(client, {
     withHistogram: bootstrap.mode === 'full',
+    didYouMean: bootstrap.mode === 'full',
     // Only full mode mounts the facet panel, so only it asks for counts —
     // the SSR snapshot drops them the same way (InitialResponseRenderer).
     // prominent_facets itself stays on the bootstrap: the typeahead of a
@@ -279,14 +280,18 @@
     focusSemanticToggle();
   }
 
+  /** The compact list keeps its rows until the answer replaces them. */
+  const resultsRefocus = refocusAfterResponse(() => resultsRegion ?? compactRegion);
+
   /**
-   * A control in the empty state (a scope chip, Clear all, a did-you-mean
-   * entity) starts a search, and the skeleton that replaces the empty state
-   * takes the control with it: focus goes to the results landmark.
+   * A control inside what the search replaces (a scope chip, Clear all, a
+   * did-you-mean entity, a chip on a card, Retry) takes the focus with it when
+   * the skeleton or the answer comes: focus goes to the results landmark.
    */
   function thenFocusResults(action: () => void): void {
+    resultsRefocus.arm(results.isLoading);
     action();
-    void refocus(resultsRegion, rootEl);
+    void refocus(() => resultsRegion ?? compactRegion);
   }
 
   // Anchor element above the result list — page changes scroll back
@@ -359,6 +364,7 @@
       },
       urlPrefix,
       defaultSort,
+      card,
     );
   });
 
@@ -391,6 +397,16 @@
     }),
   );
   $effect(() => semanticRefocus.settle(results.isLoading));
+  $effect(() => resultsRefocus.settle(results.isLoading));
+
+  // A page past the end — an old link to a set that has shrunk, a hand-edited
+  // ?page= — said "548 results" over "No matches", with no pager to leave by.
+  // Go to the last page there is: a correction, not a navigation.
+  $effect(() => {
+    if (!response || response.hits.length > 0 || page <= totalPages) return;
+    urlSync.replaceNext();
+    page = totalPages;
+  });
 
   // Map data: when the Map view is active, every geo-tagged entity matching
   // the current query + filters (year range included — unlike the histogram,
@@ -404,7 +420,10 @@
   /** The debounce fired: this is the search commit. `typedQuery` already
       matches (SearchInput wrote it on the keystroke), so no setQuery here. */
   function handleQueryChange(next: string): void {
-    if (next !== query) typingCommit = true;
+    // A space at either end is not another search: it used to refetch, drop
+    // the reader's page and forget the related documents they had asked for.
+    if (next.trim() === query.trim()) return;
+    typingCommit = true;
     query = next;
     page = 1; // any new query resets pagination
   }
@@ -418,7 +437,7 @@
   // svelte-ignore state_referenced_locally
   const suggest = createTypeahead(bootstrap.block_id, {
     onCommitQuery: (text) => {
-      if (text !== query) {
+      if (text.trim() !== query.trim()) {
         setQuery(text);
         page = 1;
       }
@@ -587,7 +606,7 @@
   /**
    * The sort order actually in force, which is not always the one in `sort`:
    * relevance is meaningless without a query, so resolveSortBy() substitutes
-   * date:desc in browse mode. The summary strip and the dropdown read THIS —
+   * date:desc in browse mode. The sort menu reads THIS —
    * labelling the unresolved state value is what made the resting /references
    * and FR /parcourir pages claim "sorted by Relevance" over strictly
    * date-ordered results. `bootstrap.default_sort` (not the FALLBACK_SORT-
@@ -613,6 +632,7 @@
     onClearAll={() => filterState.clearAll()}
     onYearRangeChange={(r) => filterState.setYearRange(r)}
     onFacetSearch={handleFacetSearch}
+    showActive={drawer.isNarrow || results.error !== null}
   />
 {/snippet}
 
@@ -691,7 +711,9 @@
   {#if results.yearsUnavailable}
     <p>
       {t('histogram_unavailable')}
-      <button type="button" onclick={() => results.retry()}>{t('retry_search')}</button>
+      <button type="button" onclick={() => thenFocusResults(() => results.retry())}>
+        {t('retry_search')}
+      </button>
     </p>
   {/if}
   {#if results.error}
@@ -702,7 +724,9 @@
     <div class="iwac-search__error" role="alert">
       <strong>{t('search_unavailable')}</strong>
       <span>{t('search_failed_hint')}</span>
-      <button type="button" onclick={() => results.retry()}>{t('retry_search')}</button>
+      <button type="button" onclick={() => thenFocusResults(() => results.retry())}>
+        {t('retry_search')}
+      </button>
     </div>
   {/if}
 
@@ -806,7 +830,6 @@
               {filters}
               {yearRange}
               {yearBounds}
-              sort={effectiveSort}
               onRemoveChip={(c) => filterState.removeChip(c)}
               onClearAll={() => filterState.clearAll()}
               semantic={semantic.only}
@@ -869,7 +892,7 @@
             onPageChange={handlePageChange}
             onPerPageChange={handlePerPageChange}
             activeFilters={filters}
-            onFacetToggle={(f, v, c) => filterState.toggle(f, v, c)}
+            onFacetToggle={(f, v, c) => thenFocusResults(() => filterState.toggle(f, v, c))}
             {hideCountry}
             view={view.mode}
           />
@@ -920,7 +943,7 @@
         {perPage}
         onPageChange={handlePageChange}
         activeFilters={filters}
-        onFacetToggle={(f, v, c) => filterState.toggle(f, v, c)}
+        onFacetToggle={(f, v, c) => thenFocusResults(() => filterState.toggle(f, v, c))}
         {hideCountry}
       />
     </div>

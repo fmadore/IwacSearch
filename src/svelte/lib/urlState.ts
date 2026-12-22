@@ -1,5 +1,5 @@
 import type { ActiveFilters, SearchState, ViewMode, YearRange } from './types';
-import { SORT_VALUES } from './i18n';
+import { isFacetField, isSortValue, type CardKind } from './i18n';
 import { sameYearRange } from './yearBounds';
 
 /**
@@ -97,11 +97,15 @@ export const PAGE_SIZES: readonly number[] = [10, 20, 50];
  * makes a block ignore its configured Default sort and, because the SSR
  * skip-check compares against `bootstrap.default_sort`, throw away the
  * server-rendered first page on every mount.
+ *
+ * `card` names the collection behind the surface: its facets and sort orders
+ * are the ones a URL may ask for.
  */
 export function readUrlState(
   href: string = window.location.href,
   prefix = '',
   defaultSort: string = FALLBACK_SORT,
+  card: CardKind = 'content',
 ): SearchState {
   const url = new URL(href);
   const params = url.searchParams;
@@ -122,6 +126,10 @@ export function readUrlState(
       ? LEGACY_FILTER_FIELDS[rawField]
       : undefined;
     const field = alias ?? rawField;
+    // A well-formed name this collection cannot filter on — a facet retired
+    // since the link was made, the other collection's — is dropped: sent, it
+    // failed the whole search, and Retry failed again.
+    if (!isFacetField(field, card)) continue;
     // getAll handles repeated keys. A value is split on `,` ONLY for a
     // closed vocabulary (see LEGACY_COMMA_FIELDS): open fields carry real
     // values with commas in them, which a blanket split turned into two
@@ -146,7 +154,7 @@ export function readUrlState(
     // `found` ("every match is reachable"), so a shared deep link must not
     // be silently re-clamped to an arbitrary low page.
     page: clampInt(params.get(`${prefix}page`), 1, 10000, 1),
-    sort: parseSort(params.get(`${prefix}sort`), defaultSort),
+    sort: parseSort(params.get(`${prefix}sort`), defaultSort, card),
     filters,
     yearRange: parseYearRange(params, prefix),
     perPage: parsePerPage(params.get(`${prefix}per`)),
@@ -189,9 +197,9 @@ function parseView(raw: string | null): ViewMode | null {
  * absent param does. `defaultSort` itself is server-supplied and trusted, so
  * it is never filtered.
  */
-function parseSort(raw: string | null, defaultSort: string): string {
+function parseSort(raw: string | null, defaultSort: string, card: CardKind): string {
   if (!raw) return defaultSort;
-  return SORT_VALUES.has(raw) ? raw : defaultSort;
+  return isSortValue(raw, card) ? raw : defaultSort;
 }
 
 /*
@@ -489,8 +497,10 @@ export function onUrlPop(
   handler: (state: SearchState) => void,
   prefix = '',
   defaultSort: string = FALLBACK_SORT,
+  card: CardKind = 'content',
 ): () => void {
-  const listener = (): void => handler(readUrlState(window.location.href, prefix, defaultSort));
+  const listener = (): void =>
+    handler(readUrlState(window.location.href, prefix, defaultSort, card));
   window.addEventListener('popstate', listener);
   return () => window.removeEventListener('popstate', listener);
 }
@@ -517,10 +527,10 @@ function clampInt(raw: string | null, min: number, max: number, fallback: number
 }
 
 /**
- * Allowlist for facet field names — they go straight into a Typesense
- * filter_by, so we want to be sure the URL hasn't smuggled in something
- * like `f.is_public:=false` to bypass the public scope. Schema fields
- * follow snake_case ending in _ss / _s / _txt etc.
+ * The shape of a facet field name — it goes straight into a Typesense
+ * filter_by, so the URL must not smuggle in filter syntax
+ * (`f.is_public:=false`). Whether the collection HAS the field is
+ * isFacetField's question, asked once legacy names are resolved.
  */
 function isValidFieldName(name: string): boolean {
   return /^[a-z][a-z0-9_]{0,40}$/.test(name);

@@ -102,13 +102,18 @@ const MAP_INCLUDE_FIELDS = [
   'title',
   'entity_type_s',
   'frequency',
-  'coordinates',
   'geo',
   // The record link is built from it when identifier URLs resolve (siteUrl.ts).
   'identifier',
   'omeka_url',
-  'country_ss',
 ].join(',');
+
+/**
+ * Facets counted without their own selection, per search. The request may
+ * already hold four searches (page, histogram, other count, span), and the
+ * scoped key caps it at ten (MULTI_SEARCH_LIMIT).
+ */
+const MAX_OPEN_FACETS = 6;
 
 /** `found` from one multi_search entry, or undefined for a per-search error. */
 function readCount(
@@ -124,6 +129,43 @@ function readCount(
  */
 function isStopwordError(message: string): boolean {
   return /stopword set/i.test(message);
+}
+
+/** `filters` without `field`'s own selection. */
+function withoutOwnFilter(filters: ActiveFilters | undefined, field: string): ActiveFilters {
+  return Object.fromEntries(Object.entries(filters ?? {}).filter(([name]) => name !== field));
+}
+
+/**
+ * Put a facet's own-selection-free counts in place of the main search's.
+ *
+ * A value the reader selected keeps the main search's own count — the one
+ * the list on screen shows — and stays listed even when it ranks below the
+ * top values returned. (The two counts can differ by a few: Typesense widens
+ * a search to near spellings when it finds little, so a query under a narrow
+ * filter can match a little more than the same query without it.)
+ */
+function openFacet(
+  response: IwacSearchResponse,
+  field: string,
+  selected: readonly string[],
+  result: IwacSearchResponse | TypesensePerSearchError | undefined,
+): void {
+  if (!result || perSearchError(result)) return; // keep the narrowed counts
+  const open = (result as IwacSearchResponse).facet_counts?.find((f) => f.field_name === field);
+  if (!open) return;
+  const values = [...new Set([...selected, ...open.counts.map((c) => c.value)])];
+  response.facet_counts = response.facet_counts?.map((facet) =>
+    facet.field_name === field
+      ? {
+          ...open,
+          counts: values.map((value) => {
+            const counted = selected.includes(value) ? facet : open;
+            return counted.counts.find((c) => c.value === value) ?? { value, count: 0 };
+          }),
+        }
+      : facet,
+  );
 }
 
 /** What search() returns: the page of results, plus the histogram and span if asked. */
@@ -226,6 +268,14 @@ export class TypesenseClient {
   private readonly suggestAbort = { typeahead: new AbortSlot(), didYouMean: new AbortSlot() };
   private readonly unionAbort = new AbortSlot();
 
+  /**
+   * Last count of the population a search does NOT list (the hybrid set beside
+   * a keyword list, the keyword matches beside an opted-in one), keyed by
+   * everything it depends on. Counting the hybrid set embeds the query and
+   * runs a nearest-neighbour search, so a page turn or a sort reuses it.
+   */
+  private otherCount: { key: string; value: number } | null = null;
+
   constructor(private readonly bootstrap: IwacBootstrap) {}
 
   /**
@@ -242,7 +292,10 @@ export class TypesenseClient {
    * one entry per facet field. They're combined with the block's
    * locked_filters using `&&`. Selections within a single field use OR
    * semantics — `country_ss:=[\`Burkina Faso\`,\`Niger\`]` matches docs
-   * in either country.
+   * in either country. So that a second country can be ticked at all, each
+   * facet with a selection is counted once more WITHOUT that selection
+   * ({@link openFacet}): counted under it, a single-valued field lists only
+   * the value already chosen.
    */
   async search(args: {
     q: string;
@@ -295,6 +348,13 @@ export class TypesenseClient {
     const filterByWithoutYears = args.withYearDistribution ? this.filterByOf(args, false) : '';
 
     const facets = args.facetBy ?? this.bootstrap.prominent_facets;
+    const openFacets = facets
+      .filter((field) => (args.activeFilters?.[field]?.length ?? 0) > 0)
+      .slice(0, MAX_OPEN_FACETS);
+
+    const otherKey = JSON.stringify([q, filterBy, ctx.hybrid]);
+    const knownOther = this.otherCount?.key === otherKey ? this.otherCount.value : undefined;
+    const countOther = ctx.offers && knownOther === undefined;
 
     // The body is built as a function so the stopword-recovery retry can
     // re-issue the request without the `stopwords` field.
@@ -360,8 +420,9 @@ export class TypesenseClient {
           : []),
         // The population NOT listed, counted: the hybrid set beside a keyword
         // list (what the offer promises), or the keyword matches beside an
-        // opted-in hybrid list. A search that offers nothing is its own count.
-        ...(ctx.offers
+        // opted-in hybrid list. A search that offers nothing is its own count,
+        // and one already counted (a page turn, a sort) is not counted again.
+        ...(countOther
           ? [
               {
                 collection,
@@ -373,11 +434,25 @@ export class TypesenseClient {
             ]
           : []),
         ...(args.withYearSpan ? [this.yearSpanSearch(ctx, includeStopwords)] : []),
+        ...openFacets.map((field) => ({
+          collection,
+          ...queryPolicy(q, ctx.queryBy, includeStopwords),
+          filter_by:
+            this.filterByOf(
+              { ...args, activeFilters: withoutOwnFilter(args.activeFilters, field) },
+              true,
+            ) || undefined,
+          facet_by: field,
+          max_facet_values: MAX_FACET_VALUES,
+          per_page: 0,
+          enable_analytics: false,
+        })),
       ],
     });
-    // Sub-search positions: [main, histogram?, other count?, span?].
+    // Sub-search positions: [main, histogram?, other count?, span?, open facets…].
     const countIndex = args.withYearDistribution ? 2 : 1;
-    const spanIndex = countIndex + (ctx.offers ? 1 : 0);
+    const spanIndex = countIndex + (countOther ? 1 : 0);
+    const facetIndex = spanIndex + (args.withYearSpan ? 1 : 0);
 
     return this.withStopwordRetry({
       label: 'Search',
@@ -393,11 +468,20 @@ export class TypesenseClient {
       },
     }).then((response) => {
       if (!isBrowse) {
-        const other = ctx.offers ? readCount(lastEnvelope?.results?.[countIndex]) : undefined;
+        const other = countOther ? readCount(lastEnvelope?.results?.[countIndex]) : knownOther;
+        if (ctx.offers && other !== undefined) this.otherCount = { key: otherKey, value: other };
         response.keyword_found = ctx.hybrid ? other : response.found;
         if (ctx.offers) response.hybrid_found = ctx.hybrid ? response.found : other;
         response.blended = ctx.hybrid;
       }
+      openFacets.forEach((field, i) =>
+        openFacet(
+          response,
+          field,
+          args.activeFilters?.[field] ?? [],
+          lastEnvelope?.results?.[facetIndex + i],
+        ),
+      );
       const outcome: SearchOutcome = { response };
       if (args.withYearSpan) {
         const span = readYearSpan(lastEnvelope?.results?.[spanIndex]);
@@ -472,9 +556,10 @@ export class TypesenseClient {
    * and filter on a value that isn't in the top `max_facet_values` the main
    * search returns (e.g. an author beyond the first 50 on the references
    * surface). Uses Typesense `facet_query` — the same mechanism suggest() uses
-   * for entities — scoped to the same locked_filters + active filters + year
-   * range + current query as the live results, so the counts shown match what
-   * selecting the value would yield.
+   * for entities — scoped to the same locked_filters + year range + current
+   * query as the live results and to every OTHER facet's selection. The
+   * field's own is left out, as in search(): its values combine with OR, so
+   * the ones not selected yet have to stay findable.
    *
    * Returns the matching facet counts (value + count). Blank query → [].
    */
@@ -494,7 +579,10 @@ export class TypesenseClient {
     const text = args.query.trim();
     if (!text) return [];
 
-    const { key, collection, q, filterBy, queryBy } = await this.resolveContext(args);
+    const { key, collection, q, filterBy, queryBy } = await this.resolveContext({
+      ...args,
+      activeFilters: withoutOwnFilter(args.activeFilters, args.field),
+    });
 
     const buildBody = (stopwords: boolean) => ({
       searches: [
@@ -558,68 +646,17 @@ export class TypesenseClient {
     activeFilters?: ActiveFilters;
     yearRange?: YearRange | null;
   }): Promise<{ docs: IwacDoc[]; found: number }> {
-    const { key, collection, q, filterBy, queryBy, sortBy, exact } =
-      await this.resolveContext(args);
-
-    const docs: IwacDoc[] = [];
-    let found = 0;
-    // Stopwords mirror the live search so the export matches what the user
-    // sees; dropped after the first stopword-set-missing error (same
-    // degradation path as search()).
-    let useStopwords = !exact;
-    const pages = Math.ceil(EXPORT_MAX_HITS / 250);
-
-    for (let page = 1; page <= pages; page++) {
-      const body = {
-        searches: [
-          {
-            collection,
-            ...queryPolicy(q, queryBy, useStopwords),
-            enable_analytics: false,
-            filter_by: filterBy || undefined,
-            sort_by: sortBy,
-            page,
-            per_page: 250,
-            include_fields: EXPORT_INCLUDE_FIELDS,
-            highlight_fields: 'none',
-          },
-        ],
-      };
-      let json: MultiSearchEnvelope;
-      try {
-        json = await this.post<MultiSearchEnvelope>(
-          this.bootstrap.endpoints.search,
-          key.key,
-          body,
-          'Export',
-        );
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        if (useStopwords && isStopwordError(message)) {
-          this.warnStopwords();
-          useStopwords = false;
-          page--; // retry this page without stopwords
-          continue;
-        }
-        throw e;
-      }
-      const first = json.results?.[0];
-      const err = perSearchError(first);
-      if (err && useStopwords && isStopwordError(err.error)) {
-        this.warnStopwords();
-        useStopwords = false;
-        page--; // retry this page without stopwords
-        continue;
-      }
-      const result = validateSearchResult('Export', first);
-      found = result.found;
-      docs.push(...result.hits.map((h) => h.document));
-      if (docs.length >= found || docs.length >= EXPORT_MAX_HITS) {
-        break;
-      }
-    }
-
-    return { docs: docs.slice(0, EXPORT_MAX_HITS), found };
+    const ctx = await this.resolveContext(args);
+    return this.pageAll(
+      ctx,
+      {
+        filter_by: ctx.filterBy || undefined,
+        sort_by: ctx.sortBy,
+        include_fields: EXPORT_INCLUDE_FIELDS,
+      },
+      EXPORT_MAX_HITS,
+      'Export',
+    );
   }
 
   /**
@@ -635,38 +672,62 @@ export class TypesenseClient {
     signal?: AbortSignal;
   }): Promise<IwacDoc[]> {
     const ctx = await this.resolveContext(args);
-    const { key, collection, q, queryBy, isBrowse } = ctx;
-    // Markers only exist for entities that parsed a geopoint.
-    const filterBy = combineFilters('has_coords:=true', ctx.filterBy);
+    const { docs } = await this.pageAll(
+      ctx,
+      {
+        // Markers only exist for entities that parsed a geopoint.
+        filter_by: combineFilters('has_coords:=true', ctx.filterBy),
+        // Most-mentioned first, so the cap keeps the important markers.
+        sort_by: ctx.isBrowse ? 'frequency:desc' : '_text_match:desc',
+        include_fields: MAP_INCLUDE_FIELDS,
+      },
+      MAP_MAX_HITS,
+      'Map',
+      args.signal,
+    );
+    return docs;
+  }
 
+  /**
+   * Every document of one result set, up to `max`, in Typesense's largest
+   * pages (250). A missing stopword set degrades as everywhere else
+   * ({@link auxiliary}).
+   */
+  private async pageAll(
+    ctx: SearchContext,
+    params: object,
+    max: number,
+    label: string,
+    signal?: AbortSignal,
+  ): Promise<{ docs: IwacDoc[]; found: number }> {
     const docs: IwacDoc[] = [];
-    const pages = Math.ceil(MAP_MAX_HITS / 250);
-    for (let page = 1; page <= pages; page++) {
-      args.signal?.throwIfAborted();
-      const buildBody = (stopwords: boolean) => ({
-        searches: [
-          {
-            collection,
-            ...queryPolicy(q, queryBy, stopwords),
-            enable_analytics: false,
-            filter_by: filterBy,
-            // Most-mentioned first, so the cap keeps the important markers.
-            sort_by: isBrowse ? 'frequency:desc' : '_text_match:desc',
-            page,
-            per_page: 250,
-            include_fields: MAP_INCLUDE_FIELDS,
-            highlight_fields: 'none',
-          },
-        ],
-      });
-      const json = await this.auxiliary(key.key, buildBody, 'Map', args.signal);
-      const result = validateSearchResult('Map', json.results?.[0]);
+    let found = 0;
+    for (let page = 1; page <= Math.ceil(max / 250); page++) {
+      signal?.throwIfAborted();
+      const json = await this.auxiliary(
+        ctx.key.key,
+        (stopwords) => ({
+          searches: [
+            {
+              collection: ctx.collection,
+              ...queryPolicy(ctx.q, ctx.queryBy, stopwords),
+              enable_analytics: false,
+              ...params,
+              page,
+              per_page: 250,
+              highlight_fields: 'none',
+            },
+          ],
+        }),
+        label,
+        signal,
+      );
+      const result = validateSearchResult(label, json.results?.[0]);
+      found = result.found;
       docs.push(...result.hits.map((h) => h.document));
-      if (docs.length >= result.found || docs.length >= MAP_MAX_HITS) {
-        break;
-      }
+      if (docs.length >= found || docs.length >= max) break;
     }
-    return docs.slice(0, MAP_MAX_HITS);
+    return { docs: docs.slice(0, max), found };
   }
 
   /**
@@ -719,6 +780,10 @@ export class TypesenseClient {
 
     const buildBody = (includeStopwords: boolean) => ({
       union: true,
+      // The default (true) is for overlapping searches. These two collections
+      // share no document, and it under-reports `found`: "hadj" said 7,319
+      // where the legs hold 7,392.
+      remove_duplicates: false,
       searches: args.searches.map((s) => ({
         collection: s.collection,
         // The listed legs are keyword-only until the reader opts in.
@@ -899,12 +964,6 @@ export class TypesenseClient {
     );
   }
 
-  /**
-   * Resolve the shared request context. See {@link SearchContext}.
-   *
-   * @param includeYearRange  false only for the year histogram, which must
-   *   show the full span regardless of the selected window.
-   */
   /** Locked + active facet filters, with or without the year range. */
   private filterByOf(
     args: { activeFilters?: ActiveFilters; yearRange?: YearRange | null },
@@ -917,6 +976,11 @@ export class TypesenseClient {
     );
   }
 
+  /**
+   * Resolve the shared request context. See {@link SearchContext}.
+   * `includeYearRange` is false only for the year histogram, which must show
+   * the full span regardless of the selected window.
+   */
   private async resolveContext(args: {
     q: string;
     activeFilters?: ActiveFilters;

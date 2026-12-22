@@ -103,13 +103,26 @@
     if (enabled) history = readHistory();
   });
 
+  // The rows below describe `query` as typed; the ones still on screen answer
+  // the text before it. Enter must run what is in the box, so every keystroke
+  // re-arms the search action rather than waiting for the answer to do it.
+  $effect(() => {
+    void query;
+    highlightedIndex = 0;
+  });
+
   // Two row modes share one flat, keyboard-navigable list (shared model in
   // lib/suggestions.ts): a typed prefix builds search + article + entity
   // rows (the search action first, so Enter runs the search); an EMPTY
   // focused box shows recent searches instead.
   const isPrefixMode = $derived(query.trim().length >= 2);
-  const rows = $derived.by<SuggestRow[]>(() =>
-    isPrefixMode ? buildSuggestRows(query, articles, entities) : buildHistoryRows(history),
+  const rows = $derived.by<SuggestRow[]>(
+    () =>
+      isPrefixMode
+        ? buildSuggestRows(query, articles, entities)
+        : query.trim() === ''
+          ? buildHistoryRows(history)
+          : [], // one letter: too short to suggest from, and not a request for the history
   );
 
   const hasSuggestions = $derived(articles.length > 0 || entities.length > 0);
@@ -224,6 +237,16 @@
     onClose();
   }
 
+  /**
+   * The mouse highlights a row only by MOVING onto it. Rows that appear under
+   * a resting one fire mouseenter, and a mousemove with no movement; taking
+   * either as a choice made Enter open whichever record landed there instead
+   * of running the search.
+   */
+  function hover(e: MouseEvent, i: number): void {
+    if (e.movementX || e.movementY) highlightedIndex = i;
+  }
+
   // Public keydown handler — the parent passes input keydown into us so
   // navigation works while focus stays on the <input>.
   export function handleKeydown(e: KeyboardEvent): boolean {
@@ -314,7 +337,7 @@
             ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
-            onmouseenter={() => (highlightedIndex = i)}
+            onmousemove={(e) => hover(e, i)}
             role="option"
             tabindex="-1"
             aria-selected={i === highlightedIndex}
@@ -332,7 +355,7 @@
             ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
-            onmouseenter={() => (highlightedIndex = i)}
+            onmousemove={(e) => hover(e, i)}
             role="option"
             tabindex="-1"
             aria-selected={i === highlightedIndex}
@@ -349,7 +372,7 @@
             href={hrefOf(row)}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
-            onmouseenter={() => (highlightedIndex = i)}
+            onmousemove={(e) => hover(e, i)}
             role="option"
             tabindex="-1"
             aria-selected={i === highlightedIndex}
@@ -369,7 +392,7 @@
             ]}
             onmousedown={preventBlur}
             onclick={(e) => onRowClick(row, i, e)}
-            onmouseenter={() => (highlightedIndex = i)}
+            onmousemove={(e) => hover(e, i)}
             role="option"
             tabindex="-1"
             aria-selected={i === highlightedIndex}
@@ -425,7 +448,7 @@
    * Rows are a mix of <a> (article hits → real links, new-tab friendly)
    * and <button> (the "Search for…" + entity actions). This rule gives both
    * element types one row look, resetting the border, padding and radius of
-   * the theme's base <button> is quiet (outlined, ink, no shadow or lift — IWAC-theme 2.10+).
+   * the theme's base <button>, which is otherwise quiet (IWAC-theme 2.10+).
    */
   .iwac-suggest__item {
     display: flex;

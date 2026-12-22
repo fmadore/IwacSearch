@@ -88,3 +88,40 @@ describe('multi_search limit', () => {
     expect(sent[0]?.searches.length).toBeLessThanOrEqual(MULTI_SEARCH_LIMIT);
   });
 });
+
+/** Safari before 17.4 and Firefox before 124 have no AbortSignal.any: every search threw there. */
+describe('a browser without AbortSignal.any', () => {
+  /** A fetch that answers only by being aborted, as the platform's does. */
+  const hangingFetch = () =>
+    vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init!.signal!;
+          if (signal.aborted) reject(signal.reason);
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+
+  it('still searches, is superseded, and times out', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('AbortSignal', class {});
+    vi.stubGlobal('fetch', hangingFetch());
+
+    const superseded = new AbortController();
+    const first = postJson('/x', 'k', {}, 'Test', superseded.signal);
+    superseded.abort();
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(postJson('/x', 'k', {}, 'Test', superseded.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    // Not an AbortError: a timeout is shown to the reader, a superseded search is not.
+    const slow = expect(
+      postJson('/x', 'k', {}, 'Test', new AbortController().signal),
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await slow;
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+});

@@ -38,6 +38,8 @@ type Doc = { id: string; title: string } & Record<string, unknown>;
 
 const CONTENT_ALIAS = 'iwac_current';
 const INDEX_ALIAS = 'iwac_index_current';
+/** A larger content collection, for what three documents cannot show: a second page. */
+const ARCHIVE_ALIAS = 'iwac_archive_current';
 
 /** Midnight UTC, as the indexer stores publication dates. */
 const day = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / 1000;
@@ -86,6 +88,22 @@ export const CONTENT: Doc[] = [
     omeka_url: '/s/afrique_ouest/item/103',
   },
 ];
+
+const COUNTRIES = ['Burkina Faso', 'Niger', 'Togo', 'Bénin'];
+
+/** 32 articles, one a year from 1990, eight per country: "Hadj 1990" … "Hadj 2021". */
+const ARCHIVE: Doc[] = Array.from({ length: 32 }, (_, i) => ({
+  id: String(1000 + i),
+  title: `Hadj ${1990 + i}`,
+  type_s: i % 4 === 3 ? 'publication' : 'article',
+  date: day(`${1990 + i}-06-15`),
+  pub_year: 1990 + i,
+  country_ss: [COUNTRIES[Math.floor(i / 8)] ?? ''],
+  newspaper_ss: [i % 2 === 0 ? 'Sidwaya' : 'Le Sahel'],
+  topics_ss: ['Hadj'],
+  abstract: `Le départ des pèlerins en ${1990 + i}.`,
+  omeka_url: `/s/afrique_ouest/item/${1000 + i}`,
+}));
 
 export const ENTITIES: Doc[] = [
   {
@@ -268,6 +286,7 @@ h1 { font-family: var(--font-headings); }`;
 
 type Surface =
   | 'search'
+  | 'archive'
   | 'search-ssr'
   | 'search-legacy'
   | 'block'
@@ -332,6 +351,15 @@ function pageHtml(surface: Surface): string {
         return [
           'Search the collection',
           searchMount('standalone', contentBootstrap('standalone', false), 2),
+        ];
+      case 'archive':
+        return [
+          'Search the archive',
+          searchMount(
+            'standalone',
+            { ...contentBootstrap('standalone', false), collection_alias: ARCHIVE_ALIAS },
+            2,
+          ),
         ];
       case 'search-ssr':
         return [
@@ -461,9 +489,44 @@ function facetCounts(docs: Doc[], facetBy: unknown, facetQuery: unknown, maxValu
   });
 }
 
+/** What each collection can be filtered, faceted and sorted on, from its schema. */
+const fieldsOf = (file: string): Set<string> =>
+  new Set(
+    [...readFileSync(join(ROOT, 'data', file), 'utf8').matchAll(/^\s*- \{ name: (\w+),/gm)].map(
+      (m) => String(m[1]),
+    ),
+  );
+const CONTENT_FIELDS = fieldsOf('schema.yaml');
+const INDEX_FIELDS = fieldsOf('schema-index.yaml');
+
+/**
+ * The error Typesense answers for a field the collection does not have, or
+ * null. A stand-in that ignored one let a retired facet or a foreign sort
+ * pass here and fail on the site.
+ */
+function unknownField(search: Search): { code: number; error: string } | null {
+  const known = search.collection === INDEX_ALIAS ? INDEX_FIELDS : CONTENT_FIELDS;
+  const named = [
+    ...[...String(search.filter_by ?? '').matchAll(/(?:^|[\s(])(\w+):(?=[=<>])/g)].map((m) => m[1]),
+    ...String(search.sort_by ?? '')
+      .split(',')
+      .map((clause) => clause.split(/[(:]/)[0]),
+    ...String(search.facet_by ?? '').split(','),
+  ];
+  const missing = named.find((f) => f && f !== '_text_match' && !known.has(f));
+  return missing
+    ? { code: 400, error: `Could not find a field named \`${missing}\` in the schema.` }
+    : null;
+}
+
 /** One sub-search, answered over the in-memory collections. */
 export function answerSearch(search: Search, paging?: { page: number; perPage: number }) {
-  const pool = search.collection === INDEX_ALIAS ? ENTITIES : CONTENT;
+  const pool =
+    search.collection === INDEX_ALIAS
+      ? ENTITIES
+      : search.collection === ARCHIVE_ALIAS
+        ? ARCHIVE
+        : CONTENT;
   const q = String(search.q ?? '*');
   const matched = sortDocs(
     pool.filter((doc) => matchesQuery(doc, q) && matchesFilter(doc, search.filter_by)),
@@ -669,7 +732,9 @@ export async function serve(page: Page, surface: Surface = 'search'): Promise<Ap
           hits: merged.slice((pageNo - 1) * perPage, pageNo * perPage),
         });
       }
-      return json(route, { results: (body.searches ?? []).map((s) => answerSearch(s)) });
+      return json(route, {
+        results: (body.searches ?? []).map((s) => unknownField(s) ?? answerSearch(s)),
+      });
     }
     if (request.resourceType() === 'document') {
       return route.fulfill({ contentType: 'text/html', body: pageHtml(surface) });
