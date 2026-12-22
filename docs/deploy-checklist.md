@@ -5,6 +5,17 @@ The last two sections, **Required rollout** and **Acceptance**, are the 3.19.0
 baseline every later release builds on; [CHANGELOG.md](../CHANGELOG.md) has
 the full notes of each version.
 
+## Next release
+
+**A full reindex is recommended; the schemas are unchanged.** Public keys carry one more restriction,
+so install it promptly.
+
+- [ ] Install the module update, then revoke the search-only parent key in Typesense: keys minted before the update stay valid for up to an hour, and revoking their parent ends them at once. With the key cached in Omeka, `/discovery/health` mints the next one; a mounted key is replaced by hand (step 3 of [operations-3.19.md](operations-3.19.md)). Visitors with a page open renew their key on the next search.
+- [ ] `/discovery/health` answers 200 with `typesense.reachable` and the new `typesense.searchable` both true.
+- [ ] The maintenance page shows its panels and buttons as before (its styles moved to `asset/css/iwac-maintenance.css`).
+- [ ] Run the full reindex. Until a record is rebuilt or saved again it keeps its old item set IDs, thumbnail and source link.
+- [ ] On the search page, ticking one country leaves the others listed, and ticking a second adds its results.
+
 ## 3.33.0 (2026-12-06): OpenAlex and ORCID links
 
 **Schemas `iwac_v14` and `iwac_index_v7` — a full reindex is required.** The content collection gains
@@ -180,7 +191,7 @@ These are live-environment checks, still pending. Follow the ordered migration i
 - [ ] Upgrade the Omeka module to create the journal and rollback tables before resuming catalog writes.
 - [ ] Configure an alias-only search parent; replace any mounted wider key.
 - [ ] Run a full reindex and verify source/server counts, successful replay and both live aliases. This also applies all earlier schema migrations. Keep search in maintenance during the first privacy migration if the outgoing index contains values that must no longer be exposed.
-- [ ] Revoke old parent keys and purge external caches containing old bootstrap JSON.
+- [ ] Revoke old parent keys, open `/discovery/health` once so a revoked cached key is replaced, and purge external caches containing old bootstrap JSON.
 - [ ] Schedule the maintenance drain command every minute and verify the Omeka background worker.
 - [ ] Check pending count/oldest timestamp, logs and storage capacity for retained generations. Schedule explicit pruning as appropriate.
 

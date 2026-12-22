@@ -38,6 +38,15 @@ histogram bar and the requested range. A `date.from` / `date.to` outside the
 span is clamped onto it with `replaceState` once the span is known
 (`src/svelte/lib/yearBounds.ts`).
 
+Values within one facet combine with OR, facets with AND: Togo and Bénin
+together, then only their Sidwaya articles. For a second country to be there
+to tick, each facet that has a selection is counted once more without that
+selection, as an extra counts-only sub-search of the same request (up to six;
+`openFacet()` in `src/svelte/lib/typesense.ts`). A number beside an unticked
+value is therefore how many documents carry it under every other filter, not
+how many of the current results do. The value search inside a facet follows the same rule. A
+facet with no value in the current results and nothing selected is not shown.
+
 Block admins can override the visible facets per-instance via the page
 block form. The full catalog of facetable fields lives in
 `FacetCatalog::FACETABLE_FIELDS` (`src/Browse/FacetCatalog.php`) —
@@ -64,6 +73,12 @@ Defaults are omitted (clean URL on a fresh `/search`). Pagination uses
 `replaceState` to avoid history spam, and so does a typing burst after its
 first commit (one history entry per search, not one per pause — see
 `createTypingBurst`); everything else uses `pushState`.
+
+A URL can only ask for what the surface's own collection has: an unknown
+facet or sort (one retired since the link was made, or the other
+collection's) is dropped, because Typesense answers it with an error for the
+whole search. A page past the last one opens the last one, corrected with
+`replaceState`.
 
 Full-mode page blocks sync too, with every key namespaced by the block id
 (`?b42.q=…&b42.f.country_ss=…`), so several blocks on one page — and the
@@ -96,7 +111,10 @@ top, never asserted: the `embedding` field in `query_by` powers a hybrid
 search (Typesense fuses keyword and vector scores, so `laïcité au
 Burkina` also finds documents about secularism in Burkina Faso), but a
 hybrid search returns every keyword match **plus** the vector leg's
-nearest neighbours, which match no query word, as a fixed top-k. Listed
+nearest neighbours, which match no query word, as a fixed top-k. The client
+names that k (100, `SEMANTIC_NEIGHBOURS` in `lib/queryPolicy.ts`): Typesense's
+own default grows with the page and the page size, so the same search counted
+626 documents on its first pages, 695 further on and 737 in an export. Listed
 as results, they inflated the count (`koudouss` on the Benin block: 108
 "results" for 11 matches) and, under a date sort, filled the first page.
 Rank fusion does not even keep them after the matches: a neighbour's

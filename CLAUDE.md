@@ -30,7 +30,9 @@ provides the Typesense container, nginx `/search-api/` proxy, and backups.
   `filter_by: is_public:=true`, hardcoded in
   `PublicSearchPolicy` and `TypesenseSearchKeyProvider::mintPublicScopedKey()` (the shared sources
   of truth — deliberately NOT config-driven). Both are belt-and-suspenders
-  security controls. Loosening either requires sign-off. While the change
+  security controls. The policy's `filter_curated_hits: true` is part of the
+  filter, not a display option: without it Typesense does not apply `filter_by`
+  to curated and pinned hits. Loosening any of them requires sign-off. While the change
   journal lists resources the drain has not applied yet, a freshly minted key
   also carries `&& id:!=[…]` over them (the newest
   `ChangeJournal::HIDDEN_LIMIT`) and lives only
@@ -47,7 +49,8 @@ provides the Typesense container, nginx `/search-api/` proxy, and backups.
   server-side first-page render, though, so `Search\FilterExpression`
   refuses one that could escape that render's `is_public:=true` group (an
   unbalanced `)`, an unpaired backtick, a backslash, any `is_public`): on
-  save in the block's `onHydrate()`, and again before every render.
+  save in `Site\BlockLayout\BlockHydration` (the block's `onHydrate()`, which
+  also purifies the intro), and again before every render.
 
 - **Admin API key never reaches the browser.** It's read from
   `/run/secrets/typesense_api_key` by `TypesenseClientFactory` (the only
@@ -79,8 +82,9 @@ provides the Typesense container, nginx `/search-api/` proxy, and backups.
 - Alias names are `IwacInstance::CONTENT_ALIAS` / `INDEX_ALIAS` everywhere
   (web, rebuild, drain, analytics, key scope) — not configuration.
 - `SearchControllerFactory` — injects the scoped-key provider, the SSR
-  renderer, the `/discovery/health` probe and module config into the
-  controller (deliberately NOT the Typesense client itself). A new public
+  renderer, the `/discovery/health` probe (it searches with a visitor's own kind
+  of key, and replaces a cached parent key deleted on the server) and module
+  config into the controller (deliberately NOT the Typesense client itself). A new public
   action goes in `Module::PUBLIC_ACTIONS` (tested against the controllers),
   and a new public route in `Site\PublicRoutes` (tested against a snapshot).
 - `iwacItemSetSearch` (view helper, `Search\ItemSetSurface`) — the item-set
@@ -142,7 +146,8 @@ The cutover, retention and retry contracts are documented in `docs/operations-3.
   when `FacetCatalog::FACETABLE_FIELDS`, the schema YAMLs, and the i18n
   `FACET_LABELS` disagree. If you add a facet, all four must move together.
   The same script also pins the server contracts the client restates:
-  query_by/highlight constants, sort sets, the multi-search limit, the
+  query_by/highlight constants and sort sets (each field also against the schema
+  it runs on), the multi-search limit, the
   stopword, synonym and curation set names, the filter quoting of every
   numeric and boolean facet (client sets and `ScopeFilters::NUMERIC_FIELDS`
   against the schema types), and the public projection (`PublicSearchPolicy`
@@ -184,7 +189,8 @@ The cutover, retention and retry contracts are documented in `docs/operations-3.
   Security, upgrade steps in a bold lead line). The bump moves those entries under
   `## [X.Y.Z] - <date>`, dated like `CITATION.cff`, and leaves Unreleased empty;
   `check:versions` fails while the current version's section is missing, empty or
-  dated differently. `release.yml` publishes that section, its relative links
+  dated differently; `release.yml`, which passes it the tag, also fails while
+  anything is left under Unreleased. `release.yml` publishes that section, its relative links
   pointed at the tag, as the GitHub release notes, never `--generate-notes`,
   which for this direct-to-main history said only "Full Changelog". Preview
   them with `node scripts/release-notes.js X.Y.Z`.

@@ -88,7 +88,7 @@ Added in v11 (schema `iwac_v11`, entity schema `iwac_index_v5`):
 | ------------- | --------------------------------------------------------------------------------------------------------- |
 | `wikidata_id` | the bare QID of the first wikidata.org entity URI on `dcterms:identifier` (`ExternalIds::wikidataQid`), on content documents and entity documents alike; display-only, linked out from the card with the Wikidata mark |
 | `editor_ss` (changed) | now faceted (was display-only): a chapter's book editors and an edited volume's editors are facet toggles on the card |
-| `doi` (changed) | now always the bare `10.…` DOI: the doi.org address of a `bibo:doi` URI value first, else a typed DOI (`ExternalIds::doi`); a value that is not a DOI is dropped |
+| `doi` (changed) | now always the bare `10.…` DOI: the doi.org address of a `bibo:doi` URI value first, else a typed DOI (`ExternalIds::doi`); a value that is not a DOI is dropped, and an address whose escapes do not decode to UTF-8 (`caf%E9`) keeps them |
 
 Added in v10 (schema `iwac_v10`):
 
@@ -150,6 +150,17 @@ sets, and media thumbnail in one query each.
 A record's title — its own, and that of every authority it links to — is its
 public `dcterms:title`: the first French one, else the first untagged one, else
 the first in any language (lowest value id first; `OmekaSourceReader::preferredTitles`).
+
+Three more reading rules hold for every subset:
+
+- **Thumbnail**: the item's primary media, as its page shows, when that media is
+  public and has a thumbnail; else its first public media that has one.
+- **`item_set_ids`**: public item sets only. A private set still counts for the
+  derivations that read it as a cataloguing signal (the country of a per-country
+  set, the Notices split), but its ID is never indexed.
+- **`source_url`** (`fabio:hasURL`): the first `http(s)` URI value, else the
+  first `http(s)` literal (`PropertyValues::firstWebUrl`), never a link's label.
+  A value that is no web address is dropped.
 A monolingual record keeps the title it always had; a bilingual authority keeps
 its French name however its values are re-saved, which the French facet label
 tables depend on.
@@ -371,7 +382,7 @@ Adding a content subset = drop a `MyMapper extends AbstractMapper` declaring
 its `classIds()` + `readTerms()`, and register it in
 `MapperRegistry::default()` (`src/Indexer/Mapper/MapperRegistry.php`) — the
 ONE registration point both the bulk pipeline (`ReindexOrchestrator`) and
-the incremental pipeline (`IncrementalIndexerFactory`) construct from.
+the incremental pipeline (`IncrementalIndexer::create()`) construct from.
 Never register mappers in the entry points (`cli/reindex.php`,
 `Job\BulkReindex`) — they are thin wrappers. The reindexer iterates
 `MapperRegistry::subsets()`, so the orchestrator needs no edit either.
