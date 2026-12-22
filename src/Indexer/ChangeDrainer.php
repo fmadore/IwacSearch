@@ -22,14 +22,24 @@ final class ChangeDrainer
     /** How long one worker drains before it hands over to a successor job. */
     public const WORK_SECONDS = 300;
 
+    /**
+     * How long one batch waits for saves in flight to finish. Well inside
+     * WorkerLease::STALE_SECONDS, since the worker does not beat meanwhile.
+     */
+    public const GATE_WAIT_SECONDS = 5;
+
     /** @var Closure(int): void */
     private readonly Closure $sleep;
 
-    /** @param ?Closure(int): void $sleep test seam; defaults to sleep() */
+    /**
+     * @param ?Closure(int): void $sleep       test seam; defaults to sleep()
+     * @param int                 $gateWaitSeconds see GATE_WAIT_SECONDS; 0 yields at once
+     */
     public function __construct(
         private readonly Connection $connection,
         private readonly IncrementalIndexer $indexer,
         ?Closure $sleep = null,
+        private readonly int $gateWaitSeconds = self::GATE_WAIT_SECONDS,
     ) {
         $this->sleep = $sleep ?? static function (int $seconds): void {
             sleep($seconds);
@@ -38,8 +48,8 @@ final class ChangeDrainer
 
     /**
      * One pass: batches of pending rows until the journal is empty, the time
-     * is up, $stop says so, or a lock is busy (a save in flight, the rebuild
-     * cutover, another drainer) — then it yields rather than wait.
+     * is up, $stop says so, or a lock stays busy (a long save, the rebuild
+     * cutover, another drainer) — then it yields.
      *
      * @param ?Closure(): bool $stop
      * @param ?Closure(): void $beat called after every applied batch
@@ -57,11 +67,15 @@ final class ChangeDrainer
                 break;
             }
             // The snapshot needs every stripe of the mutation gate (no save
-            // between its pre and post events), taken without waiting: a save
-            // in flight makes this pass yield. Never hold the gate while
-            // waiting for another worker's HTTP import either; that worker
-            // (or the scheduled drain) consumes these rows.
-            if (!$mutation->tryAcquire()) {
+            // between its pre and post events). Wait briefly for the saves in
+            // flight: under steady saving there is always one, so a drain
+            // that only ever tried would never run. A save that starts
+            // meanwhile takes a stripe not reached yet, and at worst waits
+            // out this bound. Never hold the gate while waiting for another
+            // worker's HTTP import; that worker (or the scheduled drain)
+            // consumes these rows.
+            $wait = min($this->gateWaitSeconds, max(0, (int) ceil($deadline - microtime(true))));
+            if (!$mutation->tryAcquire($wait)) {
                 return $count;
             }
             try {
@@ -152,7 +166,7 @@ final class ChangeDrainer
                 return $processed;
             }
             if ($pass === 0) {
-                // Rows are pending but a lock was busy: a save in flight, the
+                // Rows are pending but a lock stayed busy: a long save, the
                 // rebuild cutover, or another drainer. Poll rather than spin.
                 ($this->sleep)(1);
             }

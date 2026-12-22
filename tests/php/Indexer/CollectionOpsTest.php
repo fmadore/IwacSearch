@@ -250,7 +250,7 @@ final class CollectionOpsTest extends TestCase
 
     public function testImportAllHandlesAnEmptyStreamWithoutCallingTheServer(): void
     {
-        self::assertSame([0, 0], $this->ops()->importAll('c', [], 10));
+        self::assertSame([0, 0, []], $this->ops()->importAll('c', [], 10));
         self::assertSame([], $this->server->collections);
     }
 
@@ -320,9 +320,43 @@ final class CollectionOpsTest extends TestCase
         $this->ops()->flushBatch('c', [['id' => '1']]);
     }
 
-    public function testInvalidUtf8IsRejectedBeforeImport(): void
+    public function testADocumentThatCannotBeJsonIsRejectedAloneAndNeverSent(): void
     {
-        $this->expectException(\JsonException::class);
-        $this->ops()->flushBatch('c', [['id' => '1', 'ocr_text' => "\xB1\x31"]]);
+        // Typesense answers one line per document it was sent, so the
+        // outcomes must be matched to those, not to the original batch.
+        $this->server->importDecision = static fn (array $doc): bool => $doc['id'] !== '3';
+
+        $result = $this->ops()->flushBatch('c', [
+            ['id' => '1', 'ocr_text' => "\xB1\x31"],
+            ['id' => '2', 'ocr_text' => 'été'],
+            ['id' => '3', 'ocr_text' => 'refused by the server'],
+            ['id' => '4', 'ocr_text' => 'fine'],
+        ]);
+
+        self::assertSame([2, 2, ['1', '3'], ['1']], $result);
+        self::assertSame(['2', '4'], array_column($this->server->collections['c'], 'id'));
+    }
+
+    public function testABatchWithNothingToSendMakesNoRequest(): void
+    {
+        $this->server->importResponse = 'any answer would be malformed';
+
+        self::assertSame([0, 1, ['1'], ['1']], $this->ops()->flushBatch('c', [['id' => '1', 'ocr_text' => "\xB1"]]));
+    }
+
+    public function testAnImportReportsEveryRejectedIdAcrossItsBatches(): void
+    {
+        $this->server->importDecision = static fn (array $doc): bool => (int) $doc['id'] % 3 !== 0;
+        $docs = array_map(static fn (int $id): array => ['id' => (string) $id], range(1, 7));
+
+        self::assertSame([5, 2, ['3', '6']], $this->ops()->importAll('c', $docs, 2));
+    }
+
+    public function testRejectedDocumentsAreNamedWithinReason(): void
+    {
+        self::assertSame('1 document (12)', CollectionOps::nameRejected(1, ['12']));
+        self::assertSame('2 documents (12, 34)', CollectionOps::nameRejected(2, ['12', '34']));
+        self::assertSame('11 documents (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …)', CollectionOps::nameRejected(11, array_map('strval', range(1, 11))));
+        self::assertSame('3 documents', CollectionOps::nameRejected(3, []));
     }
 }

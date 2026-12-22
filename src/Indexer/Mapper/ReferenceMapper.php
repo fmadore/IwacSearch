@@ -101,7 +101,7 @@ final class ReferenceMapper extends AbstractMapper
 
         // ── Body = the real abstract; outbound links ────────────────────────
         $this->maybeAdd($doc, 'abstract', $values->firstLiteral('dcterms:abstract'));
-        $this->maybeAdd($doc, 'source_url', $values->firstScalar('fabio:hasURL'));
+        $this->maybeAdd($doc, 'source_url', $values->firstWebUrl('fabio:hasURL'));
         // The bare DOI, whichever way it was catalogued: the doi.org address
         // of a URI value first (its label can be anything), else a typed one.
         $this->maybeAdd($doc, 'doi', ExternalIds::doi([

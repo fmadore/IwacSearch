@@ -55,9 +55,10 @@ interface MapperInterface
      *
      * `item_sets` is part of the contract, not incidental: the document /
      * photograph / reference mappers derive `country_ss` from per-country set
-     * membership, and every subset emits `item_set_ids`.
+     * membership, public or not, and every subset emits `item_set_ids` from
+     * `public_item_sets`, the ones a visitor may know about.
      *
-     * @param  array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>} $item
+     * @param  array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>} $item
      * @param  ?string $thumbnailUrl  first thumbnailed-media derivative URL, or null
      * @return array<string,mixed>|null  null = skip this item
      */

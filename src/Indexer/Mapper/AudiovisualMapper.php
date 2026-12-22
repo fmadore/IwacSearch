@@ -90,7 +90,7 @@ final class AudiovisualMapper extends AbstractMapper
 
         // Set before addMediaFields — the platform derivation reads it to tell
         // YouTube from any other web host.
-        $this->maybeAdd($doc, 'source_url', $values->firstScalar('fabio:hasURL'));
+        $this->maybeAdd($doc, 'source_url', $values->firstWebUrl('fabio:hasURL'));
 
         $this->addCommonFacets($doc, $values, 'channel_ss');
         // No known publisher: the per-country YouTube set, then the place

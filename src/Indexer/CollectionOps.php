@@ -85,29 +85,44 @@ final class CollectionOps
      * Import a document stream in fixed-size batches, accumulating totals.
      *
      * @param  iterable<array<string,mixed>> $docs
-     * @return array{0: int, 1: int} [indexed, errors]
+     * @return array{0: int, 1: int, 2: list<string>} [indexed, errors, ids of the rejected documents]
      */
     public function importAll(string $collection, iterable $docs, int $batchSize = 200): array
     {
         $batch   = [];
         $indexed = 0;
         $errors  = 0;
+        $rejected = [];
 
         foreach ($docs as $doc) {
             $batch[] = $doc;
             if (count($batch) >= $batchSize) {
-                [$ok, $err] = $this->flushBatch($collection, $batch);
+                [$ok, $err, $ids] = $this->flushBatch($collection, $batch);
                 $indexed += $ok;
                 $errors  += $err;
+                array_push($rejected, ...$ids);
                 $batch = [];
             }
         }
         if ($batch !== []) {
-            [$ok, $err] = $this->flushBatch($collection, $batch);
+            [$ok, $err, $ids] = $this->flushBatch($collection, $batch);
             $indexed += $ok;
             $errors  += $err;
+            array_push($rejected, ...$ids);
         }
-        return [$indexed, $errors];
+        return [$indexed, $errors, $rejected];
+    }
+
+    /**
+     * Rejected documents as the message of the check that refuses them names
+     * them: "2 documents (12, 34)", the first ten.
+     *
+     * @param list<string> $ids
+     */
+    public static function nameRejected(int $errors, array $ids): string
+    {
+        $named = implode(', ', array_slice($ids, 0, 10)) . (count($ids) > 10 ? ', …' : '');
+        return $errors . ($errors === 1 ? ' document' : ' documents') . ($named === '' ? '' : " ({$named})");
     }
 
     /**
@@ -266,18 +281,45 @@ final class CollectionOps
     /**
      * Bulk-import a batch via the JSONL endpoint.
      *
+     * A document that cannot be written as JSON (bytes that are not UTF-8, a
+     * non-finite number) is never sent: it counts as rejected, with its id,
+     * and the rest of the batch is imported. It used to throw for the whole
+     * batch, so one such record held up every later change in the journal.
+     * Those ids are returned apart as well, because the fault is the
+     * document's for certain, where a refusal by the server may be the
+     * server's ({@see IncrementalIndexer::applySnapshot()}).
+     *
      * @param  list<array<string,mixed>> $batch
-     * @return array{0: int, 1: int, 2: list<string>} [ok, errors, ids of the rejected documents]
+     * @return array{0: int, 1: int, 2: list<string>, 3: list<string>}
+     *   [ok, errors, ids of every rejected document, ids of those never sent]
      */
     public function flushBatch(string $collection, array $batch): array
     {
         $this->checkCancellation();
         if ($batch === []) {
-            return [0, 0, []];
+            return [0, 0, [], []];
         }
+        $ok = $err = 0;
+        $rejected = $unsendable = $sent = [];
         $jsonl = '';
         foreach ($batch as $doc) {
-            $jsonl .= json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+            try {
+                $jsonl .= json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+            } catch (\JsonException $e) {
+                $err++;
+                $id = $doc['id'] ?? null;
+                if (is_string($id) || is_int($id)) {
+                    $rejected[] = $unsendable[] = (string) $id;
+                }
+                if ($err <= 3) {
+                    $this->logger->warning("Document cannot be written as JSON ({$this->logLabel})", ['id' => $id, 'error' => $e->getMessage()]);
+                }
+                continue;
+            }
+            $sent[] = $doc;
+        }
+        if ($sent === []) {
+            return [0, $err, $rejected, $unsendable];
         }
 
         $response = $this->client()->collections[$collection]->documents->import(
@@ -292,11 +334,9 @@ final class CollectionOps
         }
         $body = trim($response);
         $lines = $body === '' ? [] : preg_split("/\r?\n/", $body);
-        if ($lines === false || count($lines) !== count($batch)) {
+        if ($lines === false || count($lines) !== count($sent)) {
             throw new RuntimeException('Import response count does not match submitted documents.');
         }
-        $ok = $err = 0;
-        $rejected = [];
         foreach ($lines as $offset => $line) {
             if ($line === '') {
                 continue;
@@ -313,7 +353,7 @@ final class CollectionOps
                 $ok++;
             } else {
                 $err++;
-                $id = $batch[$offset]['id'] ?? null;
+                $id = $sent[$offset]['id'] ?? null;
                 if (is_string($id) || is_int($id)) {
                     $rejected[] = (string) $id;
                 }
@@ -322,7 +362,7 @@ final class CollectionOps
                 }
             }
         }
-        return [$ok, $err, $rejected];
+        return [$ok, $err, $rejected, $unsendable];
     }
 
     /** The collection an alias currently points at, or null if absent; transport failures propagate. */

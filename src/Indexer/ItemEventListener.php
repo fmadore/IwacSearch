@@ -10,6 +10,7 @@ use Laminas\EventManager\Event;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
+use WeakMap;
 
 /** Journal writes and dependencies while holding the short cutover gate. No Typesense I/O. */
 final class ItemEventListener
@@ -24,6 +25,9 @@ final class ItemEventListener
     private readonly WriteGate $gate;
     private readonly ChangeJournal $journal;
 
+    /** @var WeakMap<object, array<int, bool>> item set update request → its sets' visibility before the write */
+    private WeakMap $visibilityBefore;
+
     /** @param Closure(): void $dispatch */
     public function __construct(
         private readonly Connection $connection,
@@ -35,6 +39,7 @@ final class ItemEventListener
         // each other, only for the drain snapshot or the rebuild cutover.
         $this->gate = $gate ?? new WriteGate(MutationLock::writer($connection));
         $this->journal = new ChangeJournal($connection);
+        $this->visibilityBefore = new WeakMap();
     }
 
     public static function isWriteOperation(mixed $operation): bool
@@ -43,15 +48,20 @@ final class ItemEventListener
     }
 
     /**
-     * Whether a write to an item set changes what its members' documents say.
+     * Whether a write to an item set takes its members out of it, so that
+     * their documents change whatever the write says.
      *
      * Members index only the IDs of their sets (`item_set_ids`, the country of
-     * a per-country set, the Notices split), never a set's title, description
-     * or visibility, and an item set write does not edit membership: that is
-     * saved on the item. So only removing the set changes its members. An
-     * update used to journal every member, which for the press set is the
-     * whole press corpus (~16,700 items), each hidden from public search
-     * until drained, for an edit that changes nothing in the index.
+     * a per-country set, the Notices split), never a set's title or
+     * description, and an item set write does not edit membership: that is
+     * saved on the item. So only removing the set does. An update used to
+     * journal every member, which for the press set is the whole press corpus
+     * (~16,700 items), each hidden from public search until drained, for an
+     * edit that changes nothing in the index.
+     *
+     * The one update that does change them is of the set's visibility, since
+     * `item_set_ids` lists public sets only: {@see visibilityChanged()}
+     * compares it before and after the write.
      */
     public static function changesSetMembership(mixed $operation): bool
     {
@@ -80,6 +90,7 @@ final class ItemEventListener
         }
         $this->gate->enter($request);
         try {
+            $operation = method_exists($request, 'getOperation') ? $request->getOperation() : null;
             $ids = $this->ids($request);
             $affected = $resource === 'items' ? $ids : [];
             if ($ids !== []) {
@@ -106,12 +117,12 @@ final class ItemEventListener
                         [$ids],
                         [Connection::PARAM_INT_ARRAY]
                     ));
-                    if (method_exists($request, 'getOperation') && self::changesSetMembership($request->getOperation())) {
-                        array_push($affected, ...array_map('intval', $this->connection->fetchFirstColumn(
-                            'SELECT DISTINCT item_id FROM item_item_set WHERE item_set_id IN (?)',
-                            [$ids],
-                            [Connection::PARAM_INT_ARRAY]
-                        )));
+                    if (self::changesSetMembership($operation)) {
+                        array_push($affected, ...$this->members($ids));
+                    } elseif ($operation === 'update') {
+                        // Not batch_update: Omeka runs it as one update
+                        // request per set, each with its own events.
+                        $this->visibilityBefore[$request] = $this->visibility($ids);
                     }
                 }
             }
@@ -142,6 +153,9 @@ final class ItemEventListener
             // Null when the pre event was skipped (`initialize => false`):
             // then there are no captured dependencies and no gate level to give back.
             $ids = $this->gate->pending($request) ?? [];
+            if ($resource === 'item_sets') {
+                array_push($ids, ...$this->members($this->visibilityChanged($request)));
+            }
             $response = $event->getParam('response');
             $content = $response?->getContent();
             foreach (is_array($content) ? $content : [$content] as $representation) {
@@ -187,6 +201,57 @@ final class ItemEventListener
         } finally {
             $this->gate->leave($request);
         }
+    }
+
+    /**
+     * The item sets this update made public or private, read from the catalog
+     * after the write rather than from the request, so whatever set the
+     * column counts.
+     *
+     * @return list<int>
+     */
+    private function visibilityChanged(object $request): array
+    {
+        $before = $this->visibilityBefore[$request] ?? [];
+        unset($this->visibilityBefore[$request]);
+        return array_keys(array_diff_assoc($this->visibility(array_keys($before)), $before));
+    }
+
+    /**
+     * @param  list<int> $ids
+     * @return array<int, bool> resource id → is_public
+     */
+    private function visibility(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->connection->executeQuery(
+            'SELECT id, is_public FROM resource WHERE id IN (?)',
+            [$ids],
+            [Connection::PARAM_INT_ARRAY]
+        )->fetchAllAssociative();
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row['id']] = (bool) $row['is_public'];
+        }
+        return $out;
+    }
+
+    /**
+     * @param  list<int> $itemSetIds
+     * @return list<int> the items in any of them
+     */
+    private function members(array $itemSetIds): array
+    {
+        if ($itemSetIds === []) {
+            return [];
+        }
+        return array_values(array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT item_id FROM item_item_set WHERE item_set_id IN (?)',
+            [$itemSetIds],
+            [Connection::PARAM_INT_ARRAY]
+        )));
     }
 
     /** @phpstan-assert-if-true object $request */

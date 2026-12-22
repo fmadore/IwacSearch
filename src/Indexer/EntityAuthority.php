@@ -87,8 +87,7 @@ final class EntityAuthority
      * Populate the cache by streaming the entity classes from MySQL.
      *
      * Idempotent: clears prior state first. The 244 Sujets-vs-Notices split
-     * needs item-set membership, so it's resolved in a second batched pass
-     * over the authority-file ids only.
+     * is read from each record's item sets, public or not ({@see addRecord()}).
      */
     public function build(OmekaSourceReader $reader): self
     {
@@ -132,7 +131,7 @@ final class EntityAuthority
     /**
      * Record one authority item into the cache.
      *
-     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>} $item
+     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>} $item
      */
     private function addRecord(array $item, PropertyValues $values, ?string $thumbnail): void
     {

@@ -121,13 +121,11 @@ final class ReindexOrchestrator
             $reader,
             $registry,
             $authority,
-            // Pass 2 counts occurrences itself, after the late changes.
-            null,
             new StopwordsSync($this->typesense, $this->moduleRoot . '/data/stopwords-fr.json', $this->logger),
             new CurationSync($this->typesense, $this->logger),
             new SynonymsSync($this->typesense, $this->moduleRoot . '/data/synonyms-fr.json', $this->logger),
             $this->logger,
-        ))->run(false);
+        ))->run();
         // Pass 1 mapped every record once: name the press titles it could not
         // place. Pass 2 re-maps them, so the resolver forgets on report.
         $countries->reportUnmapped($this->logger);
@@ -158,7 +156,7 @@ final class ReindexOrchestrator
                 }
             }
             $indexer = new IndexReindexer($ops, $indexSchema, $authority, $occurrences, new IndexEntityMapper(), $this->logger);
-            $indexStats = $indexer->run(false);
+            $indexStats = $indexer->run();
             $index = $indexStats['collection'];
             $entityIds = array_fill_keys($indexer->indexedIds(), true);
 

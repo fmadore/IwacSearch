@@ -171,4 +171,19 @@ final class PropertyValuesTest extends TestCase
         self::assertSame('', $v->firstPublicLiteral('dcterms:subject'));
         self::assertSame('', $v->firstScalar('dcterms:subject'));
     }
+
+    public function testAWebUrlIsAnAddressWhicheverWayItWasCatalogued(): void
+    {
+        $url = static fn (array ...$rows): string => PropertyValues::fromRows(['fabio:hasURL' => array_map(self::row(...), array_values($rows))])->firstWebUrl('fabio:hasURL');
+
+        self::assertSame('https://a.example/1', $url(['uri' => 'https://a.example/1', 'value' => 'Lire en ligne']));
+        self::assertSame('http://a.example/2', $url(['value' => ' http://a.example/2 ']));
+        // The URI value wins over a literal catalogued before it.
+        self::assertSame('https://a.example/3', $url(['value' => 'https://b.example'], ['uri' => 'https://a.example/3']));
+        // Nothing that could not be opened, or that a browser would run.
+        self::assertSame('https://b.example', $url(['uri' => 'urn:isbn:123'], ['value' => 'https://b.example']));
+        self::assertSame('', $url(['uri' => 'javascript:alert(1)', 'value' => 'www.example.org']));
+        self::assertSame('', $url(['value' => 'https:///nohost']));
+        self::assertSame('', $url());
+    }
 }

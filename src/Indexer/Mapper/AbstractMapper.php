@@ -7,6 +7,7 @@ namespace IwacSearch\Indexer\Mapper;
 use IwacSearch\Indexer\CountryResolver;
 use IwacSearch\Indexer\EntityAuthority;
 use IwacSearch\Indexer\ExternalIds;
+use IwacSearch\Indexer\LatinFolding;
 use IwacSearch\Indexer\PropertyValues;
 use IwacSearch\IwacInstance;
 
@@ -199,7 +200,7 @@ abstract class AbstractMapper implements MapperInterface
     /**
      * Identity + display + ACL skeleton common to every subset.
      *
-     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>} $item
+     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>} $item
      * @return array<string, mixed>
      */
     protected function buildBase(array $item, PropertyValues $values, ?string $thumbnailUrl): array
@@ -216,12 +217,13 @@ abstract class AbstractMapper implements MapperInterface
             'omeka_url' => SiteUrls::itemUrl($oid),
         ];
 
-        // Schema field item_set_ids (int32[], not faceted) — set memberships
-        // for future ACL/collection filtering. Was declared in schema.yaml
-        // from day one but never populated until 3.6.0 (caught by the
-        // check-schema-drift guard).
-        if ($item['item_sets'] !== []) {
-            $doc['item_set_ids'] = array_values($item['item_sets']);
+        // Schema field item_set_ids (int32[], not faceted): the PUBLIC sets the
+        // item belongs to, which is what a set's own page scopes by. A private
+        // set's id would tell any visitor who filters by it which items an
+        // editor grouped there. The derivations below (country, Notices) read
+        // the full `item_sets`.
+        if ($item['public_item_sets'] !== []) {
+            $doc['item_set_ids'] = $item['public_item_sets'];
         }
 
         // The IWAC record key when the record has one — a reference may list
@@ -317,11 +319,11 @@ abstract class AbstractMapper implements MapperInterface
     protected function addMediaFields(array &$doc, PropertyValues $values): void
     {
         $this->maybeAdd($doc, 'media_kind_s', self::MEDIA_KINDS[
-            $this->foldDiacritics(mb_strtolower(trim($values->firstDisplay('dcterms:type')), 'UTF-8'))
+            LatinFolding::fold(mb_strtolower(trim($values->firstDisplay('dcterms:type')), 'UTF-8'))
         ] ?? '');
 
         $platform = self::MEDIA_PLATFORMS[
-            $this->foldDiacritics(mb_strtolower(trim($values->firstDisplay('dcterms:medium')), 'UTF-8'))
+            LatinFolding::fold(mb_strtolower(trim($values->firstDisplay('dcterms:medium')), 'UTF-8'))
         ] ?? '';
         // A web medium plus a YouTube watch URL IS the YouTube platform; a
         // record with no medium at all but a YouTube URL is one too (the
@@ -605,21 +607,7 @@ abstract class AbstractMapper implements MapperInterface
             $surname = array_pop($parts);
             $name = $surname . ' ' . implode(' ', $parts);
         }
-        return $this->foldDiacritics(mb_strtolower($name, 'UTF-8'));
-    }
-
-    /** Fold the French/Latin-1 diacritics that occur in bylines down to ASCII. */
-    final protected function foldDiacritics(string $s): string
-    {
-        static $map = [
-            'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a',
-            'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e',
-            'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n',
-            'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o',
-            'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'ÿ' => 'y',
-            'œ' => 'oe', 'æ' => 'ae', 'ß' => 'ss',
-        ];
-        return strtr($s, $map);
+        return LatinFolding::fold(mb_strtolower($name, 'UTF-8'));
     }
 
     /**

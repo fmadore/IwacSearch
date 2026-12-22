@@ -33,7 +33,7 @@ final class EntityAuthorityResolveTest extends TestCase
         foreach ($records as [$id, $title, $aliases]) {
             $add->invoke(
                 $authority,
-                ['id' => $id, 'title' => $title, 'is_public' => true, 'class' => IwacInstance::CLASS_PERSON, 'template' => null, 'item_sets' => []],
+                ['id' => $id, 'title' => $title, 'is_public' => true, 'class' => IwacInstance::CLASS_PERSON, 'template' => null, 'item_sets' => [], 'public_item_sets' => []],
                 PropertyValues::fromRows(['dcterms:alternative' => array_map(
                     static fn(string $alias): array => ['vrid' => null, 'value' => $alias, 'uri' => null, 'title' => null, 'vpub' => true],
                     $aliases,
@@ -80,7 +80,7 @@ final class EntityAuthorityResolveTest extends TestCase
         foreach ($records as $id => $identifiers) {
             $add->invoke(
                 $authority,
-                ['id' => $id, 'title' => 'Entity ' . $id, 'is_public' => true, 'class' => IwacInstance::CLASS_PERSON, 'template' => null, 'item_sets' => []],
+                ['id' => $id, 'title' => 'Entity ' . $id, 'is_public' => true, 'class' => IwacInstance::CLASS_PERSON, 'template' => null, 'item_sets' => [], 'public_item_sets' => []],
                 PropertyValues::fromRows($identifiers === [] ? [] : ['dcterms:identifier' => $identifiers]),
                 null,
             );

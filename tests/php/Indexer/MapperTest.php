@@ -56,8 +56,10 @@ final class MapperTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $overrides
-     * @return array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>}
+     * Item sets are public unless a test says otherwise.
+     *
+     * @param array{id?:int,title?:string,is_public?:bool,class?:int,template?:?int,item_sets?:list<int>,public_item_sets?:list<int>} $overrides
+     * @return array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>}
      */
     private static function item(array $overrides = []): array
     {
@@ -68,6 +70,7 @@ final class MapperTest extends TestCase
             'class' => IwacInstance::CLASS_ARTICLE,
             'template' => null,
             'item_sets' => [],
+            'public_item_sets' => $overrides['item_sets'] ?? [],
         ];
     }
 
@@ -75,7 +78,7 @@ final class MapperTest extends TestCase
      * The document a mapper builds for an item it does not skip; the test
      * fails where it does.
      *
-     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>} $item
+     * @param array{id:int,title:string,is_public:bool,class:int,template:?int,item_sets:list<int>,public_item_sets:list<int>} $item
      * @return array<string, mixed>
      */
     private static function doc(MapperInterface $mapper, array $item, PropertyValues $values, ?string $thumbnailUrl): array
@@ -359,6 +362,35 @@ final class MapperTest extends TestCase
 
         $doc = self::doc($this->registry->get('articles'), self::item(['item_sets' => [2193, 7]]), self::values([]), null);
         self::assertSame([2193, 7], $doc['item_set_ids']);
+    }
+
+    public function testAPrivateSetStillGivesACountryButIsNeverNamed(): void
+    {
+        $doc = self::doc(
+            $this->registry->get('documents'),
+            self::item(['class' => IwacInstance::CLASS_DOCUMENT, 'item_sets' => [23452, 7, 12], 'public_item_sets' => [12]]),
+            self::values([]),
+            null
+        );
+        self::assertSame(['Bénin'], $doc['country_ss']);
+        self::assertSame([12], $doc['item_set_ids']);
+
+        // In private sets only: the field is absent, not an empty list.
+        $hidden = self::doc($this->registry->get('articles'), self::item(['item_sets' => [7], 'public_item_sets' => []]), self::values([]), null);
+        self::assertArrayNotHasKey('item_set_ids', $hidden);
+    }
+
+    public function testTheSourceLinkIsTheAddressNeverItsLabel(): void
+    {
+        foreach (['articles' => IwacInstance::CLASS_ARTICLE, 'audiovisual' => IwacInstance::CLASS_AUDIOVISUAL, 'references' => IwacInstance::CLASS_CHAPTER] as $subset => $class) {
+            $doc = self::doc(
+                $this->registry->get($subset),
+                self::item(['class' => $class]),
+                self::values(['fabio:hasURL' => [['uri' => 'https://example.org/a', 'value' => 'Lire en ligne']]]),
+                null
+            );
+            self::assertSame('https://example.org/a', $doc['source_url'], $subset);
+        }
     }
 
     // ── Dates ────────────────────────────────────────────────────────────
