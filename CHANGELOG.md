@@ -28,6 +28,8 @@ Versions that were never published (tagged and released) are folded into the nex
 - When a rebuild refuses rejected documents, its message names them.
 - The maintenance page's tables scroll on a phone, and the index cleanup button logs its start, result and failure like the other jobs.
 - A release is refused while entries remain under `[Unreleased]`.
+- The current view (List, Gallery, Map) is marked as the theme marks other view switches, with a tinted, outlined segment instead of a page tab's underline.
+- Record types are checked against the names the theme uses on record pages.
 
 ### Fixed
 
@@ -37,6 +39,7 @@ Versions that were never published (tagged and released) are folded into the nex
 - Swiping the filter drawer from the year slider, or clicking one of its handles, no longer sets a year.
 - A link with a filter or sort that no longer exists opens the search without it instead of "Search unavailable", and a page number past the end opens the last page.
 - Search works in browsers without `AbortSignal.any`.
+- A DOI catalogued as a link with tracking parameters (`?utm_source=…`) is indexed without them. The reindex above applies it.
 - BibTeX exports keep `_` as it is in links and DOIs, and a corporate author with "and" in its name stays one author. An export started before a new search is labelled with the search it holds.
 - Keyboard focus stays in the results after using a filter on a card, Retry, or a filter on the All tab. Alt+arrow and other browser shortcuts no longer move the year slider or the view and tab controls.
 - A `$` in a search is shown as typed, a trailing space no longer runs the search again, and coming straight back to the search box no longer closes its suggestions.

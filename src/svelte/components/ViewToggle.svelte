@@ -146,13 +146,14 @@
     color: var(--ink-strong, #05070c);
   }
   .iwac-view__btn.is-active {
-    /* Current state = full-contrast label under a 2px brand rule (the toggle
-       reads as a tab, not a filled pill — restraint with colour). The rule is
-       an INSET shadow because .iwac-view clips; see the focus note below. */
-    background: transparent;
+    /* An in-panel view switch, so the chip grammar of the theme's controls
+       (DESIGN-SYSTEM.md, Controls grammar): the primary wash inside a primary
+       hairline. The 2px underline belongs to page tabs. The hairline is an
+       INSET shadow because .iwac-view clips; see the focus note below. */
+    background: color-mix(in oklab, var(--primary, #18298d) 10%, transparent);
     color: var(--ink-strong, #05070c);
     font-weight: 600;
-    box-shadow: inset 0 -2px 0 0 var(--primary, #18298d);
+    box-shadow: inset 0 0 0 1px var(--primary, #18298d);
     transform: none;
     cursor: default;
   }

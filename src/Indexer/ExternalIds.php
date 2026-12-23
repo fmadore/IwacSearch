@@ -28,7 +28,14 @@ final class ExternalIds
 
     private const ORCID = '~^https?://(?:www\.)?orcid\.org/([0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X])/?$~i';
 
-    private const DOI = '~^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)?(10\.[0-9]{4,9}/\S+)$~i';
+    /**
+     * The DOI is the resolver URL's path. A query or fragment (`?utm_source=…`,
+     * pasted from a browser) belongs to the URL, and is cut before the path is
+     * decoded; a `?` that belongs to the DOI arrives encoded as `%3F`.
+     */
+    private const DOI_URL = '~^https?://(?:dx\.)?doi\.org/(10\.[0-9]{4,9}/[^\s?#]+)(?:[?#]\S*)?$~i';
+
+    private const DOI_LITERAL = '~^(?:doi:\s*)?(10\.[0-9]{4,9}/\S+)$~i';
 
     /**
      * The first Wikidata entity among a value list's URIs, or ''. Only an
@@ -95,9 +102,12 @@ final class ExternalIds
     {
         foreach ($candidates as $raw) {
             $raw = trim($raw);
-            if (preg_match(self::DOI, $raw, $m)) {
-                $decoded = preg_match('~^https?://~i', $raw) ? rawurldecode($m[1]) : $m[1];
+            if (preg_match(self::DOI_URL, $raw, $m)) {
+                $decoded = rawurldecode($m[1]);
                 return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $m[1];
+            }
+            if (preg_match(self::DOI_LITERAL, $raw, $m)) {
+                return $m[1];
             }
         }
         return '';
