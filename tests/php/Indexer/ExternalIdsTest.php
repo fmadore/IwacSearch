@@ -61,6 +61,9 @@ final class ExternalIdsTest extends TestCase
         self::assertSame($doi, ExternalIds::doi(['http://dx.doi.org/' . $doi]));
         self::assertSame($doi, ExternalIds::doi(['doi: ' . $doi]));
         self::assertSame($doi, ExternalIds::doi(['  ' . $doi . ' ']));
+        // A query or fragment is the address's, not the DOI's; an encoded one is the DOI's.
+        self::assertSame($doi, ExternalIds::doi(['https://doi.org/' . $doi . '?utm_source=x#top']));
+        self::assertSame('10.1000/a?b', ExternalIds::doi(['https://doi.org/10.1000/a%3Fb']));
         // A doi.org address is decoded; a typed DOI is taken as written.
         self::assertSame('10.1002/(SICI)1097-4571', ExternalIds::doi(['https://doi.org/10.1002/%28SICI%291097-4571']));
         self::assertSame('10.1000/a%20b', ExternalIds::doi(['10.1000/a%20b']));
