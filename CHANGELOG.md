@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Security
+
+- Two development dependencies are updated to clear medium denial-of-service advisories: `postcss-selector-parser` to 7.2.1 (GHSA-67xj-gfww-g738, slow parsing of a crafted CSS selector) and `semver` to 7.8.6 (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range). Only the linters use them, on this repository's own files; neither is in the release zip.
+
 ## [3.35.0] - 2026-12-28
 
 **Upgrade:** a security release; install it promptly. No schema change, so no new collection. Search keys issued before the upgrade stay valid for up to an hour; revoking the search-only parent key in Typesense ends them at once, and opening `/discovery/health` then mints its replacement (a key mounted as a secret is replaced by hand). Run a reindex (`discovery:reindex` or the admin button) afterwards: until a record is rebuilt or saved again, it keeps its old item set IDs, thumbnail and source link, and private items stay in the index until the rebuild. Document counts drop by the number of private items.
