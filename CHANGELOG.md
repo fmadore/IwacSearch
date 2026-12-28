@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.35.0] - 2026-12-28
+
 **Upgrade:** a security release; install it promptly. No schema change, so no new collection. Search keys issued before the upgrade stay valid for up to an hour; revoking the search-only parent key in Typesense ends them at once, and opening `/discovery/health` then mints its replacement (a key mounted as a secret is replaced by hand). Run a reindex (`discovery:reindex` or the admin button) afterwards: until a record is rebuilt or saved again, it keeps its old item set IDs, thumbnail and source link, and private items stay in the index until the rebuild. Document counts drop by the number of private items.
 
 ### Security
