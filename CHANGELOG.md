@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Fixed
+
+- The pager's "Results per page" selector (and page-jump input) drop the theme's vertical form-field padding so the selected label sits centred inside the control instead of near its bottom edge.
+
 ### Security
 
 - Two development dependencies are updated to clear medium denial-of-service advisories: `postcss-selector-parser` to 7.2.1 (GHSA-67xj-gfww-g738, slow parsing of a crafted CSS selector) and `semver` to 7.8.6 (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range). Only the linters use them, on this repository's own files; neither is in the release zip.

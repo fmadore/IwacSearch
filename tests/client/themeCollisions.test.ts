@@ -133,12 +133,12 @@ describe('module focus indicators replace the theme field ring', () => {
   });
 });
 
-describe('selects keep the theme caret', () => {
+describe('selects keep the theme caret and centre their label', () => {
   it.each([
     ['src/svelte/components/SortSelect.svelte', 'iwac-sort__select'],
     ['src/svelte/components/Pagination.svelte', 'iwac-pager__size-select'],
   ])('%s .%s', (component, className) => {
-    const theme = `select { background-image: url(caret.svg); width: 100%; padding-inline-end: 40px; }`;
+    const theme = `select { background-image: url(caret.svg); width: 100%; padding: 8px 16px; padding-inline-end: 40px; }`;
     // The theme sheet comes FIRST here: an element rule loses to the class on
     // specificity whatever the order, so only a shorthand reset can drop it.
     const style = document.createElement('style');
@@ -149,6 +149,8 @@ describe('selects keep the theme caret', () => {
     const cs = getComputedStyle(el);
     expect(cs.backgroundImage).toContain('caret.svg');
     expect(cs.paddingInlineEnd || cs.paddingRight).toBe('40px');
+    expect(cs.paddingBlockStart || cs.paddingTop).toBe('0px');
+    expect(cs.paddingBlockEnd || cs.paddingBottom).toBe('0px');
     expect(cs.width).not.toBe('100%');
   });
 });

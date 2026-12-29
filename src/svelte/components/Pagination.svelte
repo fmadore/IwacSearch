@@ -299,11 +299,13 @@
     gap: var(--space-1, 0.25rem);
   }
   .iwac-pager__jump-input {
-    /* Theme global field rule adds margin-bottom — this row owns its rhythm. */
+    /* Theme global field rule adds margin-bottom and block padding — this
+       row owns its rhythm and keeps the value centred in the 36px box. */
     margin: 0;
     box-sizing: border-box;
     width: 5rem;
     height: var(--size-control-sm, 2.25rem);
+    padding-block: 0;
     padding-inline: var(--space-2, 0.5rem);
     background: var(--surface, #fdfcfb);
     color: var(--ink, #13161c);
@@ -339,11 +341,14 @@
   .iwac-pager__size-select {
     margin: 0;
     box-sizing: border-box;
-    /* The theme's select rule sets `width: 100%`, the end padding and the
-       caret (a background-image): keep the last two, so only the start
-       padding and the background colour are set here. */
+    /* The theme's select rule sets `width: 100%`, vertical padding
+       (`--space-2`), the end padding and the caret (a background-image):
+       keep the last two, drop the block padding so the label sits centred
+       in the 36px control, and set only the start padding and background
+       colour here. */
     width: auto;
     height: var(--size-control-sm, 2.25rem);
+    padding-block: 0;
     padding-inline-start: var(--space-2, 0.5rem);
     background-color: var(--surface, #fdfcfb);
     color: var(--ink, #13161c);
