@@ -6,6 +6,10 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+### Security
+
+- Two transitive PHP dependencies of `typesense/typesense-php` are updated to clear medium advisories: `php-http/client-common` to 2.8.1 (from 2.7.3; GHSA-c864-42vw-6fh2, `CookiePlugin` accepting `Set-Cookie` headers for unrelated domains, and GHSA-rgp7-38fv-5m7h in `RedirectPlugin`) and `php-http/message` to 1.17.0 (from 1.16.2; GHSA-3586-q26c-8wh6, `Cookie::matchDomain()` matching unrelated domains). The module uses neither plugin nor cookie handling.
+
 ## [3.35.1] - 2026-12-29
 
 ### Fixed
