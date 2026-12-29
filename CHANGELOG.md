@@ -6,6 +6,8 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.35.1] - 2026-12-29
+
 ### Fixed
 
 - The pager's "Results per page" selector (and page-jump input) drop the theme's vertical form-field padding so the selected label sits centred inside the control instead of near its bottom edge.
