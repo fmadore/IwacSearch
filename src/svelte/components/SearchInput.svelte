@@ -58,7 +58,7 @@
 
   const { t } = useI18n();
 
-  const accessibleName = $derived(ariaLabel ?? t('search_placeholder'));
+  const accessibleName = $derived(ariaLabel ?? (placeholder || t('search_placeholder')));
 
   // What the box says. A WRITABLE derived: typing overrides it, and a new
   // `value` from the parent (URL state restore, programmatic reset) resets
@@ -185,7 +185,7 @@
       box-shadow var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
   }
   .iwac-input__field::placeholder {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
   }
   /* Suppress the browser's native type=search clear glyph. We render our
      own .iwac-input__clear button; without this, Chrome/Safari show a
@@ -207,25 +207,29 @@
   }
   .iwac-input__clear {
     position: absolute;
-    inset-inline-end: var(--space-2, 0.5rem);
+    inset-inline-end: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--size-control-sm, 2.25rem);
-    height: var(--size-control-sm, 2.25rem);
+    flex-shrink: 0;
+    width: var(--size-control-lg, 2.75rem);
+    height: var(--size-control-lg, 2.75rem);
     padding: 0;
+    margin: 0;
     border: none;
     background: transparent;
     box-shadow: none;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-lg, 1.1875rem);
     line-height: 1;
     cursor: pointer;
     border-radius: var(--radius-sm, 0);
   }
-  .iwac-input__clear:hover:not(:disabled) {
+  .iwac-input__clear:hover:not(:disabled):not(.disabled) {
     background: var(--surface-sunken, #f4f1ef);
-    color: var(--ink, #13161c);
+    color: var(--ink-strong, #05070c);
+    box-shadow: none;
+    transform: none;
   }
   .iwac-input__clear:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);

@@ -275,7 +275,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-4, 1rem) var(--space-6, 1.5rem);
+    padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
     border-bottom: 1px solid var(--border, #ced1d6);
     /* Sticky so long bodies still show the title + close affordance. */
     position: sticky;
@@ -293,27 +293,55 @@
     white-space: nowrap;
   }
   .iwac-drawer__close {
+    /* Explicitly zero padding: the theme's base <button> sets 8px 24px
+       padding, which inside a small fixed box crushed the SVG to 0px width. */
     flex-shrink: 0;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    margin-inline-start: var(--space-4, 1rem);
     border: none;
     background: none;
+    box-shadow: none;
     font-size: var(--text-lg, 1.1875rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     cursor: pointer;
-    width: 2rem;
-    height: 2rem;
+    width: var(--size-control-lg, 2.75rem);
+    height: var(--size-control-lg, 2.75rem);
+    min-width: var(--size-control-lg, 2.75rem);
+    min-height: var(--size-control-lg, 2.75rem);
     border-radius: var(--radius-sm, 0);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     line-height: 1;
-    margin-inline-start: var(--space-4, 1rem);
   }
-  .iwac-drawer__close:hover:not(:disabled) {
+  .iwac-drawer__close svg {
+    display: block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+  }
+  .iwac-drawer__close:hover:not(:disabled):not(.disabled) {
     background: var(--surface-sunken, #f4f1ef);
-    color: var(--ink, #13161c);
+    color: var(--ink-strong, #05070c);
+    box-shadow: none;
+    transform: none;
+  }
+  .iwac-drawer__close:focus-visible {
+    outline: var(--focus-outline, 2px solid #18298d);
+    outline-offset: 2px;
   }
   .iwac-drawer__body {
     flex: 1;
     overflow-y: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .iwac-drawer-backdrop,
+    .iwac-drawer--right,
+    .iwac-drawer--left {
+      animation: none;
+    }
   }
 </style>

@@ -41,7 +41,7 @@
     padding: var(--space-2, 0.5rem) 0;
   }
   .iwac-search__didyoumean-label {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
   }
   .iwac-search__didyoumean-chip {
@@ -73,9 +73,15 @@
   }
   .iwac-search__didyoumean-tag {
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     background: var(--surface-sunken, #f4f1ef);
     padding: 0.0625rem 0.375rem;
     border-radius: var(--radius-sm, 0);
+  }
+  @media (max-width: 767px) {
+    .iwac-search__didyoumean-chip {
+      min-height: var(--size-control-lg, 2.75rem);
+      padding-inline: var(--space-3, 0.75rem);
+    }
   }
 </style>

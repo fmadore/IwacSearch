@@ -37,6 +37,7 @@ const MIME: Record<string, string> = {
 type Doc = { id: string; title: string } & Record<string, unknown>;
 
 const CONTENT_ALIAS = 'iwac_current';
+const CONTENT_THUMBS_ALIAS = 'iwac_thumbs_current';
 const INDEX_ALIAS = 'iwac_index_current';
 /** A larger content collection, for what three documents cannot show: a second page. */
 const ARCHIVE_ALIAS = 'iwac_archive_current';
@@ -88,6 +89,12 @@ export const CONTENT: Doc[] = [
     omeka_url: '/s/afrique_ouest/item/103',
   },
 ];
+
+/** Same three records with thumbnails attached, for mobile list/gallery layout tests. */
+const THUMB_CONTENT: Doc[] = CONTENT.map((doc) => ({
+  ...doc,
+  thumbnail_url: `/files/medium/thumb-${doc.id}.svg`,
+}));
 
 const COUNTRIES = ['Burkina Faso', 'Niger', 'Togo', 'Bénin'];
 
@@ -286,6 +293,8 @@ h1 { font-family: var(--font-headings); }`;
 
 type Surface =
   | 'search'
+  | 'search-thumbs'
+  | 'fr-benin'
   | 'archive'
   | 'search-ssr'
   | 'search-legacy'
@@ -351,6 +360,31 @@ function pageHtml(surface: Surface): string {
         return [
           'Search the collection',
           searchMount('standalone', contentBootstrap('standalone', false), 2),
+        ];
+      case 'search-thumbs':
+        return [
+          'Search the collection',
+          searchMount(
+            'standalone',
+            { ...contentBootstrap('standalone', false), collection_alias: CONTENT_THUMBS_ALIAS },
+            2,
+          ),
+        ];
+      case 'fr-benin':
+        return [
+          'Bénin',
+          searchMount(
+            'standalone',
+            {
+              ...contentBootstrap('standalone', false),
+              locale: 'fr',
+              preset: 'benin',
+              locked_filters: 'country_ss:=`Bénin` && type_s:!=reference',
+              hide_country: true,
+              collection_alias: ARCHIVE_ALIAS,
+            },
+            2,
+          ),
         ];
       case 'archive':
         return [
@@ -440,6 +474,14 @@ function matchesFilter(doc: Doc, filterBy: unknown): boolean {
       const bound = Number(range[3]);
       return range[2] === '>=' ? value >= bound : value <= bound;
     }
+    const neq = /^(\w+):!=(.*)$/.exec(clause);
+    if (neq) {
+      const field = neq[1] ?? '';
+      const list = (neq[2] ?? '').replace(/^\[(.*)\]$/, '$1');
+      const excluded = list.split(',').map((v) => v.trim().replace(/^`(.*)`$/, '$1'));
+      const have = ([] as unknown[]).concat(doc[field] ?? []).map(String);
+      return !excluded.some((v) => have.includes(v));
+    }
     const eq = /^(\w+):=(.*)$/.exec(clause);
     if (!eq) throw new Error(`fixture cannot read filter clause: ${clause}`);
     const field = eq[1] ?? '';
@@ -507,7 +549,9 @@ const INDEX_FIELDS = fieldsOf('schema-index.yaml');
 function unknownField(search: Search): { code: number; error: string } | null {
   const known = search.collection === INDEX_ALIAS ? INDEX_FIELDS : CONTENT_FIELDS;
   const named = [
-    ...[...String(search.filter_by ?? '').matchAll(/(?:^|[\s(])(\w+):(?=[=<>])/g)].map((m) => m[1]),
+    ...[...String(search.filter_by ?? '').matchAll(/(?:^|[\s(])(\w+):(?=[=<>!])/g)].map(
+      (m) => m[1],
+    ),
     ...String(search.sort_by ?? '')
       .split(',')
       .map((clause) => clause.split(/[(:]/)[0]),
@@ -526,7 +570,9 @@ export function answerSearch(search: Search, paging?: { page: number; perPage: n
       ? ENTITIES
       : search.collection === ARCHIVE_ALIAS
         ? ARCHIVE
-        : CONTENT;
+        : search.collection === CONTENT_THUMBS_ALIAS
+          ? THUMB_CONTENT
+          : CONTENT;
   const q = String(search.q ?? '*');
   const matched = sortDocs(
     pool.filter((doc) => matchesQuery(doc, q) && matchesFilter(doc, search.filter_by)),
@@ -688,6 +734,12 @@ export async function serve(page: Page, surface: Surface = 'search'): Promise<Ap
       return route.fulfill({
         contentType: MIME[extname(file)] ?? 'application/octet-stream',
         body: readFileSync(file),
+      });
+    }
+    if (path.startsWith('/files/')) {
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"/>',
       });
     }
     if (/^\/(?:s\/)?[^/]+\/item\/[\w-]+$/.test(path)) {

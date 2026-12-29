@@ -233,6 +233,7 @@ class IwacSearchBlock extends AbstractBlockLayout implements TemplateableBlockLa
             resultsPerPage:  $scope['resultsPerPage'],
             // Single-country scopes hide the (redundant) country chip on cards.
             hideCountry:     $scope['hideCountry'],
+            preset:          $scope['preset'],
         );
 
         // SSR the first page so blocks with locked filters (e.g. "latest

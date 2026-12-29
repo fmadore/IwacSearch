@@ -187,6 +187,7 @@ class SearchController extends AbstractActionController
             prominentFacets: $indexPreset?->facets ?? ['entity_type_s', 'country_ss'],
             defaultSort:     $indexPreset?->defaultSort ?? 'frequency:desc',
             resultsPerPage:  20,
+            preset:          $indexPreset?->key,
         );
 
         if ($query === '') {

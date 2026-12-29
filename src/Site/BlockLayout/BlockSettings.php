@@ -91,7 +91,7 @@ final class BlockSettings
      *
      * @param  mixed $data The stored block data; anything but an array
      *                    resolves as an empty block.
-     * @return array{card: string, lockedFilters: string, prominentFacets: list<string>, defaultSort: string,
+     * @return array{card: string, preset: ?string, lockedFilters: string, prominentFacets: list<string>, defaultSort: string,
      *               hideCountry: bool, mode: string, resultsPerPage: int}
      */
     public static function resolve(mixed $data): array
@@ -137,6 +137,7 @@ final class BlockSettings
 
         return [
             'card'            => $card,
+            'preset'          => $preset?->key,
             'lockedFilters'   => $lockedFilters,
             'prominentFacets' => $prominentFacets,
             'defaultSort'     => ($adminSort !== '' && FacetCatalog::isValidSortFor($card, $adminSort))

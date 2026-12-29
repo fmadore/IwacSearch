@@ -151,7 +151,8 @@
   /* The trigger is the module's quiet control (.iwac-quiet-btn, in
      asset/css/iwac-search.css), at the toolbar's height. */
   .iwac-export__trigger {
-    height: var(--size-control-md, 2.5rem);
+    height: var(--size-control-sm, 2.25rem);
+    padding-inline: var(--space-3, 0.75rem);
   }
   .iwac-export__trigger:disabled {
     opacity: 0.6;
@@ -224,10 +225,17 @@
     margin: 0;
     padding: var(--space-1, 0.25rem) var(--space-4, 1rem) var(--space-2, 0.5rem);
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     border-top: 1px solid var(--border-light, #e2e5e8);
   }
   .iwac-export__error {
     color: var(--error, #c9222b);
+  }
+  @media (max-width: 767px) {
+    .iwac-export__item {
+      display: flex;
+      align-items: center;
+      min-height: var(--size-control-lg, 2.75rem);
+    }
   }
 </style>

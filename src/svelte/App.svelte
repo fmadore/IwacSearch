@@ -8,6 +8,7 @@
   import { resultAnnouncement } from './lib/announce';
   import { normalizeCard, normalizeLocale } from './lib/i18n';
   import { provideI18n } from './lib/i18nContext';
+  import { searchPlaceholder } from './lib/searchPlaceholder';
   import { provideHeadingLevel, type HeadingLevel } from './lib/headings';
   import { createSearchResults, createMapResults } from './lib/searchResults.svelte';
   import { createViewMode } from './lib/viewMode.svelte';
@@ -18,6 +19,7 @@
   import { untrack } from 'svelte';
   import { landOnResults, refocus, refocusAfterResponse } from './lib/refocus';
   import SearchInput from './components/SearchInput.svelte';
+  import SearchSyntaxHint from './components/SearchSyntaxHint.svelte';
   import SuggestDropdown from './components/SuggestDropdown.svelte';
   import ResultsList from './components/ResultsList.svelte';
   import ResultsToolbar from './components/ResultsToolbar.svelte';
@@ -572,10 +574,10 @@
   const perPage = $derived(
     perPageChoice ?? response?.request_params?.per_page ?? bootstrap.results_per_page ?? 20,
   );
-  const searchTimeMs = $derived(response?.search_time_ms ?? 0);
   const totalPages = $derived(
     response ? Math.max(1, Math.ceil(response.found / Math.max(1, perPage))) : 1,
   );
+  const inputPlaceholder = $derived(searchPlaceholder(bootstrap, i18n.locale));
 
   /** What a screen reader should be told once the surface settles (lib/announce.ts). */
   const announcement = $derived(
@@ -681,7 +683,8 @@
       <SearchInput
         bind:this={searchInput}
         value={query}
-        placeholder={t('search_placeholder')}
+        placeholder={inputPlaceholder}
+        ariaLabel={inputPlaceholder}
         onChange={handleQueryChange}
         onInput={(raw) => {
           typedQuery = raw;
@@ -705,7 +708,7 @@
         onClose={() => suggest.close()}
       />
     </form>
-    <p class="iwac-syntax-hint" id={syntaxHintId}>{t('search_syntax_hint')}</p>
+    <SearchSyntaxHint id={syntaxHintId} />
   {/if}
 
   {#if results.yearsUnavailable}
@@ -826,7 +829,6 @@
           {#if response.found > 0}
             <ResultSummary
               found={response.found}
-              {searchTimeMs}
               {filters}
               {yearRange}
               {yearBounds}
@@ -917,8 +919,8 @@
   {:else if response && response.found === 0 && semantic.offer}
     <!-- Compact / results-only blocks have no facet panel or summary strip.
          Same contract, smaller frame: say nothing matched, and offer the
-         related documents explicitly. -->
-    <p class="iwac-search__status">{t('results_empty_list')}</p>
+         related documents explicitly without referencing nonexisting filters. -->
+    <p class="iwac-search__status">{t('results_empty_no_filters')}</p>
     <SemanticFallback
       found={semantic.related}
       {query}
@@ -970,15 +972,6 @@
   /* Anchors the floating SuggestDropdown — must be positioned. */
   .iwac-search__searchbox {
     position: relative;
-  }
-
-  /* The search-syntax line under a search box. Outside the form so the
-     suggestion panel stays anchored to the box; pulled up against it, out of
-     the column's gap. Global: the federated page's box uses it too. */
-  :global(.iwac-syntax-hint) {
-    margin: calc(-1 * var(--space-3, 0.75rem)) 0 0;
-    font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
   }
 
   /*
@@ -1122,16 +1115,22 @@
      toolbar's own phone layout — components/ResultsToolbar.svelte — switches
      at the same width.) */
   @media (max-width: 767px) {
+    .iwac-search {
+      gap: var(--space-3, 0.75rem);
+    }
     .iwac-search__layout {
       grid-template-columns: 1fr;
-      gap: var(--space-4, 1rem);
+      gap: var(--space-3, 0.75rem);
+    }
+    .iwac-search__results {
+      gap: var(--space-2, 0.5rem);
     }
   }
 
   .iwac-search__results {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4, 1rem);
+    gap: var(--space-3, 0.75rem);
     min-width: 0; /* allow snippet wrap */
     /* Focused programmatically by the skip link and the pager; the ring would
        be a full-column outline saying nothing about where the next Tab goes.
@@ -1156,7 +1155,7 @@
     gap: var(--space-1, 0.25rem);
   }
   .iwac-search__status {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
     margin: 0;
   }

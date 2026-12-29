@@ -12,7 +12,8 @@ import { serve } from './fixture';
 const SEARCH = '/s/westafrica/search';
 
 const cards = (page: Page): Locator => page.getByRole('article');
-const searchBox = (page: Page): Locator => page.getByRole('combobox', { name: 'Search the IWAC…' });
+const searchBox = (page: Page): Locator =>
+  page.getByRole('combobox', { name: 'Search the collection…' });
 const pager = (page: Page): Locator => page.getByRole('navigation', { name: 'Results pagination' });
 const results = (page: Page): Locator => page.locator('.iwac-search__results');
 const summary = (page: Page): Locator => page.locator('.iwac-summary');

@@ -16,6 +16,12 @@ export interface IwacBootstrap {
    */
   card?: 'content' | 'entity';
   /**
+   * PresetCatalog key ('all', 'benin', 'references', 'audiovisual', 'index', …)
+   * when the surface came from a named scope. Optional: older cached pages and
+   * custom blocks omit it and still derive scope copy from `card` and `locked_filters`.
+   */
+  preset?: string;
+  /**
    * Initial facet selections. Set by the federated page when a chip on the
    * union "All" tab hands off to a per-collection tab (so the clicked
    * filter survives the tab switch); absent everywhere else.

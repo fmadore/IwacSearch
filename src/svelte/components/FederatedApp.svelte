@@ -15,6 +15,7 @@
   import ResultItem from './ResultItem.svelte';
   import Pagination from './Pagination.svelte';
   import SearchInput from './SearchInput.svelte';
+  import SearchSyntaxHint from './SearchSyntaxHint.svelte';
   import SemanticFallback from './SemanticFallback.svelte';
 
   /**
@@ -373,6 +374,16 @@
     activeTab = focusTab = id;
   }
 
+  /** Switch from the union "All" tab's inline filter guidance to a faceted tab. */
+  function switchToTab(id: 'content' | 'entities'): void {
+    selectTab(id);
+    // The union panel unmounts with the button that was clicked: land on the chosen tab.
+    void refocus(() => document.getElementById(`iwac-fed-tab-${id}`));
+  }
+
+  const hasContentTab = tabs.some((tab) => tab.id === 'content');
+  const hasEntitiesTab = tabs.some((tab) => tab.id === 'entities');
+
   /** Tab order: the merged ranking first, then the per-collection views. */
   const tabIds: TabId[] = ['all', ...tabs.map((tab) => tab.id)];
 
@@ -469,7 +480,7 @@
       describedBy="iwac-syntax-hint-federated"
     />
   </div>
-  <p class="iwac-syntax-hint" id="iwac-syntax-hint-federated">{t('search_syntax_hint')}</p>
+  <SearchSyntaxHint id="iwac-syntax-hint-federated" />
 
   <!-- Focus lives on the tab buttons (roving tabindex); the tablist itself
        only routes arrow keys, so it needs no tabindex of its own. -->
@@ -539,10 +550,14 @@
           <p class="iwac-fed__union-status">{t('searching')}</p>
         {:else if unionResponse}
           {#if unionResponse.found === 0}
-            <!-- The same contract as the per-collection surfaces: say nothing
-                 matched, then offer the related documents as an offer — the
-                 same SemanticFallback component, not a second copy. -->
-            <p class="iwac-fed__union-status">{t('results_empty_list')}</p>
+            <!-- The union tab has no filters: avoid telling the reader to
+                 remove a nonexisting filter, and still offer related documents. -->
+            <div class="iwac-fed__union-empty">
+              <strong>{t('no_results_title')}</strong>
+              <p class="iwac-fed__union-status">
+                {query.trim() !== '' ? t('results_empty_no_filters') : t('corpus_empty')}
+              </p>
+            </div>
             {#if unionSemantic.offer}
               <SemanticFallback
                 found={unionSemantic.related}
@@ -564,10 +579,34 @@
                 onHide={() => setUnionSemantic(false)}
               />
             {/if}
-            <p class="iwac-fed__union-count">
-              {formatNumber(unionResponse.found)}
-              {i18n.tp(unionSemantic.only ? 'semantic_result' : 'result', unionResponse.found)}
-            </p>
+            <div class="iwac-fed__union-bar">
+              <p class="iwac-fed__union-count">
+                <span class="iwac-fed__union-n">{formatNumber(unionResponse.found)}</span>
+                <span>
+                  {i18n.tp(unionSemantic.only ? 'semantic_result' : 'result', unionResponse.found)}
+                </span>
+              </p>
+              {#if hasContentTab && hasEntitiesTab}
+                <p class="iwac-fed__union-filter-hint">
+                  {t('union_filter_hint')}
+                  <button
+                    type="button"
+                    class="iwac-fed__union-switch"
+                    onclick={() => switchToTab('content')}
+                  >
+                    {t('tab_content')}
+                  </button>
+                  {t('union_filter_or')}
+                  <button
+                    type="button"
+                    class="iwac-fed__union-switch"
+                    onclick={() => switchToTab('entities')}
+                  >
+                    {t('tab_entities')}
+                  </button>
+                </p>
+              {/if}
+            </div>
             <ol class="iwac-fed__union-list">
               {#each unionResponse.hits as hit (hit.document.id)}
                 <li>
@@ -635,7 +674,7 @@
    */
   .iwac-fed__cap {
     margin: var(--space-4, 1rem) 0 0;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
     text-align: center;
   }
@@ -697,19 +736,28 @@
   }
   .iwac-fed__tab-count {
     font-variant-numeric: tabular-nums;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
   }
 
   /* Union "All" tab — a lean merged list (ResultItem rows + pagination). */
   .iwac-fed__union {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4, 1rem);
+    gap: var(--space-3, 0.75rem);
     min-width: 0;
   }
   /* Focused programmatically after a page change; :focus-visible untouched. */
   .iwac-fed__union:focus:not(:focus-visible) {
     outline: none;
+  }
+  .iwac-fed__union-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-1, 0.25rem) var(--space-4, 1rem);
+    padding-block-end: var(--space-2, 0.5rem);
+    border-block-end: 2px solid var(--ink-strong, #05070c);
   }
   /* The ruled ledger of ResultsList: hairlines between rows, closed top and
      bottom, and none of the theme's `ol li` spacing. */
@@ -725,11 +773,105 @@
     margin: 0;
     border-block-start: 1px solid var(--border-light, #e2e5e8);
   }
-  .iwac-fed__union-count,
+  .iwac-fed__union-count {
+    margin: 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    color: var(--ink-light, #3f4349);
+    font-size: var(--text-sm, 0.9375rem);
+    font-weight: 500;
+  }
+  .iwac-fed__union-n {
+    color: var(--ink-strong, #05070c);
+    font-family: var(
+      --font-headings,
+      'Besley',
+      'Source Serif 4',
+      Georgia,
+      'Times New Roman',
+      serif
+    );
+    font-size: var(--text-xl, 1.5rem);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: normal;
+    font-feature-settings:
+      'kern' 1,
+      'liga' 1,
+      'lnum' 1;
+    letter-spacing: var(--tracking-display, -0.01em);
+  }
+  .iwac-fed__union-filter-hint {
+    margin: 0;
+    color: var(--ink-subtle, #5a5e63);
+    font-size: var(--text-xs, 0.8125rem);
+    line-height: var(--line-height-normal, 1.5);
+  }
+  .iwac-fed__union-switch {
+    display: inline;
+    margin: 0;
+    padding: 0.15rem 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--primary-hover, #132278);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .iwac-fed__union-switch:hover:not(:disabled):not(.disabled) {
+    background: none;
+    color: var(--primary-hover, #132278);
+    box-shadow: none;
+    transform: none;
+  }
+  .iwac-fed__union-switch:focus-visible {
+    outline: var(--focus-outline, 2px solid #18298d);
+    outline-offset: 2px;
+  }
+  .iwac-fed__union-empty {
+    padding: var(--space-8, 2rem) var(--space-4, 1rem);
+    border-block-end: 1px solid var(--border-light, #e2e5e8);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2, 0.5rem);
+  }
+  .iwac-fed__union-empty strong {
+    color: var(--ink-strong, #05070c);
+    font-size: var(--text-lg, 1.1875rem);
+  }
   .iwac-fed__union-status {
     margin: 0;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
+  }
+
+  @media (max-width: 767px) {
+    .iwac-fed {
+      gap: var(--space-3, 0.75rem);
+    }
+    .iwac-fed__tabs {
+      gap: var(--space-4, 1rem);
+    }
+    .iwac-fed__tabs .iwac-fed__tab {
+      min-height: var(--size-control-lg, 2.75rem);
+      align-items: center;
+    }
+    .iwac-fed__union {
+      gap: var(--space-2, 0.5rem);
+    }
+    .iwac-fed__union-bar {
+      padding-block-end: var(--space-1, 0.25rem);
+    }
+    .iwac-fed__union-n {
+      font-size: var(--text-lg, 1.1875rem);
+    }
   }
 
   .iwac-fed__union-error {

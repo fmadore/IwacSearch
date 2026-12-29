@@ -46,23 +46,29 @@
       </div>
     {:else}
       <div class="iwac-skeleton__row">
+        <div class="iwac-skeleton__lead">
+          <div
+            class="iwac-skeleton__bar iwac-skeleton__shimmer"
+            style="width:38%;height:0.75rem"
+          ></div>
+          <div
+            class="iwac-skeleton__bar iwac-skeleton__shimmer"
+            style="width:85%;height:1.125rem"
+          ></div>
+        </div>
         <div class="iwac-skeleton__thumb iwac-skeleton__shimmer"></div>
-        <div class="iwac-skeleton__lines">
+        <div class="iwac-skeleton__details">
           <div
             class="iwac-skeleton__bar iwac-skeleton__shimmer"
-            style="width:38%;height:0.6875rem"
+            style="width:96%;height:0.75rem"
           ></div>
           <div
             class="iwac-skeleton__bar iwac-skeleton__shimmer"
-            style="width:80%;height:1.0625rem"
+            style="width:72%;height:0.75rem"
           ></div>
           <div
             class="iwac-skeleton__bar iwac-skeleton__shimmer"
-            style="width:96%;height:0.6875rem"
-          ></div>
-          <div
-            class="iwac-skeleton__bar iwac-skeleton__shimmer"
-            style="width:30%;height:0.625rem"
+            style="width:36%;height:0.6875rem"
           ></div>
         </div>
       </div>
@@ -88,21 +94,34 @@
   }
   .iwac-skeleton__row {
     display: grid;
-    grid-template-columns: 7rem 1fr;
-    gap: var(--space-4, 1rem);
+    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'thumb lead'
+      'thumb details';
+    column-gap: var(--space-4, 1rem);
+    row-gap: var(--space-2, 0.5rem);
     padding: var(--space-4, 1rem) var(--space-2, 0.5rem);
     border-block-start: 1px solid var(--border-light, #e2e5e8);
   }
   .iwac-skeleton__thumb {
+    grid-area: thumb;
+    align-self: start;
     width: 7rem;
     height: 7rem;
     border-radius: var(--radius-sm, 0);
   }
-  .iwac-skeleton__lines {
+  .iwac-skeleton__lead {
+    grid-area: lead;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, 0.25rem);
+  }
+  .iwac-skeleton__details {
+    grid-area: details;
     display: flex;
     flex-direction: column;
     gap: var(--space-2, 0.5rem);
-    padding-block-start: 0.25rem;
   }
   .iwac-skeleton__bar {
     border-radius: var(--radius-sm, 0);
@@ -146,15 +165,22 @@
     }
   }
 
-  /* Mirror ResultItem's narrow-viewport stacking so the proof matches. */
+  /* Mirror ResultItem's narrow-viewport broadsheet layout (full-width lead +
+     72px side thumbnail beside excerpt) so the galley proof matches. */
   @media (max-width: 599px) {
     .iwac-skeleton__row {
-      grid-template-columns: 1fr;
-      gap: var(--space-2, 0.5rem);
+      grid-template-columns: minmax(0, 1fr) 4.5rem;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'lead lead'
+        'details thumb';
+      column-gap: var(--space-3, 0.75rem);
+      row-gap: var(--space-2, 0.5rem);
+      padding: var(--space-3, 0.75rem) var(--space-1, 0.25rem);
     }
     .iwac-skeleton__thumb {
-      width: 100%;
-      height: 9rem;
+      width: 4.5rem;
+      height: 4.5rem;
     }
   }
 </style>

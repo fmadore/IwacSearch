@@ -40,7 +40,8 @@ async function horizontalOverflow(page: Page): Promise<number> {
 }
 
 const cards = (page: Page): Locator => page.getByRole('article');
-const searchBox = (page: Page): Locator => page.getByRole('combobox', { name: 'Search the IWAC…' });
+const searchBox = (page: Page): Locator =>
+  page.getByRole('combobox', { name: 'Search the collection…' });
 /** The surface's own live region (the typeahead has a second one). */
 const announcer = (page: Page): Locator => page.locator('.iwac-search__announcer[role="status"]');
 
@@ -307,6 +308,37 @@ test.describe('the /search shell', () => {
     // view toggle's radios once lost their names here.
     expect(await seriousViolations(page)).toEqual([]);
   });
+
+  test('folds search syntax behind a disclosure and hides ms timing', async ({ page }) => {
+    await serve(page, 'search');
+    await page.goto(SEARCH);
+    await expect(cards(page)).toHaveCount(3);
+
+    const details = page.locator('details.iwac-syntax');
+    const toggle = details.locator('summary');
+    await expect(toggle).toHaveText('Search syntax');
+    const hint = details.locator('p');
+    const hintId = await hint.getAttribute('id');
+    expect(hintId).toBeTruthy();
+    await expect(searchBox(page)).toHaveAttribute('aria-describedby', hintId!);
+    await expect(hint).toBeHidden();
+    await toggle.press('Enter');
+    await expect(hint).toBeVisible();
+    await toggle.click();
+    await expect(hint).toBeHidden();
+
+    await expect(page.locator('.iwac-summary')).not.toContainText(/\bms\b/i);
+  });
+
+  test('localises contextual placeholders from scope without IWAC in French', async ({ page }) => {
+    await serve(page, 'fr-benin');
+    await page.goto('/s/afrique_ouest/search');
+    await expect(cards(page).first()).toBeVisible();
+    const frBox = page.getByRole('combobox', { name: 'Rechercher dans les sources du Bénin…' });
+    await expect(frBox).toBeVisible();
+    await expect(frBox).toHaveAttribute('placeholder', 'Rechercher dans les sources du Bénin…');
+    await expect(page.locator('summary').filter({ hasText: 'Syntaxe de recherche' })).toBeVisible();
+  });
 });
 
 test.describe('the filter drawer on a phone', () => {
@@ -325,6 +357,16 @@ test.describe('the filter drawer on a phone', () => {
     const dialog = page.getByRole('dialog', { name: 'Filters' });
     await expect(dialog).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // The theme pads bare buttons by 24px per side. The close glyph once
+    // collapsed to 0px, leaving a working but invisible dismissal target.
+    await page.addStyleTag({ content: 'button { padding: 8px 24px; }' });
+    const closeButton = dialog.getByRole('button', { name: 'Close filters' });
+    const closeIcon = closeButton.locator('svg');
+    await expect(closeIcon).toBeVisible();
+    expect(await closeButton.evaluate((el) => getComputedStyle(el).padding)).toBe('0px');
+    expect((await closeIcon.boundingBox())!.width).toBeGreaterThanOrEqual(16);
+    expect((await closeButton.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    expect((await closeButton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     const focusInside = (): Promise<boolean> =>
       dialog.evaluate((el) => el.contains(document.activeElement));
@@ -375,9 +417,47 @@ test.describe('the filter drawer on a phone', () => {
     expect(Math.abs(filters.y - sort.y)).toBeLessThan(2);
     expect(filters.y).toBeGreaterThan(view.y + view.height - 1);
     expect(Math.abs(filters.width - sort.width)).toBeLessThan(2);
-    // The icon-only actions are square 44px targets.
+    // The icon-only actions are square 44px targets, and all mobile toolbar
+    // controls hit the 44px touch target floor.
     expect(exportBtn.width).toBeGreaterThanOrEqual(44);
     expect(Math.abs(exportBtn.width - exportBtn.height)).toBeLessThan(1);
+    expect(view.height).toBeGreaterThanOrEqual(44);
+    expect(filters.height).toBeGreaterThanOrEqual(44);
+    expect(sort.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test('puts full-width lead over a 72px side thumb on phones, fitting two titles', async ({
+    page,
+  }) => {
+    await serve(page, 'search-thumbs');
+    await page.goto(SEARCH);
+    await expect(cards(page)).toHaveCount(3);
+
+    const first = cards(page).first();
+    const lead = (await first.locator('.iwac-card__lead').boundingBox())!;
+    const thumb = (await first.locator('.iwac-card__thumb').boundingBox())!;
+    const details = (await first.locator('.iwac-card__details').boundingBox())!;
+
+    // Full-width dateline + title sit above a compact 64–80px side thumbnail
+    // beside the excerpt.
+    expect(lead.y + lead.height).toBeLessThanOrEqual(thumb.y + 1);
+    expect(lead.width).toBeGreaterThan(details.width + 50);
+    expect(thumb.width).toBeGreaterThanOrEqual(64);
+    expect(thumb.width).toBeLessThanOrEqual(80);
+    expect(thumb.x).toBeGreaterThanOrEqual(details.x + details.width - 1);
+
+    // At least two result titles sit inside the initial 800px phone viewport.
+    const secondTitle = (await cards(page).nth(1).getByRole('heading').boundingBox())!;
+    expect(secondTitle.y + secondTitle.height).toBeLessThanOrEqual(800);
+
+    // Switching to gallery keeps the image-forward top plate unchanged.
+    await page.getByRole('radio', { name: 'Gallery' }).click();
+    const firstTile = cards(page).first();
+    await expect(firstTile.locator('.iwac-card__thumb--gallery')).toBeVisible();
+    const tileThumb = (await firstTile.locator('.iwac-card__thumb--gallery').boundingBox())!;
+    const tileTitle = (await firstTile.getByRole('heading').boundingBox())!;
+    expect(tileThumb.width).toBeGreaterThan(120);
+    expect(tileThumb.y + tileThumb.height).toBeLessThanOrEqual(tileTitle.y + 1);
   });
 
   test('has no serious or critical axe violations with the drawer open', async ({ page }) => {
@@ -523,6 +603,35 @@ test.describe('the federated page', () => {
     expect(await seriousViolations(page)).toEqual([]);
   });
 
+  test('All tab explains switching for filters and omits filter advice when empty', async ({
+    page,
+  }) => {
+    await serve(page, 'federated');
+    await page.goto(`${EVERYTHING}?tab=all`);
+    await expect(cards(page)).toHaveCount(6);
+
+    const hint = page.locator('.iwac-fed__union-filter-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Content');
+    await expect(hint).toContainText('Entities');
+
+    const box = page.getByRole('searchbox', { name: 'Search the whole collection…' });
+    await box.fill('zzz');
+    await expect(
+      page.getByRole('tabpanel', { name: 'All' }).getByText('No results.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('.iwac-fed__union-empty')).not.toContainText(/filter/i);
+
+    await box.fill('');
+    await expect(cards(page)).toHaveCount(6);
+    await hint.getByRole('button', { name: 'Content' }).click();
+    await expect(page.getByRole('tab', { name: /^Content/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Filters' })).toBeVisible();
+  });
+
   test('does not scroll sideways at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await serve(page, 'federated');
@@ -543,7 +652,7 @@ test.describe('the entity map', () => {
     await expect(page.getByRole('region', { name: 'Map of places' })).toBeVisible();
     await expect(canvas(page)).toHaveAttribute('data-points', '2');
 
-    await searchBox(page).fill('zzz');
+    await page.getByRole('combobox', { name: 'Search the entity index…' }).fill('zzz');
     await expect(page.getByText('No geo-located places in these results.')).toBeVisible();
   });
 

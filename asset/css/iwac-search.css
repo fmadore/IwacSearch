@@ -49,6 +49,13 @@
   margin-block: var(--space-8, 2rem);
 }
 
+@media (max-width: 767px) {
+  .iwac-search-block,
+  .iwac-search-shell {
+    margin-block: var(--space-4, 1rem);
+  }
+}
+
 /*
  * Every surface starts at the theme's content edge — where the page title
  * above it starts. Blocks used to centre a 72.5rem column inside the page, so
@@ -189,6 +196,29 @@
   inset-inline-start: calc(7rem + var(--space-6, 1.5rem));
   width: min(55%, 28rem);
   height: 1.25rem;
+}
+
+/* Mirror ResultItem / ResultSkeleton's narrow-viewport layout (full-width title
+   bar first, 72px side thumbnail below) so mount causes no layout jump. */
+@media (max-width: 599px) {
+  .iwac-search-block__skeleton-row {
+    height: 8.5rem;
+  }
+
+  .iwac-search-block__skeleton-row::after {
+    inset-block-start: var(--space-3, 0.75rem);
+    inset-inline-start: var(--space-1, 0.25rem);
+    width: 82%;
+    height: 1.125rem;
+  }
+
+  .iwac-search-block__skeleton-row::before {
+    inset-block-start: calc(var(--space-3, 0.75rem) + 1.75rem);
+    inset-inline-start: auto;
+    inset-inline-end: var(--space-1, 0.25rem);
+    width: 4.5rem;
+    height: 4.5rem;
+  }
 }
 
 /* Compact widgets only need the input — not a full card-list preview. */
@@ -363,10 +393,12 @@
 @media print {
   :is(.iwac-search-block, .iwac-search-shell) .iwac-search-block__root :is(
     [role='search'],
+    .iwac-syntax,
     .iwac-search__facets-inline,
     .iwac-search__controls,
     .iwac-pager,
     .iwac-fed__tabs,
+    .iwac-fed__union-filter-hint,
     .iwac-summary__clear,
     .iwac-empty__clear
   ) {

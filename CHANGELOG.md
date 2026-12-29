@@ -6,6 +6,12 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ## [Unreleased]
 
+## [3.36.0] - 2026-12-29
+
+### Changed
+
+- Search fields identify the collection, country, index or item set being searched. Syntax help opens on demand. Compact mobile results put thumbnails beside titles and give filters larger touch targets.
+
 ## [3.35.2] - 2026-12-29
 
 3.35.1 was tagged but never published: its release build failed `composer audit --locked` on the two `php-http` advisories below. 3.35.2 ships 3.35.1 with those dependencies updated.

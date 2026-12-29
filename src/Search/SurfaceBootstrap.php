@@ -47,6 +47,7 @@ final class SurfaceBootstrap
      * @param  string               $card             PresetCatalog::CARD_CONTENT | CARD_ENTITY — also the collection discriminator.
      * @param  list<string>         $prominentFacets  Facet fields rendered above the fold, in display order.
      * @param  ?string              $diversifyTag     Curation tag activating MMR diversification (content + text queries only).
+     * @param  ?string              $preset           PresetCatalog key ('all', 'benin', 'references', 'index', …) for scope-aware client labels.
      * @return array<string, mixed>
      */
     public static function build(
@@ -62,6 +63,7 @@ final class SurfaceBootstrap
         bool $hideCountry = false,
         ?string $diversifyTag = null,
         float $diversityLambda = 0.7,
+        ?string $preset = null,
     ): array {
         $isEntity = $card === PresetCatalog::CARD_ENTITY;
 
@@ -93,6 +95,10 @@ final class SurfaceBootstrap
         if ($diversifyTag !== null && !$isEntity) {
             $bootstrap['diversify_tag']    = $diversifyTag;
             $bootstrap['diversity_lambda'] = $diversityLambda;
+        }
+
+        if ($preset !== null && $preset !== '') {
+            $bootstrap['preset'] = $preset;
         }
 
         return $bootstrap;

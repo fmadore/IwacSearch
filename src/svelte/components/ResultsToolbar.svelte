@@ -138,7 +138,7 @@
   .iwac-search__controls {
     display: flex;
     align-items: center;
-    gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+    gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
     flex-wrap: wrap;
     padding-block-end: var(--space-2, 0.5rem);
     border-bottom: 1px solid var(--border-light, #e2e5e8);
@@ -165,7 +165,8 @@
    * a confirmation for 2 s after a copy.
    */
   .iwac-search__copylink {
-    height: var(--size-control-md, 2.5rem);
+    height: var(--size-control-sm, 2.25rem);
+    padding-inline: var(--space-3, 0.75rem);
   }
   .iwac-search__copylink.is-copied {
     border-color: var(--primary, #18298d);
@@ -175,7 +176,7 @@
     display: inline-flex;
     align-items: center;
     font-size: 0.9em;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
   }
   .iwac-search__copylink:hover .iwac-search__copylink-icon,
   .iwac-search__copylink.is-copied .iwac-search__copylink-icon {
@@ -235,7 +236,8 @@
     .iwac-search__controls {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: var(--space-2, 0.5rem);
+      row-gap: var(--space-1, 0.25rem);
+      column-gap: var(--space-2, 0.5rem);
     }
     .iwac-search__controls :global(.iwac-view) {
       grid-column: 1;
@@ -267,6 +269,10 @@
     .iwac-search__controls :global(.iwac-export__trigger),
     .iwac-search__controls :global(.iwac-sort__select) {
       height: var(--size-control-lg, 2.75rem);
+    }
+    .iwac-search__controls :global(.iwac-view__btn) {
+      min-width: var(--size-control-lg, 2.75rem);
+      justify-content: center;
     }
     /* Scoped under the bar so they outrank .iwac-quiet-btn's padding
        (asset/css/iwac-search.css, same specificity otherwise). */
@@ -315,7 +321,7 @@
       display: inline-flex;
       align-items: center;
       font-size: 0.9em;
-      color: var(--muted, #66696e);
+      color: var(--ink-subtle, #5a5e63);
     }
     .iwac-search__filters-trigger:hover .iwac-search__filters-trigger-icon {
       color: var(--primary, #18298d);

@@ -362,6 +362,41 @@ final class CatalogTest extends TestCase
         self::assertSame($keys(PresetCatalog::CARD_CONTENT), $keys(PresetCatalog::CARD_ENTITY));
     }
 
+    public function testPresetKeyIsEmittedOnlyWhenProvided(): void
+    {
+        $without = SurfaceBootstrap::build(
+            blockId: 'standalone',
+            card: PresetCatalog::CARD_CONTENT,
+            contentAlias: 'c',
+            indexAlias: 'i',
+            prominentFacets: [],
+            defaultSort: '',
+        );
+        self::assertArrayNotHasKey('preset', $without);
+
+        $empty = SurfaceBootstrap::build(
+            blockId: 'standalone',
+            card: PresetCatalog::CARD_CONTENT,
+            contentAlias: 'c',
+            indexAlias: 'i',
+            prominentFacets: [],
+            defaultSort: '',
+            preset: '',
+        );
+        self::assertArrayNotHasKey('preset', $empty);
+
+        $with = SurfaceBootstrap::build(
+            blockId: 1,
+            card: PresetCatalog::CARD_CONTENT,
+            contentAlias: 'c',
+            indexAlias: 'i',
+            prominentFacets: [],
+            defaultSort: '',
+            preset: 'references',
+        );
+        self::assertSame('references', $with['preset']);
+    }
+
     public function testEveryPresetProducesABootstrapThatKeepsItsSort(): void
     {
         foreach (PresetCatalog::all() as $key => $preset) {
@@ -374,8 +409,10 @@ final class CatalogTest extends TestCase
                 defaultSort: $preset->defaultSort,
                 lockedFilters: $preset->lockedFilters,
                 hideCountry: $preset->hideCountry,
+                preset: $preset->key,
             );
 
+            self::assertSame($preset->key, $bootstrap['preset'], $key);
             self::assertSame($preset->defaultSort, $bootstrap['default_sort'], $key);
             self::assertSame($preset->lockedFilters, $bootstrap['locked_filters'], $key);
             self::assertSame($preset->hideCountry, $bootstrap['hide_country'], $key);

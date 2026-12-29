@@ -508,7 +508,7 @@
     border-radius: 0;
     background: var(--surface, #fdfcfb);
     box-shadow: none;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-family: inherit;
     font-size: var(--text-sm, 0.9375rem);
     font-weight: 500;
@@ -553,6 +553,17 @@
   .iwac-daterange__reset:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
+  }
+  @media (max-width: 767px) {
+    .iwac-daterange__year {
+      height: var(--size-control-lg, 2.75rem);
+    }
+    .iwac-daterange__reset {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--size-control-lg, 2.75rem);
+      padding-inline: var(--space-2, 0.5rem);
+    }
   }
 
   /*

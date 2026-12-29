@@ -24,7 +24,6 @@
 
   interface Props {
     found: number;
-    searchTimeMs: number;
     filters: ActiveFilters;
     yearRange: YearRange | null;
     /** The slider's bounds, so an open-ended year chip names the same ends. */
@@ -42,7 +41,6 @@
 
   const {
     found,
-    searchTimeMs,
     filters,
     yearRange,
     yearBounds,
@@ -99,9 +97,6 @@
       <span class="iwac-summary__count-label">
         {semantic ? tp('semantic_result', found) : tp('result', found)}
       </span>
-      {#if searchTimeMs > 0}
-        <span class="iwac-summary__timing">· {formatNumber(searchTimeMs)} ms</span>
-      {/if}
       {#if hasChips}<span class="iwac-summary__in">{t('results_in_scope')}</span>{/if}
     </span>
 
@@ -144,7 +139,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: 0.375rem;
-    color: var(--muted, #66696e);
+    color: var(--ink-light, #3f4349);
     font-size: var(--text-sm, 0.9375rem);
     font-variant-numeric: tabular-nums;
   }
@@ -181,13 +176,8 @@
   .iwac-summary__count-label {
     font-weight: 500;
   }
-  .iwac-summary__timing {
-    color: var(--muted, #66696e);
-    font-size: var(--text-xs, 0.8125rem);
-    white-space: nowrap;
-  }
   .iwac-summary__in {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-weight: 500;
   }
   /* A list for assistive tech, a run of chips for the eye. This reset left
@@ -234,5 +224,19 @@
   .iwac-summary__clear:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
+  }
+
+  @media (max-width: 767px) {
+    .iwac-summary {
+      padding-block-end: var(--space-1, 0.25rem);
+    }
+    .iwac-summary__count {
+      font-size: var(--text-lg, 1.1875rem);
+    }
+    .iwac-summary__clear {
+      min-height: var(--size-control-lg, 2.75rem);
+      display: inline-flex;
+      align-items: center;
+    }
   }
 </style>

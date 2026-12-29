@@ -51,14 +51,14 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1, 0.25rem);
-    color: var(--muted, #66696e);
-    font-size: var(--text-sm, 0.9375rem);
+    color: var(--ink-subtle, #5a5e63);
+    font-size: var(--text-xs, 0.8125rem);
   }
   .iwac-sort__label {
     white-space: nowrap;
   }
   .iwac-sort__select {
-    height: var(--size-control-md, 2.5rem);
+    height: var(--size-control-sm, 2.25rem);
     /* The end padding and the caret are the theme's: it draws every <select>
        with `appearance: none` and a background-image caret, so this sets
        only the start padding and the background COLOUR (the `background`
@@ -91,5 +91,10 @@
     box-shadow: none;
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
+  }
+  @media (max-width: 767px) {
+    .iwac-sort__select {
+      height: var(--size-control-lg, 2.75rem);
+    }
   }
 </style>

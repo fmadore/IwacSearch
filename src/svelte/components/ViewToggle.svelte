@@ -122,8 +122,8 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1, 0.25rem);
-    height: var(--size-control-md, 2.5rem);
-    padding-inline: var(--space-2, 0.5rem) var(--space-4, 1rem);
+    height: var(--size-control-sm, 2.25rem);
+    padding-inline: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
     background: transparent;
     color: var(--ink-light, #3f4349);
     border: none;
@@ -195,7 +195,18 @@
     }
     .iwac-view__btn {
       position: relative;
+      justify-content: center;
       padding-inline: var(--space-2, 0.5rem);
+    }
+  }
+  @media (max-width: 767px) {
+    .iwac-view__btn {
+      height: var(--size-control-lg, 2.75rem);
+    }
+  }
+  @media (max-width: 399px) {
+    .iwac-view__btn {
+      min-width: var(--size-control-lg, 2.75rem);
     }
   }
 </style>

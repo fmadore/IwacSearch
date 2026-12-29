@@ -94,7 +94,7 @@
     outline-offset: 2px;
   }
   .iwac-chip__field {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-weight: 500;
   }
   .iwac-chip__value {
@@ -102,7 +102,13 @@
   }
   .iwac-chip__x {
     display: inline-flex;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
+  }
+  @media (max-width: 767px) {
+    .iwac-chip {
+      min-height: var(--size-control-lg, 2.75rem);
+      padding-inline: var(--space-3, 0.75rem);
+    }
   }
 </style>

@@ -103,6 +103,7 @@ final class BlockSettingsTest extends TestCase
 
         $scope = BlockSettings::resolve(['preset' => 'references', 'locked_filters' => 'ignored:=x', 'prominent_facets' => ['type_s']]);
 
+        self::assertSame('references', $scope['preset']);
         self::assertSame(PresetCatalog::CARD_CONTENT, $scope['card']);
         self::assertSame($preset->lockedFilters, $scope['lockedFilters']);
         self::assertSame($preset->facets, $scope['prominentFacets']);
@@ -118,6 +119,7 @@ final class BlockSettingsTest extends TestCase
             'prominent_facets' => ['gemini_polarite_ss', 'country_ss', 'type_s', 'country_ss'],
         ]);
 
+        self::assertNull($scope['preset']);
         self::assertSame(['country_ss', 'type_s'], $scope['prominentFacets']);
         self::assertSame('_text_match:desc', $scope['defaultSort']);
     }

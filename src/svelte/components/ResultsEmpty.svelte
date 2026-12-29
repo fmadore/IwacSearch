@@ -72,7 +72,7 @@
     padding: var(--space-12, 3rem) var(--space-6, 1.5rem);
     border-block-end: 1px solid var(--border-light, #e2e5e8);
     text-align: center;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -133,5 +133,11 @@
   .iwac-empty__clear:focus-visible {
     outline: var(--focus-outline, 2px solid #18298d);
     outline-offset: 2px;
+  }
+  @media (max-width: 767px) {
+    .iwac-empty__clear {
+      min-height: var(--size-control-lg, 2.75rem);
+      padding-inline: var(--space-4, 1rem);
+    }
   }
 </style>

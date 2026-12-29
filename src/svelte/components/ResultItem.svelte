@@ -340,14 +340,25 @@
     </div>
   {:else}
     <!-- ── List ledger row ── -->
+    <div class="iwac-card__lead">
+      <header class="iwac-card__head">
+        {#if cardData.isEntity}
+          {@render typeBadge()}{@render eyebrowDate()}
+        {:else}
+          {@render typeBadge()}{@render eyebrowDate()}{@render eyebrowDuration()}
+        {/if}
+      </header>
+      {@render title(false)}
+    </div>
+
     {#if cardData.thumbSrc}
       <a class="iwac-card__thumb" href={cardData.itemUrl} aria-hidden="true" tabindex="-1">
-        <!-- Fixed 7rem square (9rem tall and full-width under 600px, see the
-             media query), so `sizes` is stated rather than computed. -->
+        <!-- Fixed 7rem square on wide screens, 4.5rem (72px) side thumbnail beside
+             the excerpt under 600px, so `sizes` lets phones take the `medium` tier. -->
         <img
           src={cardData.thumbSrc}
           srcset={cardData.thumbSrcset}
-          sizes="(max-width: 599px) 100vw, 112px"
+          sizes="(max-width: 599px) 72px, 112px"
           width="200"
           height="150"
           alt=""
@@ -357,14 +368,10 @@
       </a>
     {/if}
 
-    <div class="iwac-card__body">
+    <div class="iwac-card__details">
       {#if cardData.isEntity}
-        <!-- Index/authority entity card: year-span eyebrow, type badge,
-             occurrence metric + sparkline + countries. No body text. -->
-        <header class="iwac-card__head">{@render typeBadge()}{@render eyebrowDate()}</header>
-
-        {@render title(false)}
-
+        <!-- Index/authority entity card: occurrence metric + sparkline + countries.
+             No body text. -->
         {#if cardData.frequency != null || cardData.mentionsSeries.length >= 2}
           <div class="iwac-card__metrics">
             {#if cardData.frequency != null}
@@ -405,12 +412,6 @@
           <a class="iwac-card__docs" href={cardData.documentsUrl}>{t('see_documents')}</a>
         {/if}
       {:else}
-        <header class="iwac-card__head">
-          {@render typeBadge()}{@render eyebrowDate()}{@render eyebrowDuration()}
-        </header>
-
-        {@render title(false)}
-
         {#if cardData.byline.chips.length > 0}
           <!-- Authors, or an edited volume's editors followed by "(eds.)". -->
           <p class="iwac-card__byline">
@@ -507,7 +508,7 @@
    */
   .iwac-card {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-4, 1rem);
     padding: var(--space-4, 1rem) var(--space-2, 0.5rem);
     background: transparent;
@@ -515,6 +516,14 @@
     border-radius: 0;
     box-shadow: none;
     transition: background-color var(--transition-fast, 150ms cubic-bezier(0.25, 1, 0.5, 1));
+  }
+  .iwac-card--list {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'thumb lead'
+      'thumb details';
+    row-gap: var(--space-1, 0.25rem);
+    column-gap: var(--space-4, 1rem);
   }
   .iwac-card:hover {
     background: color-mix(in oklab, var(--primary, #18298d) 4%, transparent);
@@ -527,8 +536,32 @@
     background: color-mix(in oklab, var(--primary, #18298d) 4%, transparent);
   }
   /* Drop the thumb column when there's no image (list only). */
-  .iwac-card--no-thumb {
-    grid-template-columns: 1fr;
+  .iwac-card--list.iwac-card--no-thumb {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'lead'
+      'details';
+  }
+  .iwac-card--list .iwac-card__thumb {
+    grid-area: thumb;
+    align-self: start;
+  }
+  .iwac-card__lead {
+    grid-area: lead;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, 0.25rem);
+  }
+  .iwac-card__details {
+    grid-area: details;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1, 0.25rem);
+  }
+  .iwac-card__details:empty {
+    display: none;
   }
 
   /*
@@ -665,7 +698,7 @@
     min-height: 1.25rem;
   }
   .iwac-card__eyebrow {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-xs, 0.8125rem);
     font-weight: 600;
     letter-spacing: var(--tracking-wider, 0.08em);
@@ -703,16 +736,16 @@
     font-weight: 700;
     padding-inline: 0.45em 0.5em;
   }
-  /* Running time closes the dateline; a muted interpunct separates it from
+  /* Running time closes the dateline; a subtle interpunct separates it from
      the date (or from the type badge on an undated recording). */
   .iwac-card__eyebrow--duration::before {
     content: '·';
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-weight: 700;
     padding-inline: 0.45em 0.5em;
   }
   .iwac-card__eyebrow--duration {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     letter-spacing: normal;
     text-transform: none;
   }
@@ -868,12 +901,12 @@
   /* "(eds.)" after an edited volume's editors: the role, not a name. */
   .iwac-card__byline-role {
     margin-inline-start: 0.3em;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
   }
 
   .iwac-card__meta-icon {
     display: inline-block;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     margin-inline-end: 0.35em;
     font-size: 0.875em;
   }
@@ -888,7 +921,7 @@
        The gutter is the icon (0.875em) plus its 0.35em gap. */
     padding-inline-start: 1.225em;
     font-size: var(--text-sm, 0.9375rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-light, #3f4349);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -973,7 +1006,7 @@
   .iwac-card__snippet--abstract {
     -webkit-line-clamp: 2;
     line-clamp: 2;
-    color: var(--muted, #66696e);
+    color: var(--ink-light, #3f4349);
   }
   .iwac-card__snippet :global(mark),
   .iwac-card__matched :global(mark),
@@ -1003,7 +1036,7 @@
   .iwac-card__matched {
     margin: var(--space-1, 0.25rem) 0 0;
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     line-height: 1.5;
   }
   /* The matched term in ink: --muted on the mark's primary tint measured
@@ -1073,14 +1106,14 @@
   }
   .iwac-card__mentions-label {
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
   }
   /* Authorship breakdown ("dont 8 signés"). Deliberately in the LABEL
      register, not the numeral one: it qualifies the count beside it rather
      than competing with it, so it gets no display figure of its own. */
   .iwac-card__authored {
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-style: italic;
   }
   .iwac-card__spark {
@@ -1129,7 +1162,7 @@
   }
   .iwac-card__source li + li::before {
     content: '·';
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     padding-inline: 0.35em 0.5em;
     font-weight: 700;
   }
@@ -1138,7 +1171,7 @@
     margin: 0;
     padding: 0;
     background: transparent;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     border: none;
     border-radius: 0;
     font: inherit;
@@ -1185,7 +1218,7 @@
    */
   .iwac-card__chip--external {
     padding-block: 0.3rem; /* a 24px target (WCAG 2.5.8) */
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     text-decoration: underline;
     text-underline-offset: 2px;
     text-decoration-style: dotted;
@@ -1222,26 +1255,58 @@
     display: inline-block;
     margin-inline-start: 0.25em;
     font-size: 0.85em;
-    opacity: 0.7;
   }
 
   /* Compact entity meta in a gallery tile (e.g. "312 mentions"). */
   .iwac-card__gallery-meta {
     margin: 0;
     font-size: var(--text-xs, 0.8125rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-variant-numeric: tabular-nums;
   }
 
-  /* Narrow viewport: stack the list thumb on top so titles get full width. */
+  /* Narrow viewport: lead with full-width dateline + title, then tuck a compact
+     72px side thumbnail beside the excerpt so at least two titles stay on screen.
+     Gallery layout stays untouched. */
   @media (max-width: 599px) {
     .iwac-card--list {
-      grid-template-columns: 1fr;
-      gap: var(--space-2, 0.5rem);
+      grid-template-columns: minmax(0, 1fr) 4.5rem;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'lead lead'
+        'details thumb';
+      column-gap: var(--space-3, 0.75rem);
+      row-gap: var(--space-2, 0.5rem);
+      padding: var(--space-3, 0.75rem) var(--space-1, 0.25rem);
+    }
+    .iwac-card--list.iwac-card--no-thumb {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'lead'
+        'details';
     }
     .iwac-card--list .iwac-card__thumb {
-      width: 100%;
-      height: 9rem;
+      width: 4.5rem;
+      height: 4.5rem;
+    }
+    .iwac-card--list .iwac-card__head {
+      min-height: 0;
+    }
+    .iwac-card--list .iwac-card__title {
+      font-size: var(--text-base, 1.0625rem);
+      line-height: var(--line-height-tight, 1.25);
+    }
+    .iwac-card--list .iwac-card__snippet {
+      margin-block-start: 0;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .iwac-card--list .iwac-card__metrics {
+      flex-wrap: wrap;
+      gap: var(--space-2, 0.5rem);
+    }
+    .iwac-card--list .iwac-card__spark :global(.iwac-spark) {
+      max-width: 100%;
     }
   }
 </style>

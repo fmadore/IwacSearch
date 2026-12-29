@@ -55,11 +55,14 @@
   const { t } = useI18n();
 
   const totalPages = $derived(Math.max(1, Math.ceil(response.found / Math.max(1, perPage))));
+  const hasActiveFilters = $derived(Object.keys(activeFilters).length > 0);
 </script>
 
 <div class="iwac-results">
   {#if response.hits.length === 0}
-    <p class="iwac-results__empty">{t('results_empty_list')}</p>
+    <p class="iwac-results__empty">
+      {hasActiveFilters ? t('results_empty_list') : t('results_empty_no_filters')}
+    </p>
   {:else if view === 'gallery'}
     <!-- An <ol>, like the List ledger. The gallery was a bare <div> of
          <article>s: sighted readers get the extent from the grid, but assistive
@@ -149,7 +152,7 @@
     }
   }
   .iwac-results__empty {
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     padding: var(--space-4, 1rem);
     background: var(--surface-sunken, #f4f1ef);
     border-radius: var(--radius-md, 0);

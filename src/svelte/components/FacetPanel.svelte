@@ -397,7 +397,7 @@
   .iwac-facets__group-chevron {
     display: inline-flex;
     align-items: center;
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-xs, 0.8125rem);
   }
   .iwac-facets__group-body {
@@ -415,8 +415,20 @@
 
   .iwac-facets__empty {
     padding-block: var(--space-4, 1rem);
-    color: var(--muted, #66696e);
+    color: var(--ink-subtle, #5a5e63);
     font-size: var(--text-sm, 0.9375rem);
     margin: 0;
+  }
+
+  @media (max-width: 767px) {
+    .iwac-facets__clear-all {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--size-control-lg, 2.75rem);
+      padding-inline: var(--space-2, 0.5rem);
+    }
+    .iwac-facets__group-heading {
+      min-height: var(--size-control-lg, 2.75rem);
+    }
   }
 </style>
