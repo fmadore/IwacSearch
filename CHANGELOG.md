@@ -2,15 +2,13 @@
 
 All notable changes to IwacSearch are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Each release's notes on GitHub are built from its section below; the deployment steps and acceptance checks for a release are in [docs/deploy-checklist.md](docs/deploy-checklist.md).
 
-Versions that were never published (tagged and released) are folded into the next release that shipped them: 3.20.0 into 3.21.0, 3.22.0 into 3.22.1, 3.16.2 into 3.17.0, 3.0.1–3.8.x into 3.9.0, and the 0.2.6–2.0.x line into 3.0.0.
+Versions that were never published (tagged and released) are folded into the next release that shipped them: 3.35.1 into 3.35.2, 3.20.0 into 3.21.0, 3.22.0 into 3.22.1, 3.16.2 into 3.17.0, 3.0.1–3.8.x into 3.9.0, and the 0.2.6–2.0.x line into 3.0.0.
 
 ## [Unreleased]
 
-### Security
+## [3.35.2] - 2026-12-29
 
-- Two transitive PHP dependencies of `typesense/typesense-php` are updated to clear medium advisories: `php-http/client-common` to 2.8.1 (from 2.7.3; GHSA-c864-42vw-6fh2, `CookiePlugin` accepting `Set-Cookie` headers for unrelated domains, and GHSA-rgp7-38fv-5m7h in `RedirectPlugin`) and `php-http/message` to 1.17.0 (from 1.16.2; GHSA-3586-q26c-8wh6, `Cookie::matchDomain()` matching unrelated domains). The module uses neither plugin nor cookie handling.
-
-## [3.35.1] - 2026-12-29
+3.35.1 was tagged but never published: its release build failed `composer audit --locked` on the two `php-http` advisories below. 3.35.2 ships 3.35.1 with those dependencies updated.
 
 ### Fixed
 
@@ -18,6 +16,7 @@ Versions that were never published (tagged and released) are folded into the nex
 
 ### Security
 
+- Two transitive PHP dependencies of `typesense/typesense-php` are updated to clear medium advisories: `php-http/client-common` to 2.8.1 (from 2.7.3; GHSA-c864-42vw-6fh2, `CookiePlugin` accepting `Set-Cookie` headers for unrelated domains, and GHSA-rgp7-38fv-5m7h in `RedirectPlugin`) and `php-http/message` to 1.17.0 (from 1.16.2; GHSA-3586-q26c-8wh6, `Cookie::matchDomain()` matching unrelated domains). The module uses neither plugin nor cookie handling.
 - Two development dependencies are updated to clear medium denial-of-service advisories: `postcss-selector-parser` to 7.2.1 (GHSA-67xj-gfww-g738, slow parsing of a crafted CSS selector) and `semver` to 7.8.6 (GHSA-rfgr-cjwv-66j6, slow parsing of a crafted version range). Only the linters use them, on this repository's own files; neither is in the release zip.
 
 ## [3.35.0] - 2026-12-28
